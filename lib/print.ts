@@ -1,5 +1,7 @@
 /* ---------- Printing: a clean, ink-friendly page in a new window, then the browser's print dialog ---------- */
 
+import { noteFontFamily, type NoteFont } from './noteFonts';
+
 export type PrintSection = { heading?: string; head: string[]; rows: string[][]; empty?: string };
 
 const esc = (v: string) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
@@ -19,8 +21,11 @@ export function printTables(title: string, subtitle: string, sections: PrintSect
 }
 
 /** Opens a print-ready page of rich text (e.g. one note; `html` must already be cleaned) and starts printing. */
-export function printRich(title: string, subtitle: string, html: string) {
-  printPage(title, subtitle, `<div class="rt">${html}</div>`);
+export function printRich(title: string, subtitle: string, html: string, { pageSize, font }: { pageSize?: 'a4'; font?: NoteFont } = {}) {
+  const family = noteFontFamily(font);
+  const styles = `<style>${pageSize === 'a4' ? '@page{size:A4 portrait;margin:12mm}@media print{body{margin:0}}' : ''}
+    ${family ? `h1,.rt{font-family:${family}}` : ''}</style>`;
+  printPage(title, subtitle, `<div class="rt">${html}</div>`, styles);
 }
 
 function printPage(title: string, subtitle: string, body: string, styles = '', waitMs = 250) {

@@ -7,7 +7,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { fmtTime, ld } from '@/lib/util';
 import { NavCtx } from '@/lib/navigation';
-import { activeSched, habArchived, habDueOn, occursOn, remOn } from './pages/planner';
+import { activeSched, eventOccursOn, habArchived, habDueOn, occursOn, remOn } from './pages/planner';
 import { onDay, skippedOn } from '@/lib/schedDay';
 import { ALARM_SOUND_NAMES, C, rowScope } from '@/lib/config';
 import { schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer } from './pages/timer';
@@ -213,7 +213,7 @@ export function Reminders() {
         if ((x.by === day || x.start === day) && at && x.title && x.status !== 'Completed' && !x.arch) soon(at, x.title, x.from ? x.byT || x.to : undefined, 'goals', 'x', undefined, rowScope(C.goal, x) === 'work', ['goal', x]);
       });
       // 📅 calendar events today, at their time
-      listRef.current('ev').forEach((x: any) => { if (x.date === day && x.time && x.title) soon(x.time, x.title, x.end || undefined, 'cal', 'x', undefined, undefined, ['ev', x]); });
+      listRef.current('ev').forEach((x: any) => { if (eventOccursOn(x, day) && x.time && x.title) soon(x.time, x.title, x.end || undefined, 'cal', 'x', undefined, undefined, ['ev', x]); });
       // a time entry added before it ended (start + duration, or start – end, today) whose time is now up
       listRef.current('tt').forEach((x: any) => {
         if (x.date !== day || !x.start || isSchSubRun(x)) return; // ☑️ a schedule sub-activity: no time's up

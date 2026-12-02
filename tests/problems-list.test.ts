@@ -11,6 +11,7 @@ it('🧱 Problems: a Lists page with Active and Past, a life area, a photo, and 
   expect(C.prob.sections![0][1]).toEqual(['title', 'area', 'status', 'sev', 'since', 'end']);
   expect(C.prob.f.find((f) => f.n === 'area')).toMatchObject({ l: 'Life area', t: 'select' });
   expect(C.prob.f.find((f) => f.n === 'kind')).toMatchObject({ noShow: true });
+  expect(C.prob.f.find((f) => f.n === 'sev')).toMatchObject({ opt: true, o: ['Low', 'Medium', 'High'] });
   expect(C.prob.f.find((f) => f.n === 'photo')).toMatchObject({ t: 'file', img: true });
   expect(C.prob.f.find((f) => f.n === 'end')!.showWhen).toEqual(['status', PROB_STATUS.slice(1)]);
   expect(isActiveProb({ status: '🔴 Active' })).toBe(true);

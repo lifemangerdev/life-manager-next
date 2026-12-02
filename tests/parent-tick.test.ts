@@ -23,3 +23,29 @@ it('ticking an activity leaves its sub-activities as they are', async () => {
   expect(changes.done).toBe(true);
   expect(changes).not.toHaveProperty('sub');
 });
+
+it('changing a parent step in Schedule leaves nested steps as they are', async () => {
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as any;
+  localStorage.setItem('lifemgr-view-sch', 'table');
+  const { ScheduleWeek } = await import('@/components/pages/planner');
+  const initial = rows.sch[0].sub;
+  const children = [{ t: 'Stretch', s: 1 }, { t: 'Walk', s: 1, d: true }, { t: 'Run', s: 1, x: 1 }];
+  rows.sch[0].sub = [{ t: 'Warm up' }, ...children];
+  patch.mockClear();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(ScheduleWeek)));
+    const tick = host.querySelector<HTMLButtonElement>('[aria-label="Warm up: not done"]')!;
+    expect(tick).toBeTruthy();
+    await act(async () => tick.click());
+    expect(patch).toHaveBeenCalledWith('sch', 1, expect.objectContaining({
+      sub: [{ t: 'Warm up', d: true }, ...children],
+    }));
+  } finally {
+    rows.sch[0].sub = initial;
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});

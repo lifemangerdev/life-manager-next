@@ -1,7 +1,8 @@
 'use client';
 import { useScope } from '@/lib/scope';
-import { ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
-import { autoSaver } from '@/lib/autosave';
+import { ReactNode, createContext, useContext, useEffect, useState } from 'react';
+import { Scratchpad } from '../Scratchpad';
+export { Scratchpad } from '../Scratchpad';
 import { festivalOn, FIXED_DAYS, MOVING_FESTIVALS } from '@/lib/config';
 import { Running } from './timer';
 import { Weather } from '../Weather';
@@ -99,37 +100,6 @@ function OnThisDay({ photos }: { photos: any[] | null }) {
         </div>
       ) : null}
     </div>
-  );
-}
-
-export function Scratchpad() {
-  const { S, setKey } = useStore();
-  // ⌨️ typing only changes this box; it's saved after a pause (and on leaving the box or the page), so the whole
-  // Overview isn't redrawn and saved on every key
-  const saved = String(S.overviewScratchpad || '');
-  const [text, setText] = useState(saved);
-  const [saving, setSaving] = useState(false);
-  const typing = useRef(false);
-  const saveRef = useRef(setKey);
-  saveRef.current = setKey;
-  const saver = useRef(autoSaver<string>((v) => { typing.current = false; saveRef.current('overviewScratchpad', v); }, 700, setSaving)).current;
-  useEffect(() => saver.flush, [saver]);
-  // a change saved elsewhere (another device or tab) shows here, unless you're in the middle of typing
-  useEffect(() => { if (!typing.current) setText(saved); }, [saved]);
-  return (
-    <section className="card overview-scratchpad" aria-labelledby="overview-scratchpad-title">
-      <h3 id="overview-scratchpad-title">📝 Scratchpad</h3>
-      <textarea
-        aria-label="Scratchpad notes"
-        placeholder="Jot down a thought, reminder, or anything on your mind…"
-        rows={5}
-        value={text}
-        onChange={(e) => { typing.current = true; setText(e.target.value); saver.change(e.target.value); }}
-        onBlur={saver.flush}
-        style={{ width: '100%', minHeight: 130, resize: 'vertical', boxSizing: 'border-box' }}
-      />
-      <small className="mu">{saving ? 'Saving…' : 'Notes save automatically.'}</small>
-    </section>
   );
 }
 

@@ -3,7 +3,7 @@ import { DEFAULT_PHOTO } from '@/lib/photoFallback';
 import { createPortal } from 'react-dom';
 import { scheduleTimerMatches, stopTimer, RUN_KEY } from '@/lib/timerCore';
 import { scheduleDayMinute } from '@/lib/shiftSchedule';
-import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ACTIVITY_USING, ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, placeTitle, PRODCAT_KEY, timeOfDay, workDefaults } from '@/lib/config';
 import { shortUrl, splitLinks } from '@/lib/links';
 import { goalToTodo, todoToGoal } from '@/lib/convertTask';
@@ -12,9 +12,11 @@ import { blocksOf, boldParts, indentLines, inList, isFormatted, ListNode, nextMa
 import { colourCss } from '@/lib/colours';
 import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocache';
 import { scopeLocked, setScope, useScope } from '@/lib/scope';
+import { useLocalPreference } from '@/lib/useLocalPreference';
 import { fromCommas, DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, moneyFine, today, weekDays, daysAgo } from '@/lib/util';
 import { OTHER_EXPENSE_BANK } from '@/lib/bankflow';
 import { expenseGstRate, gstAmounts, productCategoryGstRates } from '@/lib/expenseGst';
+import { emiCount } from '@/lib/budgetEmi';
 import { budgetRoleFields, linkedBudgetRole, roleBudgetFields } from '@/lib/roleBudget';
 import { placeManyIn, usePointerSort } from './PointerSort';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -433,7 +435,7 @@ function useSuggestions(f: Field, k: string): Sug[] {
 }
 
 /** Dropdown under a text input: opens on focus, filters as you type, arrow keys + Enter or click to pick. */
-function useDropdown(items: Sug[], q: string, onPick: (v: string, as?: string, suggestion?: Sug) => void, create?: (v: string) => boolean, noun = '', swatch = false, createAs?: [string, string][]) {
+export function useDropdown(items: Sug[], q: string, onPick: (v: string, as?: string, suggestion?: Sug) => void, create?: (v: string) => boolean, noun = '', swatch = false, createAs?: [string, string][], keepOpen = false, pickOnEmpty = false) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const needle = q.trim().toLowerCase();
@@ -444,7 +446,7 @@ function useDropdown(items: Sug[], q: string, onPick: (v: string, as?: string, s
   const offer = !!create && !!needle && !items.some((s) => s.v.toLowerCase() === needle) && create(q.trim());
   // `createAs`: one "＋ Add “…” as …" per kind (a contact, a vendor…)
   const shown: (Sug & { isNew?: boolean; as?: [string, string] })[] = offer ? [...matches, ...(createAs?.length ? createAs.map((a) => ({ v: q.trim(), isNew: true, as: a })) : [{ v: q.trim(), isNew: true }])] : matches;
-  const pick = (s: typeof shown[number]) => { onPick(s.v, s.as?.[0], s); setOpen(false); setHi(0); };
+  const pick = (s: typeof shown[number]) => { onPick(s.v, s.as?.[0], s); setOpen(keepOpen); setHi(0); };
   const inputProps = {
     onFocus: () => setOpen(true),
     onClick: () => setOpen(true),
@@ -461,7 +463,7 @@ function useDropdown(items: Sug[], q: string, onPick: (v: string, as?: string, s
       setHi((h) => Math.max(0, Math.min(shown.length - 1, h + (e.key === 'ArrowDown' ? 1 : -1))));
       return true;
     }
-    if (e.key === 'Enter' && open && shown[hi] && needle) { e.preventDefault(); pick(shown[hi]); return true; }
+    if (e.key === 'Enter' && open && shown[hi] && (needle || keepOpen || pickOnEmpty)) { e.preventDefault(); pick(shown[hi]); return true; }
     if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); return true; }
     return false;
   };
@@ -695,14 +697,20 @@ export function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: s
   // tells the form, which can't see these as it does a box being typed in
   const first = useRef(true);
   useEffect(() => { if (first.current) { first.current = false; return; } box.current?.dispatchEvent(new CustomEvent('chips:changed', { bubbles: true, detail: f.n })); }, [vals, f.n]);
-  const addVal = (v: string) => {
+  const addVal = (v: string, as?: string) => {
     v = v.trim();
     if (hash) v = v.replace(/^#+/, '').trim();
-    if (f.noCreate && !items.some((x) => x.v.trim().toLowerCase() === v.toLowerCase())) return;
+    const destination = as || (!f.noCreate && f.createAs?.length === 1 ? f.createAs[0][0] : undefined);
+    const source = f.from?.find(([key]) => key === destination);
+    const matching = items.find((x) => x.v.trim().toLowerCase() === v.toLowerCase());
+    if (f.noCreate && !source && !matching) return;
+    if (v && source) {
+      const [key, field] = source;
+      const existing = lst(key).find((row: any) => String(row[field] || '').trim().toLowerCase() === v.toLowerCase());
+      if (existing) v = String(existing[field]);
+      else addRow(key, { id: Date.now(), [field]: v, created: new Date().toISOString() });
+    } else if (f.noCreate && matching) v = matching.v;
     if (v && !vals.some((x) => x.toLowerCase() === v.toLowerCase())) setVals([...vals, v]);
-    // 🏭 a new business nature: kept in Lists › Business natures
-    if (v && f.createAs?.some(([as]) => as === 'bnat') && !lst('bnat').some((x: any) => String(x.name || '').trim().toLowerCase() === v.toLowerCase()))
-      addRow('bnat', { id: Date.now(), name: v, created: new Date().toISOString() });
     setQ('');
   };
   // a name not used yet offers "＋ Create" unless this field only allows configured choices
@@ -718,7 +726,8 @@ export function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: s
     if (el) { el.value = Object.keys(next).length ? JSON.stringify(next) : ''; box.current?.dispatchEvent(new CustomEvent('chips:changed', { bubbles: true, detail: f.n })); }
   };
   useEffect(() => { if (!f.qtyIn) return; const gone = Object.keys(qty).filter((x) => !vals.includes(x)); if (gone.length) { const next = { ...qty }; gone.forEach((x) => delete next[x]); setQtyState(next); const el = qtyBox(); if (el) el.value = Object.keys(next).length ? JSON.stringify(next) : ''; } }, [vals]); // eslint-disable-line react-hooks/exhaustive-deps
-  const dd = useDropdown(items, q, addVal, f.noCreate ? undefined : (v) => !vals.some((x) => x.toLowerCase() === v.replace(hash ? /^#+/ : /^$/, '').toLowerCase()), f.create || '', !!f.swatch);
+  const canCreate = !f.noCreate || f.createAs?.length;
+  const dd = useDropdown(items, q, addVal, canCreate ? (v) => !vals.some((x) => x.toLowerCase() === v.replace(hash ? /^#+/ : /^$/, '').toLowerCase()) : undefined, f.create || '', !!f.swatch, f.noCreate ? f.createAs : undefined, f.keepSuggestionsOpen);
   return (
     <div className="chips sug" ref={box} data-chips={f.n}>
       {vals.map((v) => (
@@ -1163,10 +1172,14 @@ export function RefMany({ f, initial }: { f: Field; initial: string[] }) {
   const [sel, setSel] = useState<string[]>(initial);
   // 👤 Me (your own contact) first, so it's always there to pick
   const own = (r: any) => f.ref === 'con' && !!r?.self;
+  const rows = list(f.ref!);
+  const refs = rows.filter((r: any) => !own(r)).map((r: any): [string, ReactNode] => [
+    String(r.id), <span key={r.id} className="withpic">{f.rimg && r[f.rimg] ? <AttImg att={r[f.rimg]} alt="" className="logo" /> : null}{f.rl ? f.rl(r) : r.id}</span>,
+  ]);
+  const extras = refExtras(f, list);
   const opts: [string, ReactNode][] = [
-    ...list(f.ref!).filter(own).map((r: any) => [String(r.id), `👤 ${r.name || 'Me'}`] as [string, ReactNode]),
-    ...refExtras(f, list).map(([v, l]) => [v, l] as [string, ReactNode]),
-    ...list(f.ref!).filter((r: any) => !own(r)).map((r: any) => [String(r.id), <span key={r.id} className="withpic">{f.rimg && r[f.rimg] ? <AttImg att={r[f.rimg]} alt="" className="logo" /> : null}{f.rl ? f.rl(r) : r.id}</span>] as [string, ReactNode]),
+    ...rows.filter(own).map((r: any): [string, ReactNode] => [String(r.id), `👤 ${r.name || 'Me'}`]),
+    ...(f.refsFirst ? [...refs, ...extras] : [...extras, ...refs]),
   ];
   // nothing to pick yet: a search box that can ＋ create one (`addNew`), else a note
   if (!opts.length && !(f.search && f.addNew)) return <span className="mu">{f.none || 'Nothing to pick yet'}</span>;
@@ -1217,10 +1230,10 @@ function RefManySearch({ f, opts, sel, setSel }: { f: Field; opts: [string, Reac
     <div className="refms">
       {sel.map((v) => <input key={'h' + v} type="hidden" name={f.n} value={v} />)}
       {/* a required one (not `opt`) needs at least one picked: the browser stops the save and says so */}
-      {f.opt ? null : <input tabIndex={-1} aria-hidden="true" className="refms-req" required value={sel.length ? 'ok' : ''} onChange={() => {}} onInvalid={(e) => (e.target as HTMLInputElement).setCustomValidity(sel.length ? '' : `Pick at least one ${f.l.toLowerCase()}`)} />}
-      {sel.length ? <div className="refms-chips">{sel.map((v) => { const l = opts.find(([x]) => x === v)?.[1] ?? v; return <span key={v} className="tag refms-chip">{l}<button type="button" className="x" aria-label={`Remove ${text(l)}`} onClick={() => setSel(sel.filter((x) => x !== v))}>✕</button></span>; })}</div> : null}
+      {f.opt ? null : <input tabIndex={-1} aria-hidden="true" className="refms-req" required value={sel.length ? 'ok' : ''} onChange={() => {}} ref={(input) => { input?.setCustomValidity(sel.length ? '' : `Select an option for ${f.l}.`); }} />}
+      {sel.length ? <div className="refms-chips">{sel.map((v) => { const l = opts.find(([x]) => x === v)?.[1] ?? v; return <span key={v} className="tag refms-chip" data-season={f.n === 'season' ? v : undefined}>{l}<button type="button" className="x" aria-label={`Remove ${text(l)}`} onClick={() => setSel(sel.filter((x) => x !== v))}>✕</button></span>; })}</div> : null}
       <div className="sug-wrap" style={{ position: 'relative' }}>
-        <input type="search" value={q} placeholder={`🔎 Search ${f.l.toLowerCase()} to add`} aria-label={`Search ${f.l}`} autoComplete="off"
+        <input type="search" value={q} placeholder={f.ph || `🔎 Search ${f.l.toLowerCase()} to add`} aria-label={`Search ${f.l}`} autoComplete="off"
           onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') { e.preventDefault(); setHi(Math.min(hi + 1, found.length - 1)); }
@@ -1231,7 +1244,7 @@ function RefManySearch({ f, opts, sel, setSel }: { f: Field; opts: [string, Reac
           }} />
         {open && found.length ? (
           <ul className="sug-list" role="listbox">
-            {found.map(([v, l], i) => <li key={v} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); pick(v); }}>{l}</li>)}
+            {found.map(([v, l], i) => <li key={v} role="option" aria-selected={i === hi} data-season={f.n === 'season' ? v : undefined} className={i === hi ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); pick(v); }}>{l}</li>)}
             {f.addNew && q.trim() && !exists(q) ? <li role="option" aria-selected={false} className="sug-create" onMouseDown={(e) => { e.preventDefault(); create(q); }}>＋ Create “{q.trim()}” as a new {f.addNew}</li> : null}
           </ul>
         ) : open && q && !found.length ? <ul className="sug-list">{f.addNew && !exists(q) ? <li role="option" aria-selected={false} className="sug-create" onMouseDown={(e) => { e.preventDefault(); create(q); }}>＋ Create “{q.trim()}” as a new {f.addNew}</li> : <li className="mu">No match</li>}</ul> : null}
@@ -1287,14 +1300,15 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   // editing a row saved as "not sure" opens with the box ticked
   if (f.unsure) return <UnsureInput f={f} t={t} def={String(def)} startUnsure={defaults && f.n in defaults ? defaults[f.n] === '' : !!f.unsureFirst} />;
   if (t === 'password') return <PasswordInput name={f.n} defaultValue={def} required={isRequired(f)} placeholder={f.ph} autoComplete="new-password" generate />;
-  if (t === 'checklist') return <ChecklistInput name={f.n} initial={defaults?.[f.n]} budLink={f.budLink} subCat={f.subCat} subWhy={f.subWhy} stepSchedule={f.stepSchedule} />;
+  if (t === 'checklist') return <ChecklistInput name={f.n} initial={defaults?.[f.n]} budLink={f.budLink} subCat={f.subCat} subWhy={f.subWhy} stepSchedule={f.stepSchedule} independent={f.n === 'sub' && SCHED_KEYS.some((key) => key === k)} />;
   if (f.n === 'notes' || f.para) return <NotesInput name={f.n} def={String(def)} ph={f.ph} />;
-  if (t === 'time' && f.opt && ['byT', 'dueT'].includes(f.n)) return (
+  const deadlineTime = ['byT', 'dueT'].includes(f.n);
+  if (t === 'time' && f.opt && (deadlineTime || f.clearTime)) return (
     <span className="date-y">
       <input name={f.n} type="time" defaultValue={def} />
-      <button type="button" className="fclear" aria-label="Clear deadline time" onClick={(e) => {
+      <button type="button" className="fclear" aria-label={deadlineTime ? 'Clear deadline time' : `Clear ${f.l.toLowerCase()}`} onClick={(e) => {
         const field = e.currentTarget.previousElementSibling as HTMLInputElement;
-        const end = field.form?.elements.namedItem('to');
+        const end = deadlineTime ? field.form?.elements.namedItem('to') : null;
         if (field.value && end instanceof HTMLInputElement && end.value === field.value) setFieldValue(end, '');
         setFieldValue(field, '');
       }}>Clear</button>
@@ -1579,10 +1593,11 @@ export const fromBudget = (x: CheckItem, buds: any[]): CheckItem => {
   return { ...x, t, p: one ? one.photo : x.p || rs.find((r: any) => r.photo)?.photo };
 };
 /** Tick or untick item i: a main item takes its sub-items with it; ticking a parent's last sub-item ticks the parent. */
-const tick = (items: CheckItem[], i: number, d: boolean) => {
+const tick = (items: CheckItem[], i: number, d: boolean, independent = false) => {
   const n = items.map((x) => ({ ...x }));
   const set = (j: number) => { n[j].d = d; if (d) delete n[j].x; };
   set(i);
+  if (independent) return n;
   if (!n[i].s) for (let j = i + 1; j < n.length && n[j].s; j++) set(j);
   else {
     let p = i; while (p > 0 && n[p].s) p--;
@@ -1592,11 +1607,11 @@ const tick = (items: CheckItem[], i: number, d: boolean) => {
 };
 export { tick as tickChecklistItem };
 /** ✕ Mark item i missed (it wasn't done, so its tick goes), or clear that; a main item takes its sub-items with it. */
-const missItem = (items: CheckItem[], i: number, on: boolean) => {
+const missItem = (items: CheckItem[], i: number, on: boolean, independent = false) => {
   const n = items.map((x) => ({ ...x }));
   const set = (j: number) => { if (on) { n[j].x = 1; n[j].d = false; } else delete n[j].x; };
   set(i);
-  if (!n[i].s) for (let j = i + 1; j < n.length && n[j].s; j++) set(j);
+  if (!independent && !n[i].s) for (let j = i + 1; j < n.length && n[j].s; j++) set(j);
   return n;
 };
 
@@ -1779,7 +1794,7 @@ function DelegPick({ v, label, onSet }: { v?: string; label: string; onSet: (g: 
 const trimMins = (m: number) => String(Math.round(m * 100) / 100);
 export const fmtMinsShort = (m: number) => (m < 60 ? `${trimMins(m)}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${trimMins(m % 60)}m` : ''}`);
 
-function ChecklistInput({ name, initial, budLink, subCat, subWhy, stepSchedule }: { name: string; initial: any; budLink?: boolean; subCat?: boolean; subWhy?: boolean; stepSchedule?: boolean }) {
+function ChecklistInput({ name, initial, budLink, subCat, subWhy, stepSchedule, independent }: { name: string; initial: any; budLink?: boolean; subCat?: boolean; subWhy?: boolean; stepSchedule?: boolean; independent?: boolean }) {
   const { list } = useStore();
   // 🧩 each item's own category, from the same list as its activity's (blank: the activity's)
   const cats = subCat ? prodCatNames(list(PROD_CATS_KEY)) : [];
@@ -1913,7 +1928,7 @@ function ChecklistInput({ name, initial, budLink, subCat, subWhy, stepSchedule }
           <span className="draghd" draggable title="Drag to move" aria-hidden="true"
             onDragStart={(e) => { setDragI(i); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); }}
             onDragEnd={() => { setDragI(null); setOverI(null); }}>⠿</span>
-          <input type="checkbox" checked={!!x.d} onChange={(e) => setItems(tick(items, i, e.target.checked))} aria-label={`Done: ${x.t || 'item'}`} />
+          <input type="checkbox" checked={!!x.d} onChange={(e) => setItems(tick(items, i, e.target.checked, independent))} aria-label={`Done: ${x.t || 'item'}`} />
           <textarea
             className="chk-txt"
             rows={1}
@@ -2113,7 +2128,7 @@ export function FoldAllBar({ keys }: { keys: string[] }) {
 }
 
 /** The list a checklist belongs to, for schedule summaries and timer links. */
-const ListCtx = createContext({ k: '', scheduleSummary: false });
+export const ListCtx = createContext({ k: '', scheduleSummary: false });
 /** 🔒 Ticks locked (a schedule's ideal list, not Yesterday / Today): sub-activities show but can't be ticked; their ▶ stays. */
 const LockTicksCtx = createContext(false);
 
@@ -2124,7 +2139,7 @@ function SubTimer({ r, x }: { r: any; x: { t: string; c?: string } }) {
   if (k !== 'sch' && k !== 'schi' && k !== 'scho' && k !== 'scha' && k !== 'schs' && k !== 'schos') return null;
   const task = `${String(r.title || '').trim()} › ${String(x.t || '').trim()}`, link = `${k}:${r.id}`;
   const run = S.ttRun;
-  const on = !!run && run.todoId === link && run.task === task;
+  const on = scheduleTimerMatches(run, k, r, x.t);
   return on ? <span className="ttplay on" title="Timing this now">⏺</span> : (
     <button type="button" className="ttplay chk-tt" title={`Start timer for “${x.t}”`} aria-label={`Start timer for ${x.t}`}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); import('./pages/timer').then(({ startTimerFor }) => startTimerFor(task, x.c || r.cat || 'Other', link, run, add, setKey)); }}>▶</button>
@@ -2132,9 +2147,10 @@ function SubTimer({ r, x }: { r: any; x: { t: string; c?: string } }) {
 }
 
 /** `fold` (e.g. a schedule activity's id): the list, and each item's sub-items, can be collapsed (▸) and opened again (▾), remembered in this browser. */
-export function ChecklistView({ v, onSet: setIt, reset, miss, fold, row }: { v: any; onSet?: (items: CheckItem[]) => void; reset?: boolean; miss?: boolean; fold?: string; row?: any }) {
+export function ChecklistView({ v, onSet: setIt, reset, miss, fold, row, independent }: { v: any; onSet?: (items: CheckItem[]) => void; reset?: boolean; miss?: boolean; fold?: string; row?: any; independent?: boolean }) {
   const locked = useContext(LockTicksCtx);
-  const { scheduleSummary } = useContext(ListCtx);
+  const { k, scheduleSummary } = useContext(ListCtx);
+  const independentTicks = independent || SCHED_KEYS.some((key) => key === k);
   const onSet = locked ? undefined : setIt;
   const { list } = useStore();
   const items = checkItems(v);
@@ -2170,15 +2186,15 @@ export function ChecklistView({ v, onSet: setIt, reset, miss, fold, row }: { v: 
   ) : null;
   if (fold && folds.is(fold)) return <div className="chk-wrap"><div className="chk-view chk-folded" title={summary}>{foldBtn}</div>{forPrint}</div>;
   const view = (
-    <ul className="chk-view" title={summary}>
+    <ul className={scheduleSummary ? 'chk-view schedule-checklist' : 'chk-view'} title={summary}>
       {foldBtn ? <li className="chk-fold-row">{foldBtn}</li> : null}
       {items.map((x, i) => hidden(i) ? null : (
         <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '') + (x.x ? ' missed' : '')}>
           {fold && hasSubs(i) ? <button type="button" className="chk-fold chk-fold-i" aria-expanded={!folds.is(`${fold}:${i}`)} aria-label={`${folds.is(`${fold}:${i}`) ? 'Show' : 'Hide'} the sub-items of ${x.t}`} onClick={() => folds.flip(`${fold}:${i}`)}>{folds.is(`${fold}:${i}`) ? '▸' : '▾'}</button> : null}
           <label>{miss && onSet ? (
             // like a habit's tick box, each click: blank → ✓ done → ✕ missed → blank
-            <button type="button" className={'chk-cyc' + (x.d ? ' on' : x.x ? ' miss' : '')} title={x.d ? 'Done, click to mark missed' : x.x ? 'Missed, click to clear' : 'Click to mark done'} aria-label={`${x.t}: ${x.d ? 'done' : x.x ? 'missed' : 'not done'}`} onClick={(e) => { e.preventDefault(); onSet(x.d ? missItem(items, i, true) : x.x ? missItem(items, i, false) : tick(items, i, true)); }}>{x.d ? '✓' : x.x ? '✕' : ''}</button>
-          ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />}
+            <button type="button" className={'chk-cyc' + (x.d ? ' on' : x.x ? ' miss' : '')} title={x.d ? 'Done, click to mark missed' : x.x ? 'Missed, click to clear' : 'Click to mark done'} aria-label={`${x.t}: ${x.d ? 'done' : x.x ? 'missed' : 'not done'}`} onClick={(e) => { e.preventDefault(); onSet(x.d ? missItem(items, i, true, independentTicks) : x.x ? missItem(items, i, false, independentTicks) : tick(items, i, true, independentTicks)); }}>{x.d ? '✓' : x.x ? '✕' : ''}</button>
+          ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked, independentTicks))} />}
           {fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null}
           {itemLabel(<LinkText text={fromBudget(x, buds).t} />, x)}
           {scheduleSummary && x.share ? <span className="tag" title="Related to">👥 {x.share}</span> : null}
@@ -2264,6 +2280,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   if (f.t === 'file' && f.img && !v && f.fallbackIc) return <span className="logo-ic" aria-hidden="true">{f.fallbackIc(list, r)}</span>;
   if (f.t === 'file' && f.img && v) return <span className="linkout"><button className="lk" title={v.url || v.name} onClick={() => openAtt(v)}><AttImg att={v} alt={f.l} className="logo" /></button>{v.url ? <CopyBtn text={v.url} /> : null}</span>;
   if (f.t === 'file') return v ? <span style={{ display: 'inline-flex', flexDirection: 'column', gap: 6 }}>{f.fileKind === 'image' ? <AttImg att={v} alt={f.l} style={{ width: 100, height: 72, objectFit: 'contain' }} /> : null}<AttActions att={v} /></span> : <>—</>;
+  if (f.n === 'ctype' && (v === 'Fixed cost' || v === 'Variable cost')) return <span className="tag" data-cost-type={v}>{v}</span>;
   if (f.fmt) return <>{f.fmt(v)}</>;
   if (f.vic && v) { const i = f.vic(list, v); if (i) return <>{i} {v}</>; }
   if (f.m) return <>{money(v)}</>;
@@ -2279,7 +2296,12 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   if (f.t === 'checkbox') return <>{f.yn ? f.yn[v ? 0 : 1] : v ? '✅' : '—'}</>;
   if (f.t === 'date' && v) return <span style={{ whiteSpace: 'nowrap' }}>{fmtDate(v)}</span>;
   if (f.t === 'time' && v) return <span style={{ whiteSpace: 'nowrap' }}>{fmtTime(v)}</span>;
-  if (f.t === 'multi') return <>{[].concat(v || []).join(', ')}</>;
+  if (f.t === 'multi') {
+    const values: string[] = [].concat(v || []);
+    return f.n === 'season' && f.search
+      ? <>{values.map((season) => <span key={season} className="tag" data-season={season}>{season}</span>)}</>
+      : <>{values.join(', ')}</>;
+  }
   // a number typed in a plain text box (e.g. a vendor's 📞 Contact): the same call / WhatsApp / copy buttons
   const typedPhone = (!f.t || f.t === 'text') && /^phone\d?$/.test(f.n) && String(v || '').replace(/\D/g, '').length >= 8;
   if (f.t === 'phone' || typedPhone) {
@@ -2313,16 +2335,17 @@ const NOUNS: Record<string, string> = {
 };
 
 // lists that open in the List view until another view is picked
-const LIST_FIRST = ['word', 'sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'todo', 'idea'];
+const LIST_FIRST = ['word', 'sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'todo', 'idea', 'plog'];
 // 🦉 the night-owl ideal schedule looks and is set up as the early-morning one: its view, ℹ️ info and sort are the same
 const PREFS_OF: Record<string, string> = { scho: 'schi', scha: 'schi', schs: 'schi', schos: 'schi' };
 // 📱 on a phone / in the app these open as a ¶ List rather than ▦ Gallery (e.g. ⏱️ time entries)
-const MOBILE_LIST_FIRST = ['tt'];
+const MOBILE_LIST_FIRST = ['tt', 'plog'];
 // lists that open as cards (photos / covers / posters) unless you've picked the table
 // lists whose gallery starts with ℹ️ Info off (just photo and name) until you switch it
 const NOINFO_FIRST = ['val'];
-// a list that became a gallery first once more: the view picked before is forgotten once (its version here)
-const VIEW_RESET: Record<string, string> = { feat: 'gallery-1', prob: 'gallery-1' };
+const EMPTY_FILTERS: Record<string, string> = {};
+// Reset earlier view preferences once when a list changes its default.
+const VIEW_RESET: Record<string, string> = { feat: 'gallery-1', prob: 'gallery-1', plog: 'list-1' };
 const GALLERY_FIRST = ['goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val', 'bank', 'feat', 'prob'];
 
 /* ---------- Sorting ---------- */
@@ -2369,6 +2392,10 @@ export const onMobile = () => {
   try { return !!(window as any).Capacitor?.isNativePlatform?.() || !!window.matchMedia?.('(max-width: 700px)').matches; } catch { return false; }
 };
 
+const DEFAULT_PROPERTY_VISIBILITY: Record<string, boolean> = {};
+const DEFAULT_COLUMN_ORDER = { ids: [] as string[] };
+const extraProperty = (label: string) => `extra:${label}`;
+
 export function Crud({
   k,
   empty = 'Nothing here yet.',
@@ -2383,6 +2410,7 @@ export function Crud({
   hideSorts,
   addLabel,
   addButton,
+  printRows,
   noAdd,
   duplicable,
   dupReset,
@@ -2437,6 +2465,7 @@ export function Crud({
   childLabel,
   childIcon,
   tableHide,
+  filterPreferenceKey,
   sections,
   tableHideExtras,
   tableOrder,
@@ -2513,8 +2542,8 @@ export function Crud({
   timeOrder?: { field: string; start: string };
   /** more lines like Now, between the rows at their times (e.g. 🌅 Sunrise, 🌇 Sunset): `field` is the rows' time field */
   timeMarks?: { field: string; marks: { key: string; at: string; label: string; cls?: string }[] };
-  /** rows can be dragged into your own order (saved as `ord`), used while sorted by Default order */
-  reorderable?: boolean;
+  /** Enable dragging in Default order. A field name overrides the default `ord` field. */
+  reorderable?: boolean | string;
   lockTicks?: boolean; // 🔒 sub-items show but can't be ticked (e.g. a schedule's ideal list outside Yesterday / Today)
   listDetails?: (row: any) => ReactNode; // additional details in List view
   subRows?: (row: any) => ReactNode; // shown under a row: indented in the list and table views, inside its card in Cards (a gallery's own card shows its own)
@@ -2533,6 +2562,8 @@ export function Crud({
   /** what a child is called on the add button, e.g. "sub-task" */
   childLabel?: string;
   childIcon?: string; // the add-a-child button shows this instead of ↳＋ (e.g. 🎨 for a budget variation), and the Duplicate pop-up offers it too
+  /** Print the rows in the current filtered view. */
+  printRows?: (rows: any[]) => void;
   /** more actions for the ticked rows, shown in the selection bar (e.g. contacts' bulk edit); `clear` unticks them */
   bulk?: (rows: any[], clear: () => void) => ReactNode;
   /** 📱 in the list view on a phone: a row's ✏️ edit, ⧉ duplicate and ✕ delete buttons show only once the row is tapped */
@@ -2547,6 +2578,7 @@ export function Crud({
   asOf?: { view: (r: any) => any; save: (r: any, changes: Record<string, any>) => void };
   /** columns left out of the table view only (still in the form, filters, list and gallery) */
   tableHide?: string[];
+  filterPreferenceKey?: string;
   /** 🗂️ the form's boxes here, instead of the list's own `sections` (e.g. Places › 🏟️ Sports) */
   sections?: [string, string[]][];
   tableHideExtras?: string[];
@@ -2757,7 +2789,11 @@ export function Crud({
   // 🗂️ Group by (every list): its rows as a card per value of any field that groups (a dropdown, chips, tags, a link, a tick box)
   const groupable = c.f.filter(groupsBy);
   const owns: OwnView[] = [...([] as OwnView[]).concat(ownView || []), ...(groupable.length ? [{ label: 'Group by', ic: '🗂️', render: (rows: any[], act: any) => <GroupByView k={k} fields={groupable} rows={rows} onOpen={act.edit} nameOf={(r) => nameOf(r) || '—'} photoF={c.f.find((f) => f.t === 'file' && f.img)} readOnly={!editable} /> } as OwnView] : [])];
-  const ownKey = (i: number) => (i ? `own${i}` : 'own');
+  const ownKey = (i: number) => {
+    if (owns[i].id) return `view:${owns[i].id}`;
+    const index = owns.slice(0, i).filter((option) => !option.id).length;
+    return index ? `own${index}` : 'own';
+  };
   const firstOwn = owns.findIndex((o) => o.first || o.only);
   const [savedView, setViewState] = useState<string>(firstOwn >= 0 ? ownKey(firstOwn) : LIST_FIRST.includes(k) ? 'list' : card || GALLERY_FIRST.includes(k) ? 'gallery' : 'table');
   // 📱 on a phone / in the app, ▦ Gallery is the first view (a list's own first view, e.g. a board, still comes first);
@@ -2782,6 +2818,26 @@ export function Crud({
   const setNoInfo = (v: boolean) => { setNoInfoState(v); try { localStorage.setItem(`lifemgr-noinfo-${pk}`, v ? '1' : '0'); } catch {} };
   const onlyOwn = owns.findIndex((o) => o.only);
   const view = onlyOwn >= 0 ? ownKey(onlyOwn) : savedView;
+  const standardView = view === 'table' || view === 'gallery' || view === 'list';
+  const [hiddenProperties, setHiddenProperties] = useLocalPreference(
+    standardView ? `lifemgr-properties-${pk}-${view}` : undefined,
+    DEFAULT_PROPERTY_VISIBILITY,
+  );
+  const [savedColumnOrder, setColumnOrder] = useLocalPreference(
+    view === 'table' ? `lifemgr-column-order-${pk}` : undefined,
+    DEFAULT_COLUMN_ORDER,
+  );
+  const columnDropGroup = useId();
+  const propertyMenu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (event: PointerEvent) => {
+      const menu = propertyMenu.current;
+      if (menu?.open && !menu.contains(event.target as Node)) menu.open = false;
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, []);
+  const visible = (key: string) => hiddenProperties[key] !== true;
   const shownOwn = owns.find((_, i) => ownKey(i) === view);
   const setView = (v: string) => {
     if (cellEdit) closeCell();
@@ -2923,7 +2979,9 @@ export function Crud({
   ];
   // sort order, remembered per list like the view
   // a list with its own default sort (c.defSort, e.g. Words A → Z) starts on it; the choice remembered before that is set aside
-  const sortKey = `lifemgr-sort-${PREFS_OF[k] || k}${c.defSort ? `-${c.defSort}` : ''}`;
+  const customOrderField = typeof reorderable === 'string' ? reorderable : undefined;
+  const orderField = customOrderField ?? 'ord';
+  const sortKey = `lifemgr-sort-${PREFS_OF[k] || k}${customOrderField ? `-${customOrderField}` : ''}${c.defSort ? `-${c.defSort}` : ''}`;
   const [sortBy, setSortState] = useState(c.defSort || 'default');
   useEffect(() => {
     try { const v = localStorage.getItem(sortKey); if (v && sorts.some(([s]) => s === v)) setSortState(v); } catch {}
@@ -2937,10 +2995,72 @@ export function Crud({
   const hasPics = !!photoF && !NO_MORE_PICS.includes(k);
   // the table's columns: in the form's order with extras beside their field, or the order this view asks for
   const tblBase = showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(notesUnderName && f.n === 'notes') && !(photoInTitle && f === photoF));
-  const tblOrdered = tableOrder ? orderColumns(tblBase, (extra || []).filter((column) => !tableHideExtras?.includes(column.l)), tableOrder) : null;
-  const tblF = tblOrdered ? tblOrdered.cols : tblBase;
+  const galleryFields = showF.filter((f) => f !== titleF && f !== photoF && f.n !== 'notes' && !f.noShow && !f.mini && !hideCols?.includes(f.n) && !galleryHide?.includes(f.n));
+  const listFields = showF.filter((f) => f !== titleF && f.t !== 'file' && f.n !== 'notes' && !f.noShow && !hideCols?.includes(f.n) && (!line || f.t === 'checklist'));
+  const minis = c.f.filter((f) => f.mini);
+  const tableExtras = (extra || []).filter((column) => !tableHideExtras?.includes(column.l));
+  const defaultTableOrder = tableOrder ? orderColumns(tblBase, tableExtras, tableOrder) : null;
+  const defaultColumns = defaultTableOrder?.cols ?? tblBase;
+  const defaultExtrasAfter = (field: string | undefined) => defaultTableOrder
+    ? defaultTableOrder.after.get(field ?? '') ?? []
+    : tableExtras.filter((column) => field === undefined ? !column.after || !shownCols.has(column.after) : column.after === field);
+  const fixedColumn = defaultColumns[0]?.n;
+  const defaultColumnIds = [
+    ...defaultColumns.flatMap((field) => [field.n, ...defaultExtrasAfter(field.n).map((column) => extraProperty(column.l))]),
+    ...defaultExtrasAfter(undefined).map((column) => extraProperty(column.l)),
+  ];
+  const columnIds = new Set(defaultColumnIds);
+  const savedIds = Array.isArray(savedColumnOrder.ids) ? savedColumnOrder.ids : [];
+  const orderedColumnIds = [...new Set([...(fixedColumn ? [fixedColumn] : []), ...savedIds.filter((id) => columnIds.has(id)), ...defaultColumnIds])];
+  const movableColumnIds = orderedColumnIds.filter((id) => id !== fixedColumn && id !== titleF?.n);
+  const movableColumns = movableColumnIds.map((id) => ({ id }));
+  const columnSort = usePointerSort((id, group, index) => {
+    if (group !== columnDropGroup) return;
+    const column = movableColumns.find((item) => item.id === id);
+    if (!column) return;
+    const moved = placeManyIn(movableColumns, [column], index).map((item) => item.id);
+    const movable = new Set(movableColumnIds);
+    setColumnOrder({ ids: [...orderedColumnIds.map((key) => movable.has(key) ? moved.shift()! : key), ...savedIds.filter((key) => !columnIds.has(key))] });
+  });
+  const tblVisible = defaultColumns.filter((f) => f.n === fixedColumn || f === titleF || visible(f.n));
+  const visibleExtras = tableExtras.filter((column) => visible(extraProperty(column.l)));
+  const customOrder = savedIds.some((id) => columnIds.has(id));
+  const tblOrdered = customOrder
+    ? orderColumns(tblVisible, visibleExtras.filter((column) => columnIds.has(extraProperty(column.l))).map((column) => ({ l: extraProperty(column.l), column })), orderedColumnIds)
+    : null;
+  const tblF = tblOrdered?.cols ?? tblVisible;
   const bankContactField = k === 'exp' ? c.f.find((f) => f.n === 'bankContact') : undefined;
-  const tblAfter = (n: string | undefined) => (tblOrdered ? (n === undefined ? [] : tblOrdered.after.get(n) || []) : extrasAfter(n).filter((column) => !tableHideExtras?.includes(column.l)));
+  const tblAfter = (n: string | undefined) => {
+    if (tblOrdered) return (tblOrdered.after.get(n ?? '') ?? []).map(({ column }) => column);
+    const columns = defaultExtrasAfter(n);
+    const movedExtras = n === undefined ? defaultColumns.filter((f) => !tblVisible.includes(f)).flatMap((f) => defaultExtrasAfter(f.n)) : [];
+    return [...columns, ...movedExtras].filter((column) => visible(extraProperty(column.l)));
+  };
+  const propertyFields = view === 'table' ? defaultColumns.filter((f) => f.n !== fixedColumn && f !== titleF)
+    : view === 'gallery' && !card ? [...galleryFields, ...minis] : view === 'list' ? listFields : [];
+  const properties = new Map(propertyFields.map((f) => [f.n, f.l]));
+  if (view === 'table' || (view === 'gallery' && !card)) {
+    for (const column of view === 'table' ? tableExtras.filter((item) => columnIds.has(extraProperty(item.l))) : extra || []) properties.set(extraProperty(column.l), column.l);
+  }
+  if (view === 'table' ? photoInTitle : view === 'list' || (view === 'gallery' && !card)) {
+    if (photoF || picOf) properties.set('view:cover', photoF?.l || 'Cover photo');
+  }
+  if (notesUnderName || view === 'list' || (view === 'gallery' && !card)) {
+    const notes = c.f.find((f) => f.n === 'notes' && !f.hide && !f.noShow);
+    if (notes) properties.set(notes.n, notes.l);
+  }
+  if (hasPics) properties.set('view:photos', 'Additional photos');
+  if (view === 'table') properties.set('view:timestamps', 'Added / edited');
+  const setProperty = (key: string) => {
+    if (cellEdit?.field === key) closeCell();
+    const next = { ...hiddenProperties };
+    if (visible(key)) next[key] = true;
+    else delete next[key];
+    setHiddenProperties(next);
+  };
+  const propertyItems = view === 'table'
+    ? [...movableColumnIds, ...[...properties.keys()].filter((key) => !columnIds.has(key))]
+    : [...properties.keys()];
   /** A yes-no switch or inline status changed from the list counts as an edit, so the list's onEdited hook (e.g. syncing linked rows) runs. */
   const flip = (r: any, f: Field, v: any) => {
     if (isLinked(r)) return;
@@ -2954,16 +3074,16 @@ export function Crud({
     }
     onEdited?.(r, after);
   };
-  const nameNote = (r: any) => { const u = underName?.(r); const n = notesUnderName && String(r.notes || '').trim() ? <RichText text={r.notes} className="expense-name-note" /> : null; return u || n ? <>{u}{n}</> : null; };
+  const nameNote = (r: any) => { const u = underName?.(r); const n = notesUnderName && visible('notes') && String(r.notes || '').trim() ? <RichText text={r.notes} className="expense-name-note" /> : null; return u || n ? <>{u}{n}</> : null; };
   /** Gallery card for lists without their own: photo, title, then every filled-in field. */
   const autoCard = (r: any) => {
     // the name is already the cover: it isn't written again underneath
-    const nameIsCover = !!photoF?.coverText && !photoF.bare && !r[photoF.n];
+    const nameIsCover = visible('view:cover') && !!photoF?.coverText && !photoF.bare && !r[photoF.n];
     const suffix = titleSuffix?.(r);
     return (
     <>
-      {!photoF && picOf?.(r) ? <AttImg att={picOf(r)} alt={String(nameOf(r) ?? '')} className="cph fit" /> : null}
-      {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt={String(nameOf(r) ?? '')} className="cph" /> : photoF.bare ? null : photoF.coverText ? <div className={'cph cph-text' + (String(nameOf(r) ?? '').length > 40 ? ' long' : String(nameOf(r) ?? '').length > 18 ? ' mid' : '')} title={String(nameOf(r) ?? '')}><span>{nameOf(r)}</span></div> : photoF.avatar ? <Avatar r={r} className="cph" /> : galleryHide?.includes('icon') ? null : <div className="cph">{photoF.fallbackIc?.(list, r) || photoF.ic || '🖼️'}</div>) : null}
+      {visible('view:cover') && !photoF && picOf?.(r) ? <AttImg att={picOf(r)} alt={String(nameOf(r) ?? '')} className="cph fit" /> : null}
+      {visible('view:cover') && photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt={String(nameOf(r) ?? '')} className="cph" /> : photoF.bare ? null : photoF.coverText ? <div className={'cph cph-text' + (String(nameOf(r) ?? '').length > 40 ? ' long' : String(nameOf(r) ?? '').length > 18 ? ' mid' : '')} title={String(nameOf(r) ?? '')}><span>{nameOf(r)}</span></div> : photoF.avatar ? <Avatar r={r} className="cph" /> : galleryHide?.includes('icon') ? null : <div className="cph">{photoF.fallbackIc?.(list, r) || photoF.ic || '🖼️'}</div>) : null}
       {nameIsCover && !c.done && !suffix ? null : <h4 style={{ paddingRight: 56 }}>
         {c.done ? (
           <input
@@ -2979,23 +3099,23 @@ export function Crud({
       {nameNote(r)}
       {cardTop?.(r)}
       <dl className="kv">
-        {showF
-          .filter((f) => f !== titleF && f !== photoF && f.n !== 'notes' && !f.noShow && !f.mini && !hideCols?.includes(f.n) && !galleryHide?.includes(f.n) && (!f.onlyIf || f.onlyIf(r)) && (f.yn || f.inline || fieldVal(f, r) !== undefined) && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
+        {galleryFields
+          .filter((f) => visible(f.n) && (!f.onlyIf || f.onlyIf(r)) && (f.yn || f.inline || fieldVal(f, r) !== undefined) && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
           .map((f) => (
             <Fragment key={f.n}>
               <div><dt>{f.ic} {f.l}</dt><dd><Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></dd></div>
-              {extrasAfter(f.n).map((x) => { const v = x.cell(r); return v ? <div key={x.l}><dt>{x.ic} {x.l}</dt><dd>{v}</dd></div> : null; })}
+              {extrasAfter(f.n).filter((x) => visible(extraProperty(x.l))).map((x) => { const v = x.cell(r); return v ? <div key={x.l}><dt>{x.ic} {x.l}</dt><dd>{v}</dd></div> : null; })}
             </Fragment>
           ))}
-        {extrasAfter(undefined).map((x) => { const v = x.cell(r); return v ? <div key={x.l}><dt>{x.ic} {x.l}</dt><dd>{v}</dd></div> : null; })}
+        {(extra || []).filter((x) => visible(extraProperty(x.l)) && (!x.after || !shownCols.has(x.after) || galleryFields.some((f) => f.n === x.after && !visible(f.n)))).map((x) => { const v = x.cell(r); return v ? <div key={x.l}><dt>{x.ic} {x.l}</dt><dd>{v}</dd></div> : null; })}
       </dl>
-      {c.f.some((f) => f.mini) ? <div className="minis">{c.f.filter((f) => f.mini).map((f) => <Cell key={f.n} f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} />)}</div> : null}
-      {!notesUnderName && r.notes ? <p style={{ margin: 0, fontSize: 13 }}><RichText text={r.notes} /></p> : null}
+      {minis.some((f) => visible(f.n)) ? <div className="minis">{minis.filter((f) => visible(f.n)).map((f) => <Cell key={f.n} f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} />)}</div> : null}
+      {!notesUnderName && visible('notes') && r.notes ? <p style={{ margin: 0, fontSize: 13 }}><RichText text={r.notes} /></p> : null}
       {cardBottom?.(r)}
     </>
     );
   };
-  const [flt, setFlt] = useState<Record<string, string>>({});
+  const [flt, setFlt] = useLocalPreference(filterPreferenceKey, EMPTY_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // another page asked to add to this list: open the add form with its values
   useEffect(() => {
@@ -3039,7 +3159,7 @@ export function Crud({
     }
     if (sortBy !== 'default') return sortRows(sortBy, a, b, nameOf, (r) => (moneyF ? +r[moneyF.n] || 0 : 0)) || b.id - a.id;
     // your dragged order first (rows never dragged go after, in the usual order)
-    if (reorderable && (a.ord != null || b.ord != null)) { const d = (a.ord ?? 1e9) - (b.ord ?? 1e9); if (d) return d; }
+    if (reorderable && (a[orderField] != null || b[orderField] != null)) { const d = (a[orderField] ?? 1e9) - (b[orderField] ?? 1e9); if (d) return d; }
     let x: any = a[c.sort || ''] ?? '', y: any = b[c.sort || ''] ?? '';
     if (c.sort === 'day') { x = weekDays().indexOf(x); y = weekDays().indexOf(y); }
     if (!c.sort) return b.id - a.id;
@@ -3104,7 +3224,7 @@ export function Crud({
     const from = ordered.findIndex((r: any) => r.id === id);
     const [moved] = ordered.splice(from, 1);
     ordered.splice(ordered.findIndex((r: any) => r.id === target.id), 0, moved);
-    ordered.forEach((r: any, i: number) => { if (r.ord !== i) patch(k, r.id, { ord: i }); });
+    ordered.forEach((r: any, i: number) => { if (r[orderField] !== i) patch(k, r.id, { [orderField]: i }); });
   };
   const dragProps = (r: any) => (canDrag ? {
     draggable: true,
@@ -3126,7 +3246,7 @@ export function Crud({
       onPointerCancel={() => { setDragId(null); setOverId(null); }}
       onClick={(e) => e.stopPropagation()}>⠿</span>
   ) : null);
-  const hasOrder = !!reorderable && base.some((r: any) => r.ord != null);
+  const hasOrder = !!reorderable && base.some((r: any) => r[orderField] != null);
 
   // the "Now" line: refreshed every minute, placed before the first row starting after now (default time order only)
   const [nowMin, setNowMin] = useState(() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); });
@@ -3250,6 +3370,17 @@ export function Crud({
     // a required multi-line box (e.g. 💭 Vision / purpose): browsers don't check those, so it's checked here (unless hidden)
     { const blank = c.f.find((f) => (!initial || changed(f.n)) && f.para && !f.opt && !f.hide && !(form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null)?.hidden && form.querySelector(`[data-f="${f.n}"]`) && !String(fd.get(f.n) ?? '').trim()); if (blank) return setErr(`${blank.l} is needed.`); }
     { const zero = c.f.find((f) => changed(f.n) && f.positive && !(Number(fromCommas(String(fd.get(f.n) ?? ''))) > 0)); if (zero) return setErr(`${zero.l} must be more than 0.`); }
+    if (k === 'bud' && changed('emiTotal') && fd.get('emiTotal') && !emiCount(fd.get('emiTotal'))) {
+      return setErr('Enter a positive whole number for total EMI instalments.');
+    }
+    if (k === 'bud' && changed('emiAmount') && fd.get('emiAmount') && !(Number(fd.get('emiAmount')) > 0)) {
+      return setErr('Amount per EMI must be more than zero.');
+    }
+    if (k === 'exp' && fd.get('emiPaid') && (changed('emiPaid') || changed('bud'))) {
+      if (!emiCount(fd.get('emiPaid'))) return setErr('Enter a positive whole number for EMI instalments paid.');
+      const plan = listNow.current('bud').find((item) => String(item.id) === fd.get('bud'));
+      if (!emiCount(plan?.emiTotal)) return setErr('Choose a Budget item with an EMI plan or clear the instalments paid field.');
+    }
     const gst = k === 'exp' && fd.has('gstRate') && ['gstRate', 'gstInclusive', 'amt', 'pcatg', 'cat', 'desc', 'merch', 'brand'].some(changed)
       ? formGst(fd) : null;
     if (gst?.conflictingRates) return setErr('Product categories have different GST rates. Choose the rate from your invoice.');
@@ -3636,10 +3767,11 @@ export function Crud({
           onKeyDown={quickAdd ? (e) => { if (e.key === 'Enter' && quickNew.length) { e.preventDefault(); addQuick(); } } : undefined} /> : null}
         {quickAdd && quickNew.length ? <button type="button" className="btn quick-add" onClick={addQuick} title="Added straight away (press Enter in the search box too)">＋ Add {quickNew.length === 1 ? `“${quickNew[0]}”` : `${quickNew.length} ${noun}s`}</button> : null}
         <div style={{ flex: 1 }} />
-        {base.length ? (
+        {printRows ? <button type="button" className="fclear" onClick={() => printRows(rows)}>🖨️ Print schedule</button> : null}
+        {base.length || owns.some((option) => option.showEmpty) ? (
           <div className="lctl">
           {hasFilters ? <button type="button" className={'fclear' + (activeFilterCount ? ' set' : '')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>🔎 Filter{activeFilterCount ? ` (${activeFilterCount})` : ''}</button> : null}
-          {hasOrder ? <button type="button" className="fclear" title="Forget the dragged order and go back to the usual order" onClick={() => base.forEach((r: any) => r.ord != null && patch(k, r.id, { ord: null }))}>↺ Reset order</button> : null}
+          {hasOrder ? <button type="button" className="fclear" title="Forget the dragged order and go back to the usual order" onClick={() => base.forEach((r: any) => r[orderField] != null && patch(k, r.id, { [orderField]: null }))}>↺ Reset order</button> : null}
           {base.length > 1 ? (
             <select className={'sortsel' + (sortBy !== 'default' ? ' set' : '')} value={sortBy} onChange={(e) => setSort(e.target.value)} aria-label="Sort by">
               {sorts.map(([v, l]) => <option key={v} value={v}>↕ {t(l)}</option>)}
@@ -3653,6 +3785,40 @@ export function Crud({
             {owns.map((o, i) => <button key={ownKey(i)} type="button" className={view === ownKey(i) ? 'on' : ''} aria-pressed={view === ownKey(i)} onClick={() => setView(ownKey(i))}>{o.ic} {o.label}</button>)}
           </div>}
           </div>
+        ) : null}
+        {standardView && properties.size > 0 ? (
+          <details key={view} ref={propertyMenu} className="property-menu" onKeyDown={(e) => {
+            if (e.key !== 'Escape') return;
+            e.stopPropagation();
+            e.currentTarget.open = false;
+            e.currentTarget.querySelector('summary')?.focus();
+          }}>
+            <summary title="Property visibility" aria-label="Property visibility">☰</summary>
+            <div className="property-panel">
+              <div className="property-heading"><b>Properties</b><button type="button" className="fclear" onClick={() => {
+                setHiddenProperties(DEFAULT_PROPERTY_VISIBILITY);
+                if (view === 'table') setColumnOrder(DEFAULT_COLUMN_ORDER);
+              }}>Reset</button></div>
+              <div className="property-options" {...columnSort.zone(columnDropGroup, movableColumns.length)}>
+                {propertyItems.map((key, index) => {
+                  const label = properties.get(key)!;
+                  const sortable = view === 'table' && index < movableColumns.length;
+                  const drag = sortable ? columnSort.item(key, columnDropGroup, index) : undefined;
+                  return (
+                    <div key={key} className={'property-row' + (columnSort.dragging === key ? ' dragging' : '')} {...drag}
+                      onPointerDown={drag ? (e) => { if ((e.target as HTMLElement).closest('.property-grip')) drag.onPointerDown(e); } : undefined}
+                      data-column-drop={columnSort.showsAt(columnDropGroup, index, movableColumnIds) || undefined}>
+                      {sortable ? <button type="button" className="property-grip" title="Drag to reorder or use Alt+↑ / Alt+↓" aria-label={`Reorder ${label}`}>⠿</button> : null}
+                      <button type="button" className="property-choice" aria-pressed={visible(key)} aria-label={label} onClick={() => setProperty(key)}>
+                        <span>{label}</span>
+                        <span aria-hidden="true" className="property-eye">👁</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </details>
         ) : null}
       </div>
       {hasFilters && filtersOpen && filtersExtra ? <div className="fextra">{filtersExtra}</div> : null}
@@ -3671,7 +3837,7 @@ export function Crud({
         </div>
       ) : null}
       {formOnly.current && listSnap.current ? listSnap.current : (listSnap.current = <>
-      {shownOwn && rows.length ? (
+      {shownOwn && (rows.length || shownOwn.showEmpty) ? (
         shownOwn.render(rows, { edit: startEdit, remove: (r) => setPendingDel(r), add: (d) => openAdd(d), picked: (r) => pick.has(r.id), toggle: (r) => pick.toggle(r.id) })
       ) : view === 'list' && rows.length ? (
         // one line per row: the name (struck through when done), then the other filled-in fields in small type
@@ -3685,18 +3851,18 @@ export function Crud({
                 {doneTick?.missed ? <ThreeTick t={doneTick} r={r} name={nameOf(r)} /> : doneTick
                   ? <input type="checkbox" className="selck done-ck" aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} />
                   : <input type="checkbox" className="selck" aria-label="Select" disabled={isLinked(r)} checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />}
-                {!photoF && picOf?.(r) ? <AttImg att={picOf(r)} alt="" className="line-pic" /> : null}
-                {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : photoF.bare || photoF.coverText ? null : photoF.avatar ? <Avatar r={r} className="line-pic" /> : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
+                {visible('view:cover') && !photoF && picOf?.(r) ? <AttImg att={picOf(r)} alt="" className="line-pic" /> : null}
+                {visible('view:cover') && photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : photoF.bare || photoF.coverText ? null : photoF.avatar ? <Avatar r={r} className="line-pic" /> : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
                 <div className="line-body">
-                  {line ? <><span className="line-t">{line(r)}</span>{c.f.filter((f) => f.t === 'checklist' && !hideCols?.includes(f.n) && checkItems(r[f.n]).length).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titlePrefix?.(r)}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}{nameNote(r)}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
-                  {showF
-                    .filter((f) => f !== titleF && f.t !== 'file' && f.n !== 'notes' && !f.noShow && !hideCols?.includes(f.n) && !(f.t === 'checkbox' && !fieldVal(f, r)) && fieldVal(f, r) !== undefined && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
+                  {line ? <><span className="line-t">{line(r)}</span>{listFields.filter((f) => visible(f.n) && checkItems(r[f.n]).length).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titlePrefix?.(r)}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}{nameNote(r)}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
+                  {listFields
+                    .filter((f) => visible(f.n) && !(f.t === 'checkbox' && !fieldVal(f, r)) && fieldVal(f, r) !== undefined && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
                     .map((f) => (
                       <span key={f.n} className={'line-m' + (f.para ? ' line-para' : '') + (c.keepInfo?.includes(f.n) ? ' line-keep' : '')} title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></>}</span>
                     ))}</>}
                   {listDetails?.(r)}
-                  {!notesUnderName && r.notes ? <RichText className="line-n" text={r.notes} /> : null}
-                  <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} />
+                  {!notesUnderName && visible('notes') && r.notes ? <RichText className="line-n" text={r.notes} /> : null}
+                  {visible('view:photos') ? <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} /> : null}
                 </div>
                 <span className="ract">
                   {subBtn(r)}{duplicable && !isLinked(r) ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable && !isLinked(r) ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
@@ -3720,7 +3886,7 @@ export function Crud({
               {cardHandle(r)}
               {ind(r) && parentField ? <small className="subof">↳ under {nameOf(list(k).find((x: any) => String(x.id) === String(r[parentField])) || {}) || '—'}</small> : null}
               {(card || autoCard)(r)}
-              <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} />
+              {visible('view:photos') ? <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} /> : null}
               {subRows?.(r) ? <div className="subrows">{subRows(r)}</div> : null}
               <Stamps r={r} />
               <div className="cact">
@@ -3745,7 +3911,7 @@ export function Crud({
                   </Fragment>
                 ))}
                 {tblAfter(undefined).map(extraTh)}
-                <th>Added / edited</th>
+                {visible('view:timestamps') ? <th>Added / edited</th> : null}
                 <th />
               </tr>
             </thead>
@@ -3795,17 +3961,17 @@ export function Crud({
                       {active && editableCell ? form(cellEdit.row, f.n) : <>
                       <span className={fi === 0 ? 'tname-in' : undefined}>
                         {fi === 0 && ind(r) ? <span className="subarrow" aria-hidden="true">↳</span> : null}
-                        {photoInTitle && f === titleF && photoF ? (
+                        {visible('view:cover') && photoInTitle && f === titleF && photoF ? (
                           // the photo sits to the left of the name instead of in its own column
                           <span className="withpic">{r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo tpic" /> : photoF.bare || photoF.coverText ? null : photoF.avatar ? <Avatar r={r} className="logo-ic tpic" /> : <span className="logo-ic tpic">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>}<Cell f={f} r={r} /></span>
-                        ) : f === titleF && !photoF && picOf?.(r) ? (
+                        ) : visible('view:cover') && f === titleF && !photoF && picOf?.(r) ? (
                           <span className="withpic"><AttImg att={picOf(r)} alt="" className="logo tpic" /><Cell f={f} r={r} /></span>
                         ) : isUnassigned(f, r) ? <span className="unasg">{UNASSIGNED}</span> : <>{f === titleF ? titlePrefix?.(r) : null}<Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></>}
                         {bankContactField && f.n === 'bank' && r.bank === OTHER_EXPENSE_BANK && r.pay !== 'Cash' ? (
                           <> · {bankContactField.ic} {bankContactField.l} <Cell f={bankContactField} r={r} /></>
                         ) : null}
                         {f === titleF ? titleSuffix?.(r) : null}
-                        {f === titleF ? <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} /> : null}
+                        {f === titleF && visible('view:photos') ? <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} /> : null}
                         {fi === 0 && editable && !isLinked(r) && editInName ? <button type="button" className="x name-edit" title="Edit" aria-label={`Edit ${nameOf(r) || ''}`} onClick={() => startEdit(r)}>✏️</button> : null}
                         {fi === 0 && onOpen && openInTable ? <button type="button" className="x name-edit name-open" title={openInTable} aria-label={`${openInTable}: ${nameOf(r) || ''}`} onClick={() => onOpen(r)}>📄</button> : null}
                       </span>
@@ -3819,7 +3985,7 @@ export function Crud({
                     return [td, ...tblAfter(n).map((x) => <td key={'x-' + x.l}>{x.cell(r) ?? '—'}</td>)];
                   })}
                   {tblAfter(undefined).map((x) => <td key={x.l}>{x.cell(r) ?? '—'}</td>)}
-                  <td className="mu tstamp">{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}{r.edited ? <><br /><span title="Last edited">✏️ {fmtStamp(r.edited)}</span></> : null}</td>
+                  {visible('view:timestamps') ? <td className="mu tstamp">{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}{r.edited ? <><br /><span title="Last edited">✏️ {fmtStamp(r.edited)}</span></> : null}</td> : null}
                   <td className="ract" style={{ whiteSpace: 'nowrap' }}>
                     {subBtn(r)}{duplicable && !isLinked(r) ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable && !isLinked(r) && !editInName ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
                     {pinBtn(r)}{rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title={delAs?.label || 'Delete'} aria-label={delAs?.label || 'Delete'} onClick={() => setPendingDel(r)}>✕</button>}

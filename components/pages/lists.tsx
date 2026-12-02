@@ -1,6 +1,6 @@
 'use client';
 import { stockAs, stockText } from '@/lib/budstock';
-import { FormEvent, Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, Fragment, ReactNode, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { sharedMap } from '@/lib/gmap';
 import { buildRows, keyOf, matchField, nameFieldOf, rowsFromPaste, sheetCsvUrl } from '@/lib/importRows';
 import { loadXlsx, registerSheet, type Sheet } from '@/lib/export';
@@ -10,7 +10,7 @@ import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
 import { bizIds, BIZ_NATURES, C, Field, naturesOf, FEAT_STATUS, PROB_STATUS, isCustOrg, isEmailAccount, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, PRODCAT_KEY, placeTitle, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
-import { activities, actLists } from '@/lib/activityList';
+import { activities, actLists, norm, roleActivityNames } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { cm, fmtDate, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, ListOrAnalytics, CopyBtn, MaskCell, Empty, FullView, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
@@ -24,17 +24,16 @@ import { useScope } from '@/lib/scope';
 import { VaultGate } from '../Vault';
 import { isSealed } from '@/lib/vault';
 import { PlacesAnalytics } from './placesAnalytics';
-import { PlaceLogger } from './placeLogger';
-import { tabInUrl } from '@/lib/slug';
 import { CardLinks, SortedToggle } from '../CardLinks';
 import { catTxn, FIN_CATS_KEY, hasTwin, nameKey, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
 import { budgetOf } from './finance';
 import { useBizAreas } from '../useBizAreas';
 import { syncBackLinks } from '@/lib/backlinks';
 import { regionOfPlace } from '@/lib/geo';
-import { Comments, hasWorkRole, isBizRel, Ledger } from './people';
+import { Comments, CopySelectedContacts, hasWorkRole, isBizRel, Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerFor, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
 import { inertBox } from '@/lib/links';
+import { DEFAULT_WORD_TEMPLATE, notesFromTemplate } from '@/lib/notesTemplate';
 import { cleanHtml, makeChecklist, runTool, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
 import { fromBudget, fromPlace } from '@/lib/placeitems';
 export { ActivityList } from './activities';
@@ -62,7 +61,7 @@ export function useNotMet() {
 }
 
 const FLAG = '__flag';
-function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, customSorts, tableHide, editInName, copyNames, filtersExtra, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows, stampFilters, pinnable, quickAdd, openInTable, reorderable, cardTop, galleryHide }: { sections?: [string, string[]][]; cardTop?: (r: any) => ReactNode; galleryHide?: string[]; reorderable?: boolean; openInTable?: string; quickAdd?: boolean; pinnable?: boolean; stampFilters?: boolean; rowAct?: (r: any) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; customSorts?: React.ComponentProps<typeof Crud>['customSorts']; tableHide?: string[]; editInName?: boolean; copyNames?: boolean; filtersExtra?: ReactNode; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView']; addDefaults?: Record<string, any> }) {
+function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, customSorts, tableHide, editInName, copyNames, filtersExtra, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows, stampFilters, pinnable, quickAdd, openInTable, reorderable, cardTop, galleryHide }: { sections?: [string, string[]][]; cardTop?: (r: any) => ReactNode; galleryHide?: string[]; reorderable?: boolean; openInTable?: string; quickAdd?: boolean; pinnable?: boolean; stampFilters?: boolean; rowAct?: (r: any) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[], clear: () => void) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; customSorts?: React.ComponentProps<typeof Crud>['customSorts']; tableHide?: string[]; editInName?: boolean; copyNames?: boolean; filtersExtra?: ReactNode; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView']; addDefaults?: Record<string, any> }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -73,7 +72,7 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, fl
   const rows = archivable ? everything.filter((r: any) => !r.arch) : everything;
   // ticked rows change together, however many there are
   const archBulk = (archived: boolean) => (ticked: any[], clear: () => void) => (
-    <>{bulkMore?.(ticked)}{copyOf ? <span title={`Copy ${ticked.length.toLocaleString('en-IN')}, one a line`}><CopyBtn text={ticked.map(copyOf).join('\n')} label={`Copy ${ticked.length.toLocaleString('en-IN')}, one a line`} /></span> : null}<button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
+    <>{bulkMore?.(ticked, clear)}{copyOf ? <span title={`Copy ${ticked.length.toLocaleString('en-IN')}, one a line`}><CopyBtn text={ticked.map(copyOf).join('\n')} label={`Copy ${ticked.length.toLocaleString('en-IN')}, one a line`} /></span> : null}<button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
       onClick={() => { const ids = new Set(ticked.map((r) => r.id)), edited = new Date().toISOString(); setKey(k, list(k).map((r: any) => (ids.has(r.id) ? { ...r, arch: !archived, edited } : r))); clear(); }}>
       {archived ? `📤 Unarchive ${ticked.length.toLocaleString('en-IN')}` : `🗄️ Archive ${ticked.length.toLocaleString('en-IN')}`}
     </button></>
@@ -108,7 +107,7 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, fl
         k={k}
         empty={tab ? `Nothing in “${tab === FLAG ? flagTab![1] : tabs.find((t) => t[0] === tab)![1]}” yet.` : empty}
         filter={(r) => (!only || only(r)) && (!archivable || !r.arch) && (!tab || (tab === FLAG ? flagged(r) : r.status === tab))}
-        bulk={archivable ? archBulk(false) : bulkMore ? (ticked) => bulkMore(ticked) : undefined}
+        bulk={archivable ? archBulk(false) : bulkMore}
         rowAct={archivable ? (r) => <>{rowAct?.(r)}{archOne(false)(r)}</> : rowAct}
         subRows={subRows}
         defaults={{ ...addDefaults, ...(tab === FLAG ? (typeof flagTab![0] === 'string' ? { [flagTab![0]]: 'on' } : {}) : tab ? { status: tab } : {}) }}
@@ -424,9 +423,37 @@ const skillsCol = (k: string): Extra => ({ l: 'Skills', ic: '🛠️', cell: (r)
 /** 🔖 a skill's status as a chip on its card */
 const SK_ICON: Record<string, string> = { 'Want to learn': '🎯', Learning: '📖', 'Have it': '✅' };
 export const Skills = () => <SkillsPage />;
+function GroupSelectedSkills({ rows, groups, clear }: { rows: any[]; groups: Map<string, string>; clear: () => void }) {
+  const { setKey } = useStore();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  const suggestions = useId();
+  const apply = (group = groups.get(nameKey(draft)) ?? draft.trim()) => {
+    const ids = new Set(rows.map((r) => r.id));
+    const edited = new Date().toISOString();
+    setKey('sk', (skills: any[] | undefined) => (skills || []).map((skill) => ids.has(skill.id) && String(skill.skillGroup || '') !== group ? { ...skill, skillGroup: group, edited } : skill));
+    clear();
+  };
+  if (!open) return <button type="button" className="fclear" onClick={() => setOpen(true)}>🗂️ Group selected</button>;
+  return (
+    <span className="bulkset">
+      <input autoFocus aria-label="Skill group" placeholder="Choose or type a group" list={suggestions} value={draft} onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && draft.trim()) { e.preventDefault(); apply(); } }} />
+      <datalist id={suggestions}>{[...groups.values()].sort((a, b) => a.localeCompare(b)).map((group) => <option key={group} value={group} />)}</datalist>
+      <button type="button" className="fclear" disabled={!draft.trim()} onClick={() => apply()}>Apply to {rows.length}</button>
+      <button type="button" className="fclear" onClick={() => apply('')}>Remove from group</button>
+    </span>
+  );
+}
 function SkillsPage() {
   const { S, list, patch, add, setKey } = useStore();
-  const nav = useContext(NavCtx);
+  const groups = new Map<string, string>();
+  for (const skill of list('sk')) {
+    const group = String(skill.skillGroup ?? '').trim();
+    if (group && !groups.has(nameKey(group))) groups.set(nameKey(group), group);
+  }
+  let ungrouped = 'Ungrouped';
+  while (groups.has(nameKey(ungrouped))) ungrouped += ' (no group)';
   // ▶ the Time Tracker on a skill (filed under Study, linked as "sk:<id>"), and the time put into it so far
   const skLink = (r: any) => `sk:${r.id}`;
   const timeCol: Extra = { l: 'Time invested', ic: '⏱️', cell: (r) => (
@@ -434,7 +461,7 @@ function SkillsPage() {
       {fmtDur(totalMins(list('tt').filter((t: any) => String(t.todoId) === skLink(r))))}
       {String(S[RUN_KEY]?.todoId || '') === skLink(r)
         ? <span className="mu">⏺ Running</span>
-        : <button type="button" className="ttplay" title={`Start timer for “${r.title}”`} aria-label={`Start timer for ${r.title}`} onClick={(e) => { e.stopPropagation(); startTimerFor(String(r.title || ''), 'Study', skLink(r), S[RUN_KEY], add, setKey); nav('timer', 'x'); }}>▶</button>}
+        : <button type="button" className="ttplay" title={`Start timer for “${r.title}”`} aria-label={`Start timer for ${r.title}`} onClick={(e) => { e.stopPropagation(); startTimerFor(String(r.title || ''), 'Study', skLink(r), S[RUN_KEY], add, setKey); }}>▶</button>}
     </span>
   ) };
   // a skill's 📚 Learned from course is also on the course's 🛠️ Skills
@@ -443,27 +470,20 @@ function SkillsPage() {
   const sync = (r: any, b?: any) => syncBackLinks(list, patch, 'sk', 'from', 'skills', crsOnly(b), crsOnly(r));
   return (
   <StatusList k="sk" reorderable galleryHide={['status']} cardTop={(r) => (r.status ? <span className={'tag sk-chip sk-' + String(r.status).toLowerCase().replace(/\s+/g, '-')}>{SK_ICON[r.status] || '🔖'} {r.status}</span> : null)} afterSave={sync} label="Skills" statuses={['Want to learn', 'Learning', 'Have it']} empty="No skills yet — add one you have or want to learn." tabs={[['Learning', '📖 Learning'], ['Want to learn', '🎯 Want to learn'], ['Have it', '✅ Have it']]} sortFields={['lvl', 'stype']}
+    bulkMore={(rows, clear) => <GroupSelectedSkills rows={rows} groups={groups} clear={clear} />}
+    ownView={{ label: 'By group', ic: '🗂️', render: (rows, actions) => (
+      <GroupedCards k="sk" rows={rows} none={ungrouped} groupOf={(skill) => groups.get(nameKey(skill.skillGroup)) || ''}
+        onOpen={actions.edit} img={(skill) => skill.photo ? <AttImg att={skill.photo} alt="" className="logo" /> : <span aria-hidden="true">🛠️</span>} />
+    ) }}
     extra={[timeCol, { l: 'People', ic: '👥', cell: (r) => <Backlinks from="con" field="skills" target={`sk:${r.id}`} name="name" /> }]} />
   );
 }
 
 /* ---------- Words: each word's details sheet, from a template (like the journal's) ---------- */
 
-const WORD_SECTIONS = ['EXAMPLES', 'ORIGIN/CAUSES', 'SYMPTOMS', 'WHY TO', 'WHY NOT', 'HOW TO', 'HOW NOT', 'FACTS'];
-const THREE = '<ol><li><br></li><li><br></li><li><br></li></ol>';
-export const DEFAULT_WORD_TEMPLATE = '<h3>Name</h3><p><br></p><h3>Meaning</h3><p><br></p>' + WORD_SECTIONS.map((s) => `<h3>${s}</h3>${THREE}`).join('');
-const escHtml = (s: any) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 /** A new sheet: the template, with the line under "Name" / "Meaning" and the first example filled from the word. */
 function wordSheet(w: any, tpl?: string) {
-  const box = inertBox();
-  box.innerHTML = tpl || DEFAULT_WORD_TEMPLATE;
-  const after = (re: RegExp) => [...box.querySelectorAll('h1, h2, h3, h4')].find((h) => re.test((h.textContent || '').trim()))?.nextElementSibling;
-  const fill = (el: Element | null | undefined, v: string) => { if (el && v) el.innerHTML = escHtml(v); };
-  fill(after(/^name$/i), w.word);
-  fill(after(/^meaning$/i), w.meaning);
-  const ex = after(/^examples?$/i);
-  if (ex && w.ex) fill(ex.tagName === 'OL' || ex.tagName === 'UL' ? ex.querySelector('li') : ex, w.ex);
-  return box.innerHTML;
+  return notesFromTemplate({ name: w.word, meaning: w.meaning, example: w.ex }, tpl);
 }
 
 /** The template a word's sheet starts from: the one picked on the word, else the ⭐ default, else the first (else the built-in). */
@@ -1508,11 +1528,10 @@ function CoursesPage() {
       if (missing.length) patch('crs', c.id, { skills: [...have, ...missing] });
     });
   }, [sks, crsRows]); // eslint-disable-line react-hooks/exhaustive-deps
-  const nav = useContext(NavCtx);
   // ▶ starts the Time Tracker on a course, like a habit's; the column adds up the time invested in it
   const play = (r: any) => (String(S[RUN_KEY]?.todoId || '') === crsLink(r)
     ? <span className="mu">⏺ Running</span>
-    : <button type="button" className="ttplay" title={`Start timer for “${r.title}”`} aria-label={`Start timer for ${r.title}`} onClick={() => { startTimerForCourse(r, S[RUN_KEY], add, setKey); nav('timer', 'x'); }}>▶</button>);
+    : <button type="button" className="ttplay" title={`Start timer for “${r.title}”`} aria-label={`Start timer for ${r.title}`} onClick={() => startTimerForCourse(r, S[RUN_KEY], add, setKey)}>▶</button>);
   const timeCol: Extra = { l: 'Time invested', ic: '⏱️', cell: (r) => (
     <span className="ttime">
       {fmtDur(totalMins(list('tt').filter((t: any) => String(t.todoId) === crsLink(r))))}
@@ -1721,12 +1740,11 @@ export const isShort = (r: any) => /youtube\.com\/shorts\/|instagram\.com\/reels
 /** Videos: 🗂️ All · ▶️ Videos (longer ones) · 📱 Shorts (Reels) · 📊 Analytics; each list keeps its To watch / In progress / Watched tabs. */
 export function Videos() {
   const { S, list, patch, add, setKey } = useStore();
-  const nav = useContext(NavCtx);
   // ▶ the Time Tracker on a video (filed under Study, like a course), and the time invested in it
   const vidLink = (r: any) => `video:${r.id}`;
   const play = (r: any) => (String(S[RUN_KEY]?.todoId || '') === vidLink(r)
     ? <span className="mu">⏺ Running</span>
-    : <button type="button" className="ttplay" title={`Start timer for “${r.title}”`} aria-label={`Start timer for ${r.title}`} onClick={() => { startTimerFor(r.title || 'Video', 'Study', vidLink(r), S[RUN_KEY], add, setKey); nav('timer', 'x'); }}>▶</button>);
+    : <button type="button" className="ttplay" title={`Start timer for “${r.title}”`} aria-label={`Start timer for ${r.title}`} onClick={() => startTimerFor(r.title || 'Video', 'Study', vidLink(r), S[RUN_KEY], add, setKey)}>▶</button>);
   const timeCol: Extra = { l: 'Time invested', ic: '⏱️', cell: (r) => <span className="ttime">{fmtDur(totalMins(list('tt').filter((t: any) => String(t.todoId) === vidLink(r))))}{play(r)}</span> };
   const all = list('video');
   // 🖼️ a video without a cover takes its course's (a module without one, its course's): a copy, so it stays if the course's changes
@@ -2637,10 +2655,9 @@ export function Places() {
     cell: (p) => { const t = timeAtPlace(list, p.id); return t.length ? <button type="button" className="fclear" onClick={() => setOpen(p)}>⏱️ {fmtDur(totalMins(t))}</button> : null; },
   }];
   // 📍 Places, 🏘️ Sector / Locality, 🏢 Office buildings (each in a sector)
-  // 📒 Place logger opens straight from the sidebar search (?tab=place-logger)
-  const [tab, setTab] = useState<'ov' | 'plog' | 'plc' | 'sect' | 'bldg' | 'road' | 'soc' | 'hotel' | 'banq' | 'pg' | 'school' | 'mall' | 'metro' | 'chowk' | 'cowork' | 'room' | 'sport'>(() => (tabInUrl('tab') === 'place-logger' ? 'plog' : 'plc'));
-  // 🏟️ the Sports tab is the Places list's Sports areas: anything keyed by list uses 'plc'
-  const tk = tab === 'sport' ? 'plc' : tab;
+  const [tab, setTab] = useState<'ov' | 'plc' | 'sect' | 'bldg' | 'road' | 'soc' | 'hotel' | 'banq' | 'pg' | 'school' | 'mall' | 'metro' | 'chowk' | 'cowork' | 'room' | 'sport' | 'costudy'>('plc');
+  const placeType = tab === 'sport' ? SPORTS_AREA : tab === 'costudy' ? CO_STUDY_PLACE : undefined;
+  const tk = placeType ? 'plc' : tab;
   const [openRoom, setOpenRoom] = useState<any>(null);
   const socsIn = (s: any) => list('soc').filter((x: any) => String(x.sect) === String(s.id));
   const roadsIn = (s: any) => list('road').filter((r: any) => ([] as any[]).concat(r.sects || []).map(String).includes(String(s.id)));
@@ -2714,13 +2731,13 @@ export function Places() {
   } };
   // 💬 its comments: how many, and a tap opens its page at them
   const toComments = () => setTimeout(() => document.querySelector('.con-comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
-  const commentCol: Extra = { l: 'Comments', ic: '💬', cell: (r) => { const n = ([] as any[]).concat(r.comments || []).length; return <button type="button" className="fclear" title="Comments about it" onClick={(e) => { e.stopPropagation(); if (tab === 'sect') setSectPage(r); else setPlacePage({ k: tab, r }); toComments(); }}>💬 {n || 'Add'}</button>; } };
+  const commentCol: Extra = { l: 'Comments', ic: '💬', cell: (r) => { const n = ([] as any[]).concat(r.comments || []).length; return <button type="button" className="fclear" title="Comments about it" onClick={(e) => { e.stopPropagation(); if (tab === 'sect') setSectPage(r); else setPlacePage({ k: tk, r }); toComments(); }}>💬 {n || 'Add'}</button>; } };
   // 🧭 the compass view, for any Places list
-  const TAB_IC: Record<string, string> = { plc: '📍', sect: '🏘️', bldg: '🏢', road: '🛣️', soc: '🏡', hotel: '🏨', banq: '🎉', pg: '🛏️', school: '🏫', mall: '🛍️', metro: '🚇', chowk: '🚦', cowork: '💻', room: '🛏️' };
+  const TAB_IC: Record<string, string> = { sport: '🏟️', costudy: '📚', plc: '📍', sect: '🏘️', bldg: '🏢', road: '🛣️', soc: '🏡', hotel: '🏨', banq: '🎉', pg: '🛏️', school: '🏫', mall: '🛍️', metro: '🚇', chowk: '🚦', cowork: '💻', room: '🛏️' };
   // a dot opens the place's page (a sector's own page), not the edit form
-  const byDir = (nameOf: (r: any) => string) => ({ label: 'By direction', ic: '🧭', render: (rows: any[]) => <DirectionMap rows={rows} dist={dist} nameOf={nameOf} iconOf={() => TAB_IC[tab] || '📍'} onOpen={(r) => (tab === 'sect' ? setSectPage(r) : setPlacePage({ k: tab, r }))} /> });
+  const byDir = (nameOf: (r: any) => string) => ({ label: 'By direction', ic: '🧭', render: (rows: any[]) => <DirectionMap rows={rows} dist={dist} nameOf={nameOf} iconOf={() => TAB_IC[tab] || '📍'} onOpen={(r) => (tab === 'sect' ? setSectPage(r) : setPlacePage({ k: tk, r }))} /> });
   // 🗺️ the map view, for any Places list
-  const byMap = (nameOf: (r: any) => string) => ({ label: 'Map', ic: '🗺️', render: (rows: any[]) => <PlacesMap rows={rows} dist={dist} nameOf={nameOf} iconOf={() => TAB_IC[tab] || '📍'} onOpen={(r) => (tab === 'sect' ? setSectPage(r) : setPlacePage({ k: tab, r }))} /> });
+  const byMap = (nameOf: (r: any) => string) => ({ label: 'Map', ic: '🗺️', render: (rows: any[]) => <PlacesMap rows={rows} dist={dist} nameOf={nameOf} iconOf={() => TAB_IC[tab] || '📍'} onOpen={(r) => (tab === 'sect' ? setSectPage(r) : setPlacePage({ k: tk, r }))} /> });
   // ↕ sort by distance: nearest or farthest first (ones without a distance last)
   const dm = (r: any) => { const d = dist.get(r); return d ? d.m : Infinity; };
   const distSorts: [string, string, (a: any, b: any) => number][] = [
@@ -2744,17 +2761,17 @@ export function Places() {
     {placePage ? (() => { const cur = list(placePage.k).find((x: any) => x.id === placePage.r.id) || placePage.r; return <PlacePage k={placePage.k} r={cur} dist={dist} onClose={() => setPlacePage(null)} onOpenSect={(x) => { setPlacePage(null); setSectPage(x); }} onEdit={() => { setPlacePage(null); if (curApi.current?.k === placePage.k && placePage.k === tab) curApi.current.edit(cur); else { findInList(placePage.k, String(cur.title || cur.name || '')); if (placePage.k === 'plc') setPlcView('plc'); setTab(placePage.k as any); } }} />; })() : null}
   </>);
   // 📥 Import into the open tab (not Everything, which is every tab at once)
-  const TAB_NAMES: Record<string, string> = { plc: 'places', sport: 'sports areas', sect: 'sectors / localities', bldg: 'office buildings', road: 'roads', soc: 'residentials', hotel: 'hotels', banq: 'banquet halls / resorts', pg: 'co-living spaces / PGs', school: 'schools', mall: 'malls', metro: 'metro stations', chowk: 'chowks', cowork: 'co-working spaces', room: 'rooms' };
+  const TAB_NAMES: Record<string, string> = { plc: 'places', sport: 'sports areas', costudy: 'co-study places', sect: 'sectors / localities', bldg: 'office buildings', road: 'roads', soc: 'residentials', hotel: 'hotels', banq: 'banquet halls / resorts', pg: 'co-living spaces / PGs', school: 'schools', mall: 'malls', metro: 'metro stations', chowk: 'chowks', cowork: 'co-working spaces', room: 'rooms' };
   // 📊 each tab's analytics, of the rows its filters show
   const anView = { label: 'Analytics', ic: '📊', render: (rows: any[]) => <PlacesAnalytics k={tk} rows={rows} dist={tab === 'room' ? undefined : dist} noun={TAB_NAMES[tab] || 'places'} /> };
   // ⬇️ Export each tab (Excel, PDF, CSV, Google Sheets): Overview gives every place of every kind
-  const TAB_TITLES: Record<string, string> = { ov: 'Overview', sport: 'Sports', plc: plcView === 'all' ? 'Everything' : 'Places', sect: sectSub ? 'Sub-localities' : 'Sector - Locality', bldg: 'Office buildings', road: 'Roads', soc: 'Residentials', hotel: 'Hotels', banq: 'Banquet halls - Resorts', pg: 'Co-living - PG', school: 'Schools', mall: 'Malls', metro: 'Metro stations', chowk: 'Chowks', cowork: 'Co-working', room: 'Rooms' };
+  const TAB_TITLES: Record<string, string> = { ov: 'Overview', sport: 'Sports', costudy: 'Co-study (Library)', plc: plcView === 'all' ? 'Everything' : 'Places', sect: sectSub ? 'Sub-localities' : 'Sector - Locality', bldg: 'Office buildings', road: 'Roads', soc: 'Residentials', hotel: 'Hotels', banq: 'Banquet halls - Resorts', pg: 'Co-living - PG', school: 'Schools', mall: 'Malls', metro: 'Metro stations', chowk: 'Chowks', cowork: 'Co-working', room: 'Rooms' };
   const exportBtn = <ListExport key={`x-${tab}-${plcView}-${sectSub}`} title={`Places - ${TAB_TITLES[tab] || 'Places'}`} sheet={tab === 'ov' ? () => placesSheet(allRows, list, dist) : undefined} />;
-  const importBar = <div className="lbar" style={{ justifyContent: 'flex-end', gap: 6, margin: '0 0 6px' }}>{tab === 'ov' || tab === 'plog' || tab === 'sport' || (tab === 'plc' && plcView === 'all') ? null : <PlacesImport key={tab} k={tab} label={TAB_NAMES[tab] || 'places'} />}{exportBtn}</div>;
+  const importBar = <div className="lbar" style={{ justifyContent: 'flex-end', gap: 6, margin: '0 0 6px' }}>{tab === 'ov' || placeType || (tab === 'plc' && plcView === 'all') ? null : <PlacesImport key={tab} k={tab} label={TAB_NAMES[tab] || 'places'} />}{exportBtn}</div>;
   const tabOn = (k: string) => (k === 'subsect' ? tab === 'sect' && sectSub : k === 'sect' ? tab === 'sect' && !sectSub : tab === k);
   const tabs = (<>{pages}{distBar}
-    <div className="sub" role="tablist" aria-label="Places">
-      {([['ov', '🗺️ Overview'], ['plog', `📒 Place logger (${list('plog').length})`], ['plc', `📍 Places (${list('plc').length})`], ['sport', `🏟️ Sports (${list('plc').filter(isSportsArea).length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['subsect', `↳ Sub-localities (${list('sect').filter((x: any) => x.parent).length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['banq', `🎉 Banquet halls / resorts (${list('banq').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['chowk', `🚦 Chowks (${list('chowk').length})`], ['cowork', `💻 Co-working (${list('cowork').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
+    <div className="sub" role="tablist" aria-label="Place categories">
+      {([['ov', '🗺️ Overview'], ['plc', `📍 Places (${list('plc').length})`], ['costudy', `📚 Co-study (Library) (${list('plc').filter(isCoStudyPlace).length})`], ['sport', `🏟️ Sports (${list('plc').filter(isSportsArea).length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['subsect', `↳ Sub-localities (${list('sect').filter((x: any) => x.parent).length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['banq', `🎉 Banquet halls / resorts (${list('banq').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['chowk', `🚦 Chowks (${list('chowk').length})`], ['cowork', `💻 Co-working (${list('cowork').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
         <button key={k} role="tab" aria-selected={tabOn(k)} className={tabOn(k) ? 'on' : ''} onClick={() => { setSectSub(k === 'subsect'); setTab(k === 'subsect' ? 'sect' : k); }}>{l}</button>
       ))}
     </div>
@@ -2828,7 +2845,6 @@ export function Places() {
   // 💻 a co-working space reads "Name (locality, city)"
   const coworkWhere = (r: any) => { const loc = list('sect').find((x: any) => String(x.id) === String(r.sect))?.name; const at = [loc, r.city].filter(Boolean).join(', '); return at ? <span className="mu name-city" style={{ fontWeight: 400 }}> ({at})</span> : null; };
   // 🛏️ Rooms: the rooms of your places (no distance or direction of their own), grouped by the place they're in
-  if (tab === 'plog') return (<>{tabs}<PlaceLogger /></>);
   if (tab === 'ov') return (<>{tabs}<PlacesOverview open={(k) => { setSectSub(false); setTab(k as any); }} /></>);
   if (tab === 'room') return (<>{tabs}
     {openRoom != null ? <RoomPage id={openRoom} onClose={() => setOpenRoom(null)} /> : null}
@@ -2862,9 +2878,9 @@ export function Places() {
       <button type="button" className={plcView === 'plc' ? 'on' : ''} aria-pressed={plcView === 'plc'} onClick={() => setPlcView('plc')}>📍 Places list ({list('plc').length})</button>
     </div>
   );
-  // 🏟️ Sports: the places whose Place type is Sports area; one added here gets that type
-  if (tab === 'sport') return (<>{tabs}
-    <StatusList key="sport" k="plc" sections={[['Main', ['title', 'photo']], ['Location', ['loc', 'city', 'state', 'country', 'pin']], ['Other', ['__pics', 'notes']]]} freeze pinnable filtersExtra={nearFilters} only={(r) => isSportsArea(r) && nearOk(r)} addDefaults={{ ptype: SPORTS_AREA }} editInName copyNames ownView={[byDir((r) => r.title || ''), byMap((r) => r.title || ''), anView]} tableHide={['notes', 'eclass']} bulkMore={(ticked) => <BulkSet k="plc" rows={ticked} />} customSorts={distSorts} label="Sports areas" statuses={['Want to visit', 'Visited']} empty="No sports areas yet: add one, e.g. a cricket ground, turf or swimming pool." tabs={[['Visited', '✅ Visited'], ['Want to visit', '🎯 Want to visit']]} flagTab={['freq', '⭐ Frequently visited']} allFirst extra={[distCol, dirCol, commentCol, ...extra]} afterSave={locate} onOpen={setOpen} />
+  // Category tabs use the same place records and preselect their place type when adding.
+  if (placeType) return (<>{tabs}
+    <StatusList key={tab} k="plc" sections={[['Main', ['title', 'photo']], ['Location', ['loc', 'city', 'state', 'country', 'pin']], ['Other', ['__pics', 'notes']]]} freeze pinnable filtersExtra={nearFilters} only={(r) => (tab === 'sport' ? isSportsArea(r) : isCoStudyPlace(r)) && nearOk(r)} addDefaults={{ ptype: placeType }} editInName copyNames ownView={[byDir((r) => r.title || ''), byMap((r) => r.title || ''), anView]} tableHide={['notes', 'eclass']} bulkMore={(ticked) => <BulkSet k="plc" rows={ticked} />} customSorts={distSorts} label={tab === 'sport' ? 'Sports areas' : 'Co-study (Library)'} statuses={['Want to visit', 'Visited']} empty={tab === 'sport' ? 'No sports areas yet: add one, e.g. a cricket ground, turf or swimming pool.' : 'No co-study places yet. Add a library or study space.'} tabs={[['Visited', '✅ Visited'], ['Want to visit', '🎯 Want to visit']]} flagTab={['freq', '⭐ Frequently visited']} allFirst extra={[distCol, dirCol, commentCol, ...extra]} afterSave={locate} onOpen={setOpen} />
     {open ? (
       <Popup title={<>📍 {open.title} · Time spent here</>} onClose={() => setOpen(null)}>
         <TimeSpent rows={timeAtPlace(list, open.id)} empty={`No time logged at ${open.title} yet. In the Time Tracker, pick it as the Place on an entry.`} />
@@ -2893,6 +2909,8 @@ export function Places() {
 /** 🏟️ A place that's a sports area (Places › 🏟️ Sports lists them). */
 export const SPORTS_AREA = 'Sports area';
 export const isSportsArea = (r: any) => !r?.arch && String(r?.ptype || '') === SPORTS_AREA;
+const CO_STUDY_PLACE = 'Co-study place';
+const isCoStudyPlace = (r: any) => !r?.arch && r?.ptype === CO_STUDY_PLACE;
 /** Lists › Areas: your 👤 personal areas and 💼 business areas: the categories tasks, habits, schedules, time, quotes and budgets are filed under. */
 // Life Areas opens as a gallery: a view picked back when it was a Settings card (same list) is forgotten once
 if (typeof window !== 'undefined') {
@@ -3158,7 +3176,7 @@ export function Features() {
 }
 export const Ideas = () => <StatusList k="idea" label="Ideas" statuses={['New', 'Exploring', 'In progress', 'Done']} empty="No ideas yet — jot one down." />;
 
-export const Decisions = () => <Crud k="decision" empty="No decisions yet." editable />;
+export const Decisions = () => <div className="decisions"><Crud k="decision" empty="No decisions yet." editable photoInTitle /></div>;
 
 const PLAT_PILLS: [string, string][] = [['', 'All'], ['Mobile application', '📱 Mobile'], ['Desktop application', '🖥️ Desktop'], ['Web application', '🌐 Web'], ['Browser extension', '🧩 Extensions']];
 /** A browser extension also counts as web software, so it shows under Web too. */
@@ -3640,6 +3658,8 @@ function OrganizationOverview({ open }: { open: (label: string) => void }) {
 
 function OrganizationPurposes() {
   const { list } = useStore();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const organizations = new Map(list('ven').map((organization) => [String(organization.id), organization]));
   const owners = [
     ...list('biz').map((business) => ({
       id: String(business.id), label: business.name || 'Business',
@@ -3649,10 +3669,44 @@ function OrganizationPurposes() {
   const tabs = owners.map(({ id, label }): [string, ReactNode] => [
     label,
     <Crud key={id} k="orgPurpose" editable addLabel="Add purpose" empty="No purposes yet."
-      defaults={{ owner: id }} filter={(purpose) => purpose.owner === id} />,
+      defaults={{ owner: id }} filter={(purpose) => purpose.owner === id}
+      galleryHide={['organizations']}
+      cardBottom={(purpose) => {
+        const linked = [...new Set([purpose.organizations ?? []].flat().map(String))]
+          .map((organizationId) => organizations.get(organizationId)).filter(Boolean);
+        return linked.length ? <ul className="actlist" aria-label="Organizations">
+          {linked.map((organization) => <li key={organization.id}>
+            {organization.logo ? <AttImg att={organization.logo} alt="" className="logo" /> : null}
+            <span>{organization.name || 'Unnamed organization'}</span>
+          </li>)}
+        </ul> : null;
+      }}
+      onOpen={(purpose) => setOpenId(String(purpose.id))} openInTable="Open purpose page" />,
   ]);
   const [first, ...more] = tabs;
-  return first ? <Tabbed label={first[0]} main={first[1]} more={more} /> : <Empty>Add a business or job first.</Empty>;
+  const purpose = openId == null ? undefined : list('orgPurpose').find((row) => String(row.id) === openId);
+  return first ? <>
+    <Tabbed label={first[0]} main={first[1]} more={more} />
+    {purpose ? <OrganizationPurposePage purpose={purpose} owner={owners.find(({ id }) => id === String(purpose.owner))?.label}
+      onClose={() => setOpenId(null)} /> : null}
+  </> : <Empty>Add a business or job first.</Empty>;
+}
+
+function OrganizationPurposePage({ purpose, owner, onClose }: { purpose: any; owner?: string; onClose: () => void }) {
+  const { list } = useStore();
+  const linked = new Set([purpose.organizations ?? []].flat().map(String));
+  const organizations = list('ven').filter((organization) => linked.has(String(organization.id)));
+  return <FullView title={purpose.name || 'Purpose'} meta={owner} onClose={onClose}>
+    <Card title={`🏢 Organizations (${organizations.length})`}>
+      {organizations.length ? <ul className="actlist">
+        {organizations.map((organization) => <li key={organization.id}>
+          {organization.logo ? <AttImg att={organization.logo} alt="" className="logo" /> : null}
+          <b>{organization.name || 'Unnamed organization'}</b>
+          {organization.orgType && organization.orgType !== 'N/A' ? <span className="mu">{organization.orgType}</span> : null}
+        </li>)}
+      </ul> : <Empty>No organizations linked to this purpose.</Empty>}
+    </Card>
+  </FullView>;
 }
 
 /** Organizations, with leads and customers filed under a business or job. */
@@ -4204,7 +4258,11 @@ export function Values() {
  * the contacts with that designation (one added here gets it). */
 function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[]; onClose: () => void }) {
   const { list, patch } = useStore();
+  const nav = useContext(NavCtx);
+  const scoped = useScopedList();
   const role = list('role').find((x: any) => String(x.id) === String(r.id)) || r;
+  const linkedActivities = roleActivityNames(role.activities);
+  const visibleActivities = new Map(activities(actLists(scoped)).map((activity) => [activity.key, activity.name]));
   const key = (v: any) => String(v ?? '').trim().toLowerCase();
   const people = holders(role);
   const bizName = (id: string) => (id === '*' ? 'All businesses & jobs' : id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : `🏢 ${list('biz').find((b: any) => String(b.id) === id)?.name || 'Business'}`);
@@ -4213,6 +4271,7 @@ function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[];
   const facts: [string, any][] = ([
     ['👥 Related to', role.share || (role.side === 'Professional' ? 'Work' : '')],
     ['🏢 Business / job', bizIds(role).map(bizName).join(', ')],
+    ['🗂️ Role group', role.roleGroup],
     ['🧩 Department', role.wcat], ['🪜 Level', role.level], ['⬆️ Reports to', boss],
     ['👥 People needed', +role.need ? `${people.length} of ${role.need}` : ''],
     ['🔻 Minimum salary', monthlySalary(role.salMin)],
@@ -4224,6 +4283,14 @@ function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[];
     <FullView title={<span className="withpic">{role.photo ? <AttImg att={role.photo} alt="" className="logo" /> : '🧑‍💼'} {role.name || 'Role'}</span>} onClose={onClose} meta={<span className="mu">{people.length} {people.length === 1 ? 'person' : 'people'}</span>}>
       {role.photo ? <AttImg att={role.photo} alt="" className="prj-cover" /> : null}
       {facts.length ? <dl className="kv">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{String(v)}</dd></div>)}</dl> : null}
+      {linkedActivities.length ? <dl className="kv"><div><dt>🧩 Activities</dt><dd>{[...new Set(linkedActivities)].map((name) => {
+        const activity = visibleActivities.get(norm(name));
+        return activity ? <button key={name} type="button" className="tag" onClick={() => {
+          findInList('act', activity);
+          onClose();
+          nav('lists', 'act');
+        }}>{activity}</button> : <span key={name} className="tag">{name}</span>;
+      })}</dd></div></dl> : null}
       {role.does ? <><h4 style={{ margin: '12px 0 4px' }}>📋 What they do</h4><p style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}>{role.does}</p></> : null}
       <h4 style={{ margin: '14px 0 6px' }}>👥 People <span className="mu">({people.length})</span></h4>
       {/* ＋ someone you already have in Contacts gets this designation (added to any they have) */}
@@ -4236,6 +4303,7 @@ function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[];
         </span>
       </div>
       <Crud key={`role-${role.id}`} k="con" anySide editable confirmDelete="contact" addLabel="Add person"
+        bulk={(rows) => <CopySelectedContacts contacts={rows} />}
         filter={(c) => !c.arch && ([] as any[]).concat(c.desig ?? []).some((d) => key(d) === key(role.name))}
         defaults={{ desig: [role.name], side: role.share === 'Personal' ? 'Personal' : 'Professional', ...(bizIds(role).length ? { biz: bizIds(role) } : {}) }}
         empty={`No one is a ${role.name || 'holder of this role'} yet: ＋ add a person, or set this designation on a contact.`} />
@@ -4313,6 +4381,13 @@ export function Roles() {
   // 🧑‍💼 every designation your contacts have is a role here too: added once, then kept like any other. Each one added is
   // remembered (roleSeen), so a role you delete stays deleted even while a contact still has that designation.
   const cons = list('con'), roles = list('role');
+  const groupNames = new Map<string, string>();
+  for (const role of roles) {
+    const group = String(role.roleGroup ?? '').trim();
+    if (group && !groupNames.has(key(group))) groupNames.set(key(group), group);
+  }
+  let ungrouped = 'Ungrouped';
+  while (groupNames.has(key(ungrouped))) ungrouped += ' (no group)';
   useEffect(() => {
     const seen = new Set<string>([...(S[ROLE_SEEN_KEY] || []), ...roles.map((r: any) => key(r.name))]);
     const fresh = new Map<string, string>();
@@ -4332,6 +4407,11 @@ export function Roles() {
   ];
   const roleList = (id?: string, name?: string) => (
     <StatusList key={id || 'all'} k="role" label="Roles" pinnable editInName copyNames onOpen={(r) => setOpenRole(r)} openInTable="Open this role’s page"
+      ownView={{ label: 'By group', ic: '🗂️', render: (rows) => (
+        <GroupedCards k="role" rows={rows} none={ungrouped}
+          groupOf={(r) => groupNames.get(key(r.roleGroup)) || ''}
+          onOpen={setOpenRole} img={(r) => r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span aria-hidden="true">🧑‍💼</span>} />
+      ) }}
       only={id ? (r: any) => inBiz(r, id) : undefined}
       statuses={['Need asap', 'Maybe', 'Not needed', 'have']}
       tabs={[['Need asap', '🚨 Need asap'], ['Maybe', '🤔 Maybe'], ['have', '✅ Have'], ['Not needed', '✅ Not needed']]}

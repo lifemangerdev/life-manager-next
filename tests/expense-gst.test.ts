@@ -21,6 +21,35 @@ it('backs GST out of inclusive totals and respects explicit rates', () => {
   expect(productCategoryGstRates([' BOOKS ', 'Equipment'], [{ name: 'Books', gstRate: 0 }, { name: 'Equipment', gstRate: '' }])).toEqual([0]);
 });
 
+it('creates a product category from Add expense and selects it on that expense', async () => {
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as any;
+  const { Crud, setFieldValue } = await import('@/components/Crud');
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  let api: any;
+  store.add.mockClear();
+  try {
+    await act(async () => root.render(h(Crud, { k: 'exp', empty: '', editable: true, controller: (value) => { api = value; } })));
+    await act(async () => api.add({ desc: 'Storage trays', pay: 'Cash', amt: '100' }));
+    const search = host.querySelector<HTMLInputElement>('[placeholder="Search product categories"]')!;
+    await act(async () => { search.focus(); setFieldValue(search, 'Workshop storage'); });
+    await act(async () => search.blur());
+    expect(store.add).not.toHaveBeenCalled();
+    await act(async () => search.focus());
+    const create = [...host.querySelectorAll('[role="option"]')].find((option) => option.textContent?.includes('as a product category'))!;
+    await act(async () => create.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })));
+    expect(store.add).toHaveBeenCalledWith('prodcat', expect.objectContaining({ name: 'Workshop storage' }));
+    expect(new FormData(search.form!).getAll('pcatg')).toEqual(['Workshop storage']);
+    await act(async () => search.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(store.add).toHaveBeenLastCalledWith('exp', expect.objectContaining({ pcatg: ['Workshop storage'] }));
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
 it('adds inclusive and exclusive expenses and reopens the exclusive base amount', async () => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as any;

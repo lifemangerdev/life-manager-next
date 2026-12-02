@@ -70,6 +70,34 @@ it('Vision and Goals › All: vision, goals and tasks once each, with no views o
   localStorage.removeItem('lifemgr-goal-level');
 });
 
+it('saves a separate scratchpad in Vision and Goals › All', async () => {
+  localStorage.setItem('lifemgr-goal-level', 'all');
+  const { Goals } = await import('@/components/pages/goals');
+  const save = vi.spyOn(store, 'setKey').mockImplementation((key, value) => { store.S[String(key)] = value; });
+  store.S.overviewScratchpad = 'Overview notes';
+  const { el, click } = await mount(Goals);
+  const scratchpad = () => el.querySelector<HTMLTextAreaElement>('textarea[aria-label="Scratchpad notes"]');
+  try {
+    const input = scratchpad()!;
+    expect(input.value).toBe('');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, 'Plan the next milestone');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(/🏔️ Goals/, '.goals-main-level button');
+    expect(scratchpad()).toBeNull();
+    expect(save).toHaveBeenCalledWith('goalsScratchpad', 'Plan the next milestone');
+    expect(store.S.overviewScratchpad).toBe('Overview notes');
+    await click(/🗂️ All/, '.goals-main-level button');
+    expect(scratchpad()?.value).toBe('Plan the next milestone');
+  } finally {
+    save.mockRestore();
+    delete store.S.overviewScratchpad;
+    delete store.S.goalsScratchpad;
+    localStorage.removeItem('lifemgr-goal-level');
+  }
+});
+
 it('Vision and Goals: 📊 Analytics is a top-level tab (goals and tasks), not one under Goals or Todo', async () => {
   localStorage.setItem('lifemgr-goal-level', 'goals');
   const { Goals } = await import('@/components/pages/goals');

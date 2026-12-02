@@ -13,6 +13,7 @@ import { budHave, budNeed, stockAs } from '@/lib/budstock';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { Projects } from '../Projects';
+import { Scratchpad } from '../Scratchpad';
 import { AttImg, checkItems, ChecklistView, Crud, FoldAllBar, FoldBtn, Hint, LinkText, safeText, statusCls, useFolded } from '../Crud';
 import { summaryWorkName, Todo, TodoAnalytics, todoCatLabel, useTodoEditor } from './planner';
 import { startsWithAction } from '@/lib/sentence';
@@ -970,7 +971,7 @@ export function Goals() {
       {goalLevel === 'prj'
         ? <Projects />
         : goalLevel === 'all'
-        ? <GoalsOverview open={setGoalLevel} />
+        ? <><Scratchpad storageKey="goalsScratchpad" /><GoalsOverview open={setGoalLevel} /></>
         : goalLevel === 'an'
         ? <>{goalAnalytics}<h3 style={{ marginTop: 24 }}>✅ Todo</h3><TodoAnalytics only={(r) => appScope === 'all' || [appScope, 'both'].includes(rowScope(C.todo, r))} /></>
         : goalLevel === 'goals'

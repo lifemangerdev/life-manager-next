@@ -618,7 +618,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setUndoLabel(undos.current[undos.current.length - 1]?.label || '');
     if (step) commit((s) => ({ ...s, ...step.prev }));
   }, [commit]);
-  const setKey = useCallback((k: string, v: any) => commit((s) => ({ ...s, [k]: v })), [commit]);
+  const setKey = useCallback((k: string, v: any) => commit((s) => {
+    const value = typeof v === 'function' ? v(s[k]) : v;
+    return value === s[k] ? s : { ...s, [k]: value };
+  }), [commit]);
   const patchProfile = useCallback((changes: Record<string, unknown>) => commit((s) => ({ ...s, prof: { ...s.prof, ...changes } })), [commit]);
   // decrypted values shown in the app aren't a change: they don't count as edits to save
   const showOpened = useCallback(async () => {
@@ -932,7 +935,11 @@ export function usePhotos() {
   useEffect(() => {
     here.current = true;
     load();
-    return () => { here.current = false; };
+    window.addEventListener('lm-shared-photos-added', load);
+    return () => {
+      here.current = false;
+      window.removeEventListener('lm-shared-photos-added', load);
+    };
   }, [load]);
   const updatePhoto = (photo: any) => setPhotos((rows) => rows?.map((row) => row.id === photo.id ? photo : row) ?? null);
   return { photos, reload: load, updatePhoto };

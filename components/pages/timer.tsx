@@ -12,6 +12,8 @@ import { Chips, Crud, Hint, SearchPick, setFieldValue } from '../Crud';
 import { MeditationDndNudge } from '../MeditationDnd';
 import { BELL, breathAt, BREATH, breathSession, medLeft, MedStep, OM, roundSecs, SILENT } from '@/lib/breath';
 import { useUsage } from '@/lib/usage';
+import { MacAppUsage } from '../MacAppUsage';
+import { MobileAppUsage } from '../MobileAppUsage';
 import { C, jobLabel, wcatIcon, wcatValues } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { activeHabits, isNoHabit } from './planner';
@@ -852,6 +854,8 @@ export function AppUsage() {
   const peak = last14.reduce((a, x) => (x.v > a.v ? x : a), last14[0]);
   return (
     <>
+      <MobileAppUsage formatTime={secsDur} />
+      <MacAppUsage formatTime={secsDur} />
       <Hint>Time spent in Life Manager, counted while the app is open on screen and you’re using it (5 minutes without any activity pauses it).</Hint>
       <div className="sub" role="group" aria-label="Period">
         {([['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['all', 'All time']] as const).map(([k, l]) => (

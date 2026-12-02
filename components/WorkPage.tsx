@@ -33,21 +33,34 @@ export const PLAN_SECTIONS: [string, string, string][] = [
   ['risks', '⚠️ Risks', 'What could go wrong, and what you’ll do about it.'],
 ];
 
-/** 📝 Business › a business's plan: each section's text, saved on the business as you leave the box. */
+const JOB_PLAN_SECTIONS: typeof PLAN_SECTIONS = [
+  ['summary', '🧾 Role and priorities', 'What the role is responsible for and what matters most.'],
+  ['goals', '🎯 Goals and success measures', 'What you want to achieve and how you’ll measure progress.'],
+  ['projects', '📋 Projects and deliverables', 'The work you own and its expected outcomes.'],
+  ['skills', '🧠 Skills and development', 'What you want to learn or improve.'],
+  ['resources', '🤝 Resources and stakeholders', 'Who and what you need to do the work.'],
+  ['milestones', '🏁 Milestones and next steps', 'What you’ll do next and when.'],
+];
+
+/** Each section is saved on its business or job, so the same plan can appear in Docs and Work. */
 export function BizPlan({ bizKey }: { bizKey: string }) {
-  const { list, patch } = useStore();
-  const b = list('biz').find((x: any) => String(x.id) === String(bizKey));
-  if (!b) return <p className="mu">A business plan is for one of your businesses.</p>;
+  const { list, patch, readOnly } = useStore();
+  const job = bizKey.startsWith('wk:');
+  const key = job ? 'wk' : 'biz';
+  const id = job ? bizKey.slice(3) : bizKey;
+  const b = list(key).find((x: any) => String(x.id) === id);
+  if (!b) return <p className="mu">The business or job for this plan is unavailable.</p>;
+  const sections = job ? JOB_PLAN_SECTIONS : PLAN_SECTIONS;
   const plan: Record<string, string> = b.plan || {};
-  const done = PLAN_SECTIONS.filter(([k]) => String(plan[k] || '').trim()).length;
-  const save = (k: string, v: string) => { if ((plan[k] || '') !== v.trim()) patch('biz', b.id, { plan: { ...plan, [k]: v.trim() }, edited: new Date().toISOString() }); };
+  const done = sections.filter(([k]) => String(plan[k] || '').trim()).length;
+  const save = (k: string, v: string) => { if (!readOnly && (plan[k] || '') !== v.trim()) patch(key, b.id, { plan: { ...plan, [k]: v.trim() }, edited: new Date().toISOString() }); };
   return (
     <div className="bizplan">
-      <p className="mu" style={{ margin: '0 0 10px' }}>📝 {done} of {PLAN_SECTIONS.length} sections written · each is saved when you leave its box.</p>
-      {PLAN_SECTIONS.map(([k, t, ph]) => (
+      <p className="mu" style={{ margin: '0 0 10px' }}>📝 {done} of {sections.length} sections written{!readOnly ? ' · each is saved when you leave its box.' : ''}</p>
+      {sections.map(([k, t, ph]) => (
         <section key={k} className={'card bizplan-sec' + (String(plan[k] || '').trim() ? ' filled' : '')}>
           <h4>{t}</h4>
-          <textarea key={`${b.id}-${k}`} rows={3} defaultValue={plan[k] || ''} placeholder={ph} aria-label={t.replace(/^\S+\s/, '')} onBlur={(e) => save(k, e.target.value)} />
+          <textarea key={`${bizKey}-${k}`} rows={3} defaultValue={plan[k] || ''} placeholder={ph} aria-label={t.replace(/^\S+\s/, '')} readOnly={readOnly} onBlur={(e) => save(k, e.target.value)} />
         </section>
       ))}
     </div>

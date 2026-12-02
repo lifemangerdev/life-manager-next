@@ -26,6 +26,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SpeakAlarms.class);
         registerPlugin(Dnd.class);
         registerPlugin(LiveTimer.class);
+        registerPlugin(SharePhotos.class);
         super.onCreate(savedInstanceState);
         // ◀ Back goes to the previous screen of the app (page, tab, opened item); on the first one the app goes to the
         // background (kept as it was) instead of closing
@@ -38,6 +39,13 @@ public class MainActivity extends BridgeActivity {
             }
         });
         fitBetweenBars();
+    }
+
+    @Override
+    protected void load() {
+        WebView web = findViewById(com.getcapacitor.android.R.id.webview);
+        if (web != null) MobileUsage.attach(this, web);
+        super.load();
     }
 
     /*

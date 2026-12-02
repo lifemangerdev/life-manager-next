@@ -76,8 +76,51 @@ it('editing from a note open full page stays full page, and comes back to the no
   await act(async () => { ([...document.querySelectorAll('button')].find((b) => /✏️ Edit/.test(b.textContent || '')) as HTMLElement).click(); });
   expect(document.querySelector('.modal-bg')!.className).toContain('full');
   expect(document.getElementById('note-edit-title')!.textContent).toContain('Edit note');
-  await act(async () => { (document.querySelector('[aria-label="Close"]') as HTMLElement).click(); });
+  const actions = el.querySelector('.note-form')!.firstElementChild!;
+  expect(actions.classList.contains('note-edit-actions')).toBe(true);
+  await act(async () => actions.querySelector<HTMLButtonElement>('button[value="stay"]')!.click());
+  expect(actions.querySelector('[role="status"]')?.textContent).toContain('Saved');
+  expect(document.getElementById('note-edit-title')).toBeTruthy();
+  await act(async () => actions.querySelector<HTMLButtonElement>('button[value="exit"]')!.click());
   expect(document.getElementById('note-edit-title')).toBeNull();
   expect(document.body.textContent).toContain('Pack');
   await act(async () => { root.unmount(); });
+});
+
+it('saves the note layout and font and uses both when printing', async () => {
+  const { Notes } = await import('@/components/pages/notes');
+  const previous = rows.note;
+  rows.note = [{ id: 1, title: 'Trip', share: 'Personal', html: '<p>Pack</p>' }];
+  const patch = vi.spyOn(store, 'patch').mockImplementation((_key, id, changes) => {
+    rows.note = rows.note.map((note) => note.id === id ? { ...note, ...(changes as object) } : note);
+  });
+  const open = vi.spyOn(window, 'open');
+  const write = vi.fn();
+  open.mockReturnValue({ document: { write, close() {} }, focus() {}, print() {} } as unknown as Window);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(Notes)));
+    await act(async () => { host.querySelector<HTMLElement>('.note')!.click(); await new Promise((resolve) => setTimeout(resolve, 300)); });
+    expect(host.querySelector('.fullv-page')?.classList.contains('note-layout-free')).toBe(true);
+    const layout = host.querySelector<HTMLSelectElement>('select[name="pageLayout"]')!;
+    await act(async () => { layout.value = 'a4'; layout.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(patch).toHaveBeenCalledWith('note', 1, expect.objectContaining({ pageLayout: 'a4' }));
+    const font = host.querySelector<HTMLSelectElement>('select[name="font"]')!;
+    await act(async () => { font.value = 'georgia'; font.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(patch).toHaveBeenCalledWith('note', 1, expect.objectContaining({ font: 'georgia' }));
+    await act(async () => root.render(h(Notes)));
+    expect(host.querySelector('.fullv-page')?.classList.contains('note-layout-a4')).toBe(true);
+    expect(host.querySelector<HTMLElement>('.fullv-page .rt')?.style.fontFamily).toBe('Georgia, serif');
+    await act(async () => [...host.querySelectorAll<HTMLButtonElement>('.fullv-bar button')].find((button) => button.textContent?.includes('Print'))!.click());
+    expect(write).toHaveBeenCalledWith(expect.stringContaining('@page{size:A4 portrait'));
+    expect(write).toHaveBeenCalledWith(expect.stringContaining('h1,.rt{font-family:Georgia, serif}'));
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    rows.note = previous;
+    patch.mockRestore();
+    open.mockRestore();
+  }
 });

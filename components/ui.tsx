@@ -181,8 +181,8 @@ export const YNToggle = ({ on, labels, onChange, tick }: { on: boolean; labels: 
 /** Full-screen reading view (journal entries, notes): Esc closes, ← / → move to the previous / next item. */
 // open full-page views, newest last, so Back closes only the top one
 let fullViewSeq = 0, fullViewStack: number[] = [], fullViewIgnoreUntil = 0;
-export function FullView({ title, meta, children, onClose, onEdit, onPrint, onPrev, onNext }: {
-  title: ReactNode; meta?: ReactNode; children: ReactNode; onClose: () => void; onEdit?: () => void; onPrint?: () => void; onPrev?: () => void; onNext?: () => void;
+export function FullView({ title, meta, children, onClose, onEdit, onPrint, onPrev, onNext, pageClassName }: {
+  title: ReactNode; meta?: ReactNode; children: ReactNode; onClose: () => void; onEdit?: () => void; onPrint?: () => void; onPrev?: () => void; onNext?: () => void; pageClassName?: string;
 }) {
   // ◀ the phone's / browser's Back closes it (the top one, when one opened from another), like going back a screen
   const closeRef = useRef(onClose);
@@ -226,7 +226,7 @@ export function FullView({ title, meta, children, onClose, onEdit, onPrint, onPr
         {onEdit ? <button type="button" className="fclear" onClick={onEdit}>✏️ Edit</button> : null}
         <button type="button" className="fclear" onClick={onClose} aria-label="Close full page view">✕ Close</button>
       </div>
-      <article className="fullv-page">
+      <article className={pageClassName ? `fullv-page ${pageClassName}` : 'fullv-page'}>
         <h1>{title}</h1>
         {meta ? <div className="fullv-meta">{meta}</div> : null}
         {children}
@@ -386,7 +386,7 @@ function CountBars({ data, fmt = String, title, colors, onPick }: { data: Record
   );
 }
 
-export function Pie({ title, data, mode = 'pie', fmt = String, onPick, colors }: { title: string; data: Record<string, number>; mode?: ChartMode; fmt?: (v: number) => string; onPick?: (label: string) => void; colors?: Record<string, string> }) {
+export function Pie({ title, data, mode = 'pie', fmt = String, onPick, colors, showAllSlices = false, showTotal = true }: { title: string; data: Record<string, number>; mode?: ChartMode; fmt?: (v: number) => string; onPick?: (label: string) => void; colors?: Record<string, string>; showAllSlices?: boolean; showTotal?: boolean }) {
   // (a chart drawn outside the app's data, e.g. on its own, just has no custom colours)
   const list = useStore()?.list ?? ((): any[] => []);
   const cleanKey = (key: string) => String(key || '')
@@ -415,11 +415,11 @@ export function Pie({ title, data, mode = 'pie', fmt = String, onPick, colors }:
   const [on, setOn] = useState<number | null>(null);
   if (mode === 'bar') return <Card title={title}>{Object.keys(data).length ? <CountBars data={data} fmt={fmt} title={title} colors={Object.fromEntries(Object.keys(data).map((key) => [key, colorForKey(key)]).filter((x) => x[1]))} onPick={onPick} /> : <Empty>No data yet.</Empty>}</Card>;
   let e = Object.entries(data).sort((a, b) => b[1] - a[1]);
-  if (e.length > 8) {
+  if (!showAllSlices && e.length > 8) {
     const rest = e.slice(7).reduce((a, x) => a + x[1], 0);
     e = [...e.slice(0, 7), ['Other', rest]];
   }
-  const colorOf = (k: string, i: number) => colors?.[k] || colorForKey(k) || (k === 'Other' && i === e.length - 1 && e.length === 8 ? OTHER_COLOR : PIE_COLORS[i]);
+  const colorOf = (k: string, i: number) => colors?.[k] || colorForKey(k) || (k === 'Other' && i === e.length - 1 && e.length === 8 ? OTHER_COLOR : PIE_COLORS[i % PIE_COLORS.length]);
   const tot = e.reduce((a, x) => a + x[1], 0);
   let a = -Math.PI / 2;
   const slices = e.map(([k, v], i) => {
@@ -462,10 +462,10 @@ export function Pie({ title, data, mode = 'pie', fmt = String, onPick, colors }:
                 <span>{e[on][0]}</span>
                 <b>{fmt(e[on][1])}</b>
                 <small className="mu">{((e[on][1] / tot) * 100).toFixed(e[on][1] / tot < 0.1 ? 1 : 0)}%</small>
-              </> : <>
+              </> : showTotal ? <>
                 <small className="mu">Total</small>
                 <b>{fmt(tot)}</b>
-              </>}
+              </> : null}
             </div>
           </div>
           <div className="lg">
@@ -504,7 +504,7 @@ export async function copyText(text: string) {
 }
 
 /** Small 📋 button that copies `text` and briefly shows ✓. */
-export function CopyBtn({ text, label = 'Copy link' }: { text: string; label?: string }) {
+export function CopyBtn({ text, label = 'Copy link', showLabel = false }: { text: string; label?: string; showLabel?: boolean }) {
   const [done, setDone] = useState<'' | 'ok' | 'fail'>('');
   return (
     <button
@@ -519,7 +519,7 @@ export function CopyBtn({ text, label = 'Copy link' }: { text: string; label?: s
         setTimeout(() => setDone(''), 1500);
       }}
     >
-      {done === 'ok' ? '✓ Copied' : done === 'fail' ? '✕' : '📋'}
+      {done === 'ok' ? '✓ Copied' : done === 'fail' ? '✕' : showLabel ? `📋 ${label}` : '📋'}
     </button>
   );
 }

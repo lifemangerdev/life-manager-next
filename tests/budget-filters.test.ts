@@ -43,13 +43,42 @@ it('shows work budgets in the work scope while keeping personal budgets separate
   expect(budgetInTab(work, undefined, 'life')).toBe(false);
 });
 
+it('restores the Budget search after reloading the list', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { Budget } = await import('@/components/pages/finance');
+  const el = document.createElement('div');
+  document.body.append(el);
+  let root = createRoot(el);
+  await act(async () => { root.render(h(Budget)); });
+  const search = el.querySelector<HTMLInputElement>('input[aria-label="Search"]')!;
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  const searchFor = async (input: HTMLInputElement, value: string) => act(async () => {
+    setValue.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await searchFor(search, 'Groceries');
+  await act(async () => { root.unmount(); });
+  root = createRoot(el);
+  await act(async () => { root.render(h(Budget)); });
+  const restored = el.querySelector<HTMLInputElement>('input[aria-label="Search"]')!;
+  expect(restored.value).toBe('Groceries');
+  await searchFor(restored, '');
+  await act(async () => { root.unmount(); });
+  el.remove();
+});
+
 it('budget analytics filters by frequency, fixed or variable, category and more', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Budget } = await import('@/components/pages/finance');
   const el = document.createElement('div'); document.body.append(el);
-  const root = createRoot(el);
+  let root = createRoot(el);
+  const openAnalytics = async () => {
+    await act(async () => {
+      ([...el.querySelectorAll('button')].find((b) => /Analytics/.test(b.textContent || '')) as HTMLElement | undefined)?.click();
+    });
+  };
   await act(async () => { root.render(h(Budget)); });
-  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Analytics/.test(b.textContent || '')) as HTMLElement).click(); });
+  await openAnalytics();
   const box = el.querySelector('.bud-flt') as HTMLElement;
   const labels = [...box.querySelectorAll('label')].map((l) => l.firstChild!.textContent);
   for (const l of ['🔁 Buying frequency', '📐 Fixed / variable', '🏷️ Category', '⚖️ Need / want']) expect(labels).toContain(l);
@@ -62,6 +91,11 @@ it('budget analytics filters by frequency, fixed or variable, category and more'
   await pick('📐 Fixed / variable', 'Variable cost');
   expect(el.querySelector('.bud-flt')!.textContent).toContain('2 of 3 budgets · ₹4,000');
   await pick('🔁 Buying frequency', 'Monthly');
+  expect(el.querySelector('.bud-flt')!.textContent).toContain('1 of 3 budgets · ₹1,000');
+  await act(async () => { root.unmount(); });
+  root = createRoot(el);
+  await act(async () => { root.render(h(Budget)); });
+  if (!el.querySelector('.bud-flt')) await openAnalytics();
   expect(el.querySelector('.bud-flt')!.textContent).toContain('1 of 3 budgets · ₹1,000');
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Clear filters/.test(b.textContent || '')) as HTMLElement).click(); });
   expect(el.querySelector('.bud-flt')!.textContent).toContain('3 of 3 budgets');

@@ -1,13 +1,13 @@
 'use client';
 import { startsWithAction } from '@/lib/sentence';
 import { fmtSpan, ScheduleSentence } from '../ScheduleSentence';
-import { delegationLabel, delegationCounts, norm as actNorm } from '@/lib/activityList';
-import { scheduleTimerMatches, schPlanMins } from '@/lib/timerCore';
+import { delegationLabel, delegationCounts, norm as actNorm, SCHED_KEYS } from '@/lib/activityList';
+import { scheduleMainTimerMatches, scheduleTimerMatches, schPlanMins } from '@/lib/timerCore';
 import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
-import { createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useActivityFill } from '../activityFill';
 import { BulkSet } from '../BulkSet';
-import { ALL_BIZ, bizIds, C, placesOf, MOODS, PROB_STATUS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, EV_STATUS, EV_STATUS_IC, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle, delegIds } from '@/lib/config';
+import { ALL_BIZ, bizIds, C, placesOf, MOODS, PROB_STATUS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, REPEAT, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, EV_STATUS, EV_STATUS_IC, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle, delegIds } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
@@ -15,7 +15,7 @@ import { workoutOn } from '@/lib/workout';
 import { foodsOf } from '@/lib/dishes';
 import { dayMoney } from '@/lib/daymoney';
 import { finishedOn } from '@/lib/resources';
-import { needOrWant } from './finance';
+import { buyToday, needOrWant } from './finance';
 import { pct, Rate, schCompletion } from '@/lib/schstats';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { attDB, backupDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
@@ -28,7 +28,7 @@ import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
 import { AddPopup, ArchivedFold, Card, Popup, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { takeFindInList, AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, tickChecklistItem, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder, onMobile, fmtMinsShort } from '../Crud';
+import { takeFindInList, AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, tickChecklistItem, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, ListCtx, readFileField, Stamps, SearchPick, textOrder, onMobile, fmtMinsShort } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { dayBlocks, fmtDur, habLink, minsOf, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer, TimeDay, totalMins } from './timer';
 import { HomeCard, NavCtx } from './home';
@@ -197,10 +197,8 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
   // redraw every minute so the ⌛ time left stays current
   const [, setTick] = useState(0);
   useEffect(() => { const i = setInterval(() => setTick((t) => t + 1), 60000); return () => clearInterval(i); }, []);
-  const nav = useContext(NavCtx);
   const startTimer = (task: any) => {
     startTimerForTodo(task, S[RUN_KEY], add, setKey);
-    nav('timer', 'x');
   };
   const tracked = (task: any) => list('tt').filter((row: any) => String(row.todoId) === String(task.id));
   const linkedBudgetPhoto = (task: any) => {
@@ -406,6 +404,7 @@ export const todoCatLabel = (list: (k: string) => any[], r: any) =>
 
 /** The grouped views' ⧉ Duplicate: the task list's own Duplicate? pop-up (set by Todo's tab). */
 const TodoDupCtx = createContext<((r: any) => void) | null>(null);
+const WorkScheduleCtx = createContext<{ selectedId: string | null; setSelectedId: (id: string | null) => void } | null>(null);
 
 function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false, onMove }: { groups: TaskGroup[]; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void; grid?: string; listMode?: boolean; onMove?: (row: any, group: TaskGroup) => void }) {
   const { patch, list } = useStore();
@@ -699,19 +698,17 @@ export function TodoAnalytics({ only }: { only: (r: any) => boolean }) {
   );
 }
 
-/** A schedule as a printable timetable, earliest first; `showRepeat` adds how often each activity repeats. */
-function printSchedule(list: (k: string) => any[], k: string, title: string, showRepeat = true) {
+/** Print the schedule activities supplied by the active view. */
+function printSchedule(activities: any[], title: string, date: string, showRepeat = false) {
   const repeat = (x: any) => {
     const days = [].concat(x.days || []) as string[];
     if (x.rec === 'Weekly' || (!x.rec && days.length)) return days.length === 7 || !days.length ? 'Every day' : days.join(', ');
     if (x.rec && x.rec !== 'Daily') return x.rec + (x.start ? ` (from ${fmtDate(x.start)})` : '');
     return 'Every day';
   };
-  const rows = list(k).filter((x: any) => !x.off) // ⏸️ turned off: not printed
-    .sort((a: any, b: any) => String(a.from || '99').localeCompare(String(b.from || '99')))
-    .map((x: any) => [x.from ? fmtTime(x.from) + (x.to ? ' ~ ' + fmtTime(x.to) : '') : 'Anytime', fmtSpan(spanMins(x.from, x.to)), x.title || '', ...(showRepeat ? [repeat(x)] : []), x.cat || '']);
+  const rows = activities.map((x: any) => [x.from ? fmtTime(x.from) + (x.to ? ' ~ ' + fmtTime(x.to) : '') : 'Anytime', fmtSpan(spanMins(x.from, x.to)), x.title || '', ...(showRepeat ? [repeat(x)] : []), x.cat || '']);
   const head = ['Time', 'Duration', 'Activity', ...(showRepeat ? ['Repeats'] : []), 'Category'];
-  printTables(title, dayLong(today()), [{ head, rows, empty: 'No activities yet.' }]);
+  printTables(title, date ? dayLong(date) : '', [{ head, rows, empty: 'No activities yet.' }]);
 }
 
 /* ---------- Habits ---------- */
@@ -1040,10 +1037,9 @@ export function Habits() {
     const h = h0.isProb === undefined && list('prob').some((p: any) => String(p.fromHab) === String(h0.id)) ? { ...h0, isProb: true } : h0;
     return b && h.isBud === undefined ? { ...h, isBud: true, cost: b.ideal ?? '' } : h;
   };
-  const nav = useContext(NavCtx);
   // ▶ starts the Time Tracker on a habit, like a Todo task's (time entries link to it as "hab:<id>")
   const timing = (h: any) => String(S[RUN_KEY]?.todoId || '') === habLink(h);
-  const startTimer = (h: any) => { startTimerForHabit(h, S[RUN_KEY], add, setKey); nav('timer', 'x'); };
+  const startTimer = (h: any) => startTimerForHabit(h, S[RUN_KEY], add, setKey);
   const tracked = (h: any) => list('tt').filter((r: any) => String(r.todoId) === habLink(h));
   const play = (h: any) => isNoHabit(h) ? null : timing(h)
     ? <span className="mu" style={{ fontSize: 12 }} title="The timer is running on this habit">⏺</span>
@@ -1480,27 +1476,43 @@ const HAB_COLS = ['name', 'cat', 'wcat', 'from', 'to', 'Duration', 'Timer', 'rec
 const KINDS: Record<string, [string, string]> = {
   fest: ['Festival / holiday', 'var(--s1)'], ev: ['Event', 'var(--s2)'], mt: ['Meeting', 'var(--s3)'], todo: ['Task due', 'var(--s4)'], sch: ['Scheduled (once)', 'var(--s5)'],
   bday: ['Birthday', 'var(--s6)'], anniv: ['Marriage anniversary', 'var(--s7)'], death: ['Death anniversary', 'var(--s8)'], meal: ['Planned meal', 'var(--ac)'], wp: ['Workout', 'var(--mu)'],
-  goal: ['Goal', 'var(--s3)'], hab: ['Habit', 'var(--s5)'],
+  goal: ['Goal', 'var(--s3)'], hab: ['Habit', 'var(--s5)'], bud: ['Budget payment', 'var(--s7)'],
 };
-/** 📅 What the calendar can show, each switched on or off (remembered in this browser); events, goals and festivals start on. */
-const CAL_SHOW: [string, string, boolean][] = [['ev', '📅 Events', true], ['goal', '🏔️ Goals', true], ['fest', '🎊 Festivals & holidays', true], ['todo', '☐ Todo', false], ['meal', '🍽️ Meal plan', false], ['wp', '🏋️ Workout plan', false], ['hab', '🔁 Habits', false]];
+/** 📅 What the calendar can show, each switched on or off (remembered in this browser); events, goals, festivals and budget payments start on. */
+const CAL_SHOW: [string, string, boolean][] = [['ev', '📅 Events', true], ['goal', '🏔️ Goals', true], ['fest', '🎊 Festivals & holidays', true], ['todo', '☐ Todo', false], ['meal', '🍽️ Meal plan', false], ['wp', '🏋️ Workout plan', false], ['hab', '🔁 Habits', false], ['bud', '💳 Budget payments', true]];
 const CAL_SHOW_KEY = 'lifemgr-cal-show';
 // 🎨 a distinct background colour per day column in the Week view (remembered in this browser); `i` is the day's index in weekDays()
 const CAL_DAY_COLORS_KEY = 'lifemgr-cal-day-colors';
 const DEFAULT_DAY_COLORS = ['#f87171', '#fb923c', '#facc15', '#4ade80', '#22d3ee', '#60a5fa', '#a78bfa'];
 const dayColorBg = (c: string) => `color-mix(in srgb, ${c} 16%, var(--bg))`;
-type CalItem = { k: keyof typeof KINDS; t: string; id?: any };
+type CalItem = { k: keyof typeof KINDS; t: string; id?: unknown; date?: string };
 
 const yearsSince = (iso: string, d: string) => +d.slice(0, 4) - +iso.slice(0, 4);
 
 const isContentEvent = (event: { content?: boolean }) => event.content === true;
 const todIcon = (time?: string) => time ? timeOfDay(time).split(' ')[0] + ' ' : '';
 
-function eventChip(event: { id: unknown; title: string; time?: string; end?: string; status?: string; content?: boolean }): CalItem {
+type CalendarEvent = {
+  id: unknown; date: string; title: string; kind?: string; rec?: string; time?: string; end?: string;
+  status?: string; occurrenceStatus?: Record<string, string>; content?: boolean;
+};
+
+export function eventOccursOn(event: CalendarEvent, date: string) {
+  return !!event.date && (event.date === date || (REPEAT.includes(event.rec || '') && occursOn({ start: event.date, rec: event.rec }, date)));
+}
+
+const eventStatusOn = (event: CalendarEvent, date: string) => {
+  const status = (date === event.date ? event.status : event.occurrenceStatus?.[date]) || '';
+  return EV_STATUS.includes(status) ? status : 'Scheduled';
+};
+
+function eventChip(event: CalendarEvent, date: string): CalItem {
   const time = event.time ? todIcon(event.time) + fmtTime(event.time) + (event.end ? ' ~ ' + fmtTime(event.end) : '') + ' ' : '';
-  const icon = isContentEvent(event) ? '📣 ' : time ? '' : '📅 ';
-  const status = event.status === 'Done' || event.status === 'Missed' ? ' ' + EV_STATUS_IC[event.status] : '';
-  return { k: 'ev', id: event.id, t: icon + time + event.title + status };
+  const festival = event.kind === 'Festival';
+  const icon = festival ? '🎊 ' : isContentEvent(event) ? '📣 ' : time ? '' : '📅 ';
+  const occurrenceStatus = eventStatusOn(event, date);
+  const status = occurrenceStatus === 'Done' || occurrenceStatus === 'Missed' ? ' ' + EV_STATUS_IC[occurrenceStatus] : '';
+  return { k: festival ? 'fest' : 'ev', id: event.id, date, t: icon + time + event.title + status };
 }
 
 /** Everything on a date, festivals included, tagged by kind. */
@@ -1510,7 +1522,7 @@ export function calItems(d: string, list: (k: string) => any[], me?: any, prof?:
   if (fest) out.push({ k: 'fest', t: '🎊 ' + fest });
   if (FIXED_DAYS[md]) out.push({ k: 'fest', t: '🎊 ' + FIXED_DAYS[md] });
   if (me?.dob && me.dob.slice(5) === md && yearsSince(me.dob, d) >= 0) out.push({ k: 'bday', t: `🎂 Your birthday (${yearsSince(me.dob, d)})` });
-  list('ev').filter((e) => e.date === d).forEach((e) => out.push(eventChip(e)));
+  list('ev').filter((e) => eventOccursOn(e, d)).forEach((e) => out.push(eventChip(e, d)));
   list('mt').filter((m) => m.date === d).forEach((m) => out.push({ k: 'mt', t: '💼 ' + (m.time ? fmtTime(m.time) + ' ' : '') + m.title }));
   // a task with a start time shows as a time block (start – end), else at its due time
   const block = (a?: string, b?: string) => (a ? todIcon(a) + fmtTime(a) + (b ? '–' + fmtTime(b) : '') + ' ' : '');
@@ -1535,29 +1547,31 @@ export function dayItems(d: string, list: (k: string) => any[]) {
   return calItems(d, list).filter((x) => x.k !== 'fest').map((x) => x.t);
 }
 
-const Chip = ({ x, onOpen }: { x: CalItem; onOpen?: (id: any) => void }) => (onOpen && x.k === 'ev' && x.id != null
+const Chip = ({ x, onOpen }: { x: CalItem; onOpen?: (event: { id: unknown; date: string }) => void }) => (onOpen && x.id != null && x.date
   // 📌 an event opens its page
-  ? <button type="button" className="cchip cchip-open" title={`Open: ${x.t}`} onClick={(e) => { e.stopPropagation(); onOpen(x.id); }}><i style={{ background: KINDS[x.k][1] }} />{x.t}</button>
+  ? <button type="button" className="cchip cchip-open" title={`Open: ${x.t}`} onClick={(e) => { e.stopPropagation(); onOpen({ id: x.id, date: x.date! }); }}><i style={{ background: KINDS[x.k][1] }} />{x.t}</button>
   : <span className="cchip" title={`${KINDS[x.k][0]}: ${x.t}`}><i style={{ background: KINDS[x.k][1] }} />{x.t}</span>
 );
 
 /** 📌 A calendar event as its own page: when and what it's for, its 🔖 status (one tap: Scheduled / Done / Missed) and notes. */
-export function EventPage({ id, onClose, onEdit }: { id: any; onClose: () => void; onEdit?: () => void }) {
+export function EventPage({ id, occurrence, onClose, onEdit }: { id: unknown; occurrence?: string; onClose: () => void; onEdit?: () => void }) {
   const { list, patch } = useStore();
   const e = list('ev').find((x: any) => String(x.id) === String(id));
   if (!e) return null;
-  const status = EV_STATUS.includes(e.status) ? e.status : 'Scheduled';
-  const when = [fmtDate(e.date), e.time ? fmtTime(e.time) + (e.end ? ' – ' + fmtTime(e.end) : '') : ''].filter(Boolean).join(' · ');
+  const date = occurrence && eventOccursOn(e, occurrence) ? occurrence : e.date;
+  const status = eventStatusOn(e, date);
+  const when = [fmtDate(date), e.time ? fmtTime(e.time) + (e.end ? ' – ' + fmtTime(e.end) : '') : ''].filter(Boolean).join(' · ');
   const forWhat = e.share === 'Work' ? `💼 ${bizIds(e).map((b: string) => (b.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === b) || {}) : list('biz').find((x: any) => String(x.id) === b)?.name)).filter(Boolean).join(', ') || 'Work'}` : '👤 Personal';
   return (
-    <FullView title={<span>📌 {safeText(e.title) || 'Event'}</span>} onClose={onClose} onEdit={onEdit}
+    <FullView title={<span>{e.kind === 'Festival' ? '🎊' : '📌'} {safeText(e.title) || 'Event'}</span>} onClose={onClose} onEdit={onEdit}
       meta={<span className="mu">{when}</span>}>
       <div className="catpage ev-page">
         <div className="vtog ev-status" role="group" aria-label="Status">
-          {EV_STATUS.map((v) => <button key={v} type="button" className={status === v ? 'on' : ''} aria-pressed={status === v} onClick={() => patch('ev', e.id, { status: v })}>{EV_STATUS_IC[v]} {v}</button>)}
+          {EV_STATUS.map((v) => <button key={v} type="button" className={status === v ? 'on' : ''} aria-pressed={status === v} onClick={() => patch('ev', e.id, date === e.date ? { status: v } : { occurrenceStatus: { ...e.occurrenceStatus, [date]: v } })}>{EV_STATUS_IC[v]} {v}</button>)}
         </div>
         <dl className="kv">
           <div><dt>📅 When</dt><dd>{when || '—'}</dd></div>
+          {e.rec && e.rec !== 'Once' ? <div><dt>🔁 Repeats</dt><dd>{e.rec}</dd></div> : null}
           <div><dt>👥 It’s for</dt><dd>{forWhat}</dd></div>
           {e.tod ? <div><dt>🌗 Time of day</dt><dd>{String(e.tod)}</dd></div> : null}
         </dl>
@@ -1581,7 +1595,7 @@ export function Calendar({ contentOnly = false }: { contentOnly?: boolean } = {}
   const setView = (v: CalView) => { setViewState(v); try { localStorage.setItem('lifemgr-cal-view', v); } catch {} };
   const [sel, setSel] = useState(today());
   const evApi = useRef<{ add: (d?: Record<string, string>) => void; edit: (r: any) => void } | null>(null);
-  const [openEv, setOpenEv] = useState<any>(null);
+  const [openEv, setOpenEv] = useState<{ id: unknown; date: string } | null>(null);
   // planned meals come last, after what's only on that day; they're personal, so Work mode leaves them out
   const personal = useScope() !== 'work';
   // 🏋️ that weekday's workout plan; it opens from the day below
@@ -1610,11 +1624,17 @@ export function Calendar({ contentOnly = false }: { contentOnly?: boolean } = {}
   ]);
   const habs = activeHabits(list('hab'));
   const habChips = (d: string): CalItem[] => habs.filter((h: any) => habDueOn(h, d, list('hab'))).map((h: any) => ({ k: 'hab', t: `🔁 ${h.from ? fmtTime(h.from) + ' ' : ''}${h.name}` }));
+  const budgetPayments = !contentOnly && shown.bud ? list('bud').filter((b) => !b.arch && b.rec !== 'Daily' && onSide(b, side)) : [];
+  const budgetChips = (d: string): CalItem[] => {
+    const date = new Date(d + 'T12:00');
+    return budgetPayments.filter((b) => buyToday(b, date)).map((b) => ({ k: 'bud', t: `💳 ${safeText(b.name) || 'Budget payment'}` }));
+  };
   const contentEvents = contentOnly ? evScoped('ev').filter(isContentEvent) : [];
   const items = (d: string): CalItem[] => contentOnly
-    ? contentEvents.filter((event) => event.date === d).map(eventChip)
+    ? contentEvents.filter((event) => eventOccursOn(event, d)).map((event) => eventChip(event, d))
     : [
         ...calItems(d, evScoped, S.me, S.prof).filter((x) => !(x.k in shown) || shown[x.k] || (x.k === 'mt' && shown.ev)),
+        ...budgetChips(d),
         ...(shown.goal ? goalChips(d) : []),
         ...(shown.hab ? habChips(d) : []),
         ...(personal && shown.wp ? workoutChip(d) : []),
@@ -1767,17 +1787,17 @@ export function Calendar({ contentOnly = false }: { contentOnly?: boolean } = {}
         defaults={contentOnly ? { date: sel, share: 'Work', content: '1' } : { date: sel }}
         key={sel}
         filter={contentOnly ? isContentEvent : undefined}
-        formHide={contentOnly ? ['content'] : undefined}
-        hideCols={contentOnly ? ['content'] : undefined}
+        formHide={contentOnly ? ['content', 'kind', 'rec'] : undefined}
+        hideCols={contentOnly ? ['content', 'kind', 'rec'] : undefined}
         addLabel={contentOnly ? 'Add content' : undefined}
         empty={contentOnly ? 'No content scheduled yet.' : undefined}
         confirmDelete={contentOnly ? 'content item' : 'event'}
         editable
         noAdd
-        onOpen={(r) => setOpenEv(r.id)}
+        onOpen={(r) => setOpenEv({ id: r.id, date: r.date })}
         controller={(api) => (evApi.current = api)}
       />
-      {openEv != null ? <EventPage id={openEv} onClose={() => setOpenEv(null)} onEdit={() => { const r = list('ev').find((x: any) => String(x.id) === String(openEv)); if (r) evApi.current?.edit(r); }} /> : null}
+      {openEv != null ? <EventPage id={openEv.id} occurrence={openEv.date} onClose={() => setOpenEv(null)} onEdit={() => { const r = list('ev').find((x: any) => String(x.id) === String(openEv.id)); if (r) evApi.current?.edit(r); }} /> : null}
     </>
   );
 }
@@ -1815,7 +1835,7 @@ export function scheduleItems(list: (k: string) => any[], prof?: any) {
   list(sk).filter((x) => !skippedOn(x, t)).map((x) => onDay(x, t)).forEach((x) => {
     if (occursOn(x, t)) it.push({ t: x.from || '', e: x.to || '', i: x.isHab ? '🎯' : '🗓️', n: x.title, c: x.cat, k: sk });
   });
-  list('ev').filter((e) => e.date === t).forEach((e) => it.push({ t: e.time || '', i: '📅', n: e.title, c: 'Event', k: 'ev' }));
+  list('ev').filter((e) => eventOccursOn(e, t)).forEach((e) => it.push({ t: e.time || '', i: e.kind === 'Festival' ? '🎊' : '📅', n: e.title, c: e.kind === 'Festival' ? 'Festival' : 'Event', k: 'ev' }));
   list('mt').filter((m) => m.date === t).forEach((m) => it.push({ t: m.time || '', i: '💼', n: m.title, c: 'Meeting', k: 'mt' }));
   list('todo').filter((x) => todoOpen(x) && x.due === t).forEach((x) => it.push({ t: x.dueT || '', i: '✅', n: x.text, c: 'Todo', k: 'todo' }));
   return it.sort((a, b) => (a.t || '99:99').localeCompare(b.t || '99:99'));
@@ -1904,27 +1924,30 @@ const todoLine = (r: any) => <TodoLine r={r} />;
 /** ▶ starts the Time Tracker on a schedule activity, linked to it (to its habit, when it's also one), or ⏺ while it's running. */
 function SchPlay({ r }: { r: any }) {
   const { S, list, add, setKey } = useStore();
-  const nav = useContext(NavCtx);
+  const { k } = useContext(ListCtx);
+  const schedule = SCHED_KEYS.find((key) => key === k) ?? 'sch';
   const run = S[RUN_KEY];
-  const hab = list('hab').find((h: any) => h.sch != null && String(h.sch) === String(r.id));
+  const hab = list('hab').find((h: any) => h.sch != null && !h.arch && String(h.sch) === String(r.id));
   const task = String(r.title || '').trim() || 'Untitled', cat = r.cat || 'Other';
-  const link = hab ? habLink(hab) : schLink(list('sch').some((x: any) => x.id === r.id) ? 'sch' : 'schi', r);
-  const on = run && String(run.todoId || '') === link;
+  const link = schLink(schedule, r);
+  const on = (hab && run?.todoId === habLink(hab)) || scheduleMainTimerMatches(run, schedule, r);
   if (on) return <span className="mu" style={{ fontSize: 12 }} title="The timer is running on this activity">⏺ Running</span>;
-  const start = () => { if (hab) startTimerForHabit(hab, run, add, setKey); else startTimerFor(task, cat, link, run, add, setKey, schPlanMins(r)); nav('timer', 'x'); };
-  return <button type="button" className="ttplay" title={`Start the timer on “${task}”`} aria-label={`Start the timer on ${task}`} onClick={start}>▶</button>;
+  const start = () => { if (hab) startTimerForHabit(hab, run, add, setKey); else startTimerFor(task, cat, link, run, add, setKey, schPlanMins(r)); };
+  return <button type="button" className="ttplay sch-play" title={`Start the timer on “${task}”`} aria-label={`Start the timer on ${task}`} onClick={(e) => { e.stopPropagation(); start(); }}>▶</button>;
 }
 
 /** A schedule activity in the List view: "Do Gym from 6:00 am to 7:00 am in Home for 1h" (missing parts are left out). */
 export function SchLine({ r }: { r: any }) {
   const { list } = useStore();
   const using = linkedItems(C.sch.f.find((f) => f.n === 'uses')!, r.uses, list).map((x) => x.name);
+  const assignees = delegName(list, r.deleg);
   const place = r.plc ? placeTitle(list, r.plc) : '';
   // how long: from its start and end, else its minimum duration
   const minutes = spanMins(r.from, r.to) || (+r.minDur > 0 ? +r.minDur : 0);
   return (
     <>
       <ScheduleSentence name={r.title || 'Untitled'} from={r.from} to={r.to} place={place} minutes={minutes} using={using} why={String(r.why || '')} />
+      {assignees ? <span className="tag" title="Assigned to">🤝 {assignees}</span> : null}
       {' '}<SchPlay r={r} />
     </>
   );
@@ -2305,7 +2328,7 @@ export function useSyncLinked() {
 
 /** ✓ A schedule activity's own tick: its own, apart from its sub-activities (ticking one doesn't tick or clear the others). */
 export const schDone = (r: any) => !!r.done;
-function useSchTick(k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos') {
+function useSchTick(k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'workScheduleActivity') {
   const { S, patch, add, setKey } = useStore();
   return {
     get: schDone,
@@ -2406,7 +2429,7 @@ function ResetSubs({ k }: { k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'scho
 }
 
 export function ScheduleWeek() {
-  const { S, list } = useStore();
+  const { S } = useStore();
   const actFill = useActivityFill('sch', 'title');
   const sameSteps = useSameSteps('sch');
   const schTick = useSchTick('sch');
@@ -2423,12 +2446,12 @@ export function ScheduleWeek() {
         <>
           {S.prof?.useIdeal ? <p className="card" role="status" style={{ padding: '10px 14px', borderLeft: '4px solid var(--rd)', margin: '0 0 10px' }}>⏸️ <b>Current schedule is off</b> — the Ideal schedule is on, so reminders and Now / Next follow it. Turn it off on the Ideal Schedule page to use this one again.</p> : null}
           <Hint>How your week actually runs. Pick how often an activity repeats (for weekly, tick its days). The Overview page shows what’s on today. Tick “Also a habit?” to track it in Habits too — photo, repeat, days, start date, start / end time and category stay the same in both.</Hint>
-          <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><PrintBtn label="Print schedule" onClick={() => printSchedule(list, 'sch', 'Current schedule')} /><NowBtn /></span>
+          <NowBtn />
           <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><FoldAllSubs rows={dv.rows} />{past.asOf ? null : <ResetSubs k="sch" />}</div>
           {dv.tabs}
           {/* keyed by view so the add form starts on that view's repeat */}
           {/* 🌅 sunrise and 🌇 sunset as lines between the activities, like Now */}
-          <Crud key={dv.view} k="sch" timeMarks={sunMarks} asOf={past.asOf} doneTick={past.doneTick || schTick} line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onChange={actFill.onChange} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); actFill.onAdded(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
+          <Crud key={dv.view} k="sch" printRows={(rows) => printSchedule(rows.filter((r) => !r.off), 'Current schedule', dv.date, !dv.date)} timeMarks={sunMarks} asOf={past.asOf} doneTick={past.doneTick || schTick} line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onChange={actFill.onChange} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); actFill.onAdded(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
         </>
       }
     />
@@ -2604,10 +2627,26 @@ function NowBtn() {
  * `fixed`: just that day (Today's / Tomorrow's schedule), at that day's own times, without the ones removed from it.
  * To-dos, goals and calendar events of the day can be shown with them, for time blocking.
  */
-function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean; fixed?: string }) {
+const DAY_BLOCK_COLOR = /^#[0-9a-f]{6}$/i;
+
+function dayBlockStyle(background: string | undefined): CSSProperties | undefined {
+  if (!background || !DAY_BLOCK_COLOR.test(background)) return;
+  const [r, g, b] = [1, 3, 5].map((index) => {
+    const channel = parseInt(background.slice(index, index + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  // Pick the text color with the higher WCAG contrast ratio.
+  const color = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff';
+  return { background, color, '--mu': color } as CSSProperties;
+}
+
+type ScheduleActivityEditor = Pick<React.ComponentProps<typeof Crud>, 'prepEdit' | 'onChange' | 'onEdited'>;
+
+function DayTimeline({ k, only, fixed, printTitle, editor }: { k: keyof typeof IDEAL_NAME | 'workScheduleActivity'; only?: (r: any) => boolean; fixed?: string; printTitle?: string; editor: ScheduleActivityEditor }) {
   // 👤 Personal / 💼 Work (the switch): only that side's activities, to-dos, goals and events, like the list views
   const list = useScopedList();
   const raw = useStore().list;
+  const customWork = k === 'workScheduleActivity';
   const [picked, setDay] = useState(today());
   const day = fixed || picked;
   const box = useRef<HTMLDivElement>(null);
@@ -2637,7 +2676,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
   // `only`: just some of the activities (e.g. one business's, on the ideal schedule's business tabs)
   const due = list(k).filter((x: any) => occursOn(x, day) && (!only || only(x)) && (!fixed || !skippedOn(x, day))).map((x: any) => (fixed ? onDay(x, day) : x));
   const untimed = due.filter((x: any) => toMins(x.from) < 0);
-  const plans0 = plansOn(day, list, want);
+  const plans0 = customWork ? { timed: [], anytime: [] } : plansOn(day, list, want);
   // a habit that is also one of the day's activities (Also a habit?) shows once, as the activity
   const actNames = new Set(due.map((x: any) => String(x.title || '').trim().toLowerCase()));
   const notAct = (p: { kind: string; title: string }) => p.kind !== 'hab' || !actNames.has(p.title.replace(/^🔁 /, '').trim().toLowerCase());
@@ -2691,7 +2730,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
   const slotAt = (e: React.MouseEvent<HTMLDivElement>) => { const y = e.clientY - e.currentTarget.getBoundingClientRect().top; return Math.max(0, Math.min(1440 - step, Math.floor(((y / HOUR_PX) * 60) / step) * step)); };
   const onCard = (e: React.MouseEvent) => !!(e.target as HTMLElement).closest('.dayv-card');
   const linkOf = (g: { x: any; plan?: { id: string; kind: string } }) => {
-    if (!g.plan) return schLink(k as 'sch' | 'schi', g.x);
+    if (!g.plan) return schLink(k, g.x);
     const i = g.plan.id.indexOf('-'), kk = g.plan.id.slice(0, i), id = g.plan.id.slice(i + 1);
     return kk === 'todo' ? id : kk === 'hab' ? habLink({ id }) : `${kk}:${id}`;
   };
@@ -2718,7 +2757,8 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
         <b>{new Date(day + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</b>
         {fixed ? null : <><button onClick={() => shift(1)} aria-label="Next day">›</button><button onClick={() => setDay(today())}>Today</button></>}
         {day === today() ? <NowBtn /> : null}
-        <button type="button" className="btn addbtn dayv-add" onClick={() => setAdding({})} title="Add a to-do, goal, habit or event to this day">＋ Add</button>
+        {printTitle ? <PrintBtn label="Print schedule" onClick={() => printSchedule([...due].sort((a, b) => (a.from || '99').localeCompare(b.from || '99')), printTitle, day)} /> : null}
+        {customWork ? null : <button type="button" className="btn addbtn dayv-add" onClick={() => setAdding({})} title="Add a to-do, goal, habit or event to this day">＋ Add</button>}
         <span className="mu" style={{ fontSize: 13, marginLeft: 'auto' }}>{acts.length ? `${due.length - untimed.length} timed · ${fmtSpan(total)}` : 'Nothing timed on this day'}{plans.timed.length ? ` · ${plans.timed.length} to-do / goal / habit / event block${plans.timed.length === 1 ? '' : 's'}` : ''}</span>
       </div>
       <div className="dayv-tools">
@@ -2726,24 +2766,24 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
           {DAY_STEPS.map(([m, l]) => <button key={m} type="button" className={step === m ? 'on' : ''} aria-pressed={step === m} onClick={() => setStep(m)}>{l}</button>)}
         </span>
         <button type="button" className={'fclear' + (fit ? ' set' : '')} aria-pressed={fit} onClick={() => setFit(!fit)} title={fit ? 'Back to the full-size day (scrolls)' : 'Show the whole day on screen, no scrolling'}>{fit ? '⤡ Full size' : '⤢ Fit to screen'}</button>
-        <span className="dayv-show" role="group" aria-label="Also show">
+        {customWork ? null : <span className="dayv-show" role="group" aria-label="Also show">
           {([['todo', '✅ To-dos'], ['goal', '🏔️ Goals'], ['hab', '🔁 Habits'], ['ev', '📌 Events']] as const).map(([key, l]) => <label key={key}><input type="checkbox" checked={want[key] !== false} onChange={() => toggle(key)} /> {l}</label>)}
-        </span>
+        </span>}
       </div>
       {untimed.length || plans.anytime.length ? (
         <div className="dayv-any" style={{ marginBottom: 8 }}>
           {/* ▸ / ▾ Anytime folds away (closed to start; remembered in this browser) */}
           <button type="button" className="fclear dayv-any-tog" aria-expanded={anyOpen} onClick={() => setAnyOpen(!anyOpen)} title={anyOpen ? 'Hide what has no time' : 'Show what has no time'}>{anyOpen ? '▾' : '▸'} 🕒 Anytime ({untimed.length + plans.anytime.length})</button>
           {anyOpen ? <>
-          {untimed.map((x: any) => <span key={x.id} className="tag">{x.title}</span>)}
+          {untimed.map((x: any) => <button type="button" key={x.id} className="tag dayv-chip" style={dayBlockStyle(x.dayColor)} onClick={() => setActPage(x.id)}>{x.title}</button>)}
           {plans.anytime.map((p) => <button type="button" key={p.id} className={`tag dayv-chip dayv-${p.kind}`} onClick={() => editPlan(p.id)} title={p.kind === 'todo' ? '✏️ Edit: give it a start time to block it on the day' : '✏️ Edit'}>{p.kind === 'todo' ? '✅ ' : ''}{p.title}</button>)}
           </> : null}
         </div>
       ) : null}
       <div className={'dayv' + (fit ? ' fit' : '')} ref={box}>
-        <div className="dayv-grid" style={{ height: 24 * HOUR_PX }} title="Click an empty spot to add a to-do, goal, habit or event at that time"
-          onClick={(e) => { if (!onCard(e)) setAdding({ at: hhmm(slotAt(e)) }); }}
-          onMouseMove={(e) => { const m = onCard(e) ? null : slotAt(e); if (m !== hoverM) setHoverM(m); }} onMouseLeave={() => setHoverM(null)}>
+        <div className="dayv-grid" style={{ height: 24 * HOUR_PX }} title={customWork ? undefined : "Click an empty spot to add a to-do, goal, habit or event at that time"}
+          onClick={(e) => { if (!customWork && !onCard(e)) setAdding({ at: hhmm(slotAt(e)) }); }}
+          onMouseMove={(e) => { const m = customWork || onCard(e) ? null : slotAt(e); if (m !== hoverM) setHoverM(m); }} onMouseLeave={() => setHoverM(null)}>
           {hoverM !== null ? <div className="dayv-slot" style={{ top: (hoverM / 60) * HOUR_PX, height: (step / 60) * HOUR_PX }} aria-hidden="true"><span>＋ {fmtTime(hhmm(hoverM))}</span></div> : null}
           {lines.map((m) => (
             <div key={m} className={'dayv-hr' + (m % 60 ? ' dayv-sub' : '')} style={{ top: (m / 60) * HOUR_PX }}>{m % 60 && (step / 60) * HOUR_PX < 16 ? null : <span>{fmtTime(hhmm(m))}</span>}</div>
@@ -2765,7 +2805,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
                 <div
                   key={g.x.id + '-' + i}
                   className={'dayv-card dayv-open' + (h < 40 ? ' tight' : '')}
-                  style={{ ...pos, borderLeftColor: c, background: `color-mix(in srgb, ${c} 16%, var(--sf))` }}
+                  style={{ ...pos, borderLeftColor: c, background: `color-mix(in srgb, ${c} 16%, var(--sf))`, ...dayBlockStyle(g.x.dayColor) }}
                   role="button" tabIndex={0} onClick={() => setActPage(g.x.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActPage(g.x.id); } }}
                   title={`📄 Open · ${g.x.title} · ${fmtTime(g.x.from)}${g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''} · ${fmtSpan(spanMins(g.x.from, g.x.to))}${g.x.cat ? ' · ' + g.x.cat : ''}`}
                 >
@@ -2786,14 +2826,14 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
         </div>
       </div>
       {adding ? <DayAdd day={day} at={adding.at} edit={adding.edit} mins={step} onClose={() => setAdding(null)} /> : null}
-      {actPage != null ? <ActivityDayPage k={k as 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos'} id={actPage} date={day} fixed={!!fixed} onClose={() => setActPage(null)} /> : null}
+      {actPage != null ? <ActivityDayPage k={k} scheduleName={customWork ? printTitle : undefined} editor={editor} id={actPage} date={day} fixed={!!fixed} onClose={() => setActPage(null)} /> : null}
     </div>
   );
 }
 
 /** A preview for late starts; the recurring ideal remains the baseline. */
 /** ⏰ One activity's time on Today's / Tomorrow's schedule: start, end and duration, just for that day. */
-function DayTimeCell({ r, date, k = 'schi' }: { r: any; date: string; k?: 'schi' | 'scho' | 'scha' | 'schs' | 'schos' }) {
+function DayTimeCell({ r, date, k = 'schi' }: { r: any; date: string; k?: 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'workScheduleActivity' }) {
   const { list, patch } = useStore();
   const raw = list(k).find((x: any) => x.id === r.id) || r;
   const v = onDay(raw, date);
@@ -2834,6 +2874,34 @@ export const withDayDesc = (r: any, date: string, text: string, todayIs: string)
   return out;
 };
 
+function DayBackgroundColor({ value, onSave }: { value: string; onSave: (color: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const saved = DAY_BLOCK_COLOR.test(value) ? value.toLowerCase() : '';
+  const digits = (draft ?? saved).trim().replace(/^#/, '').toLowerCase();
+  const valid = /^(?:[0-9a-f]{3}|[0-9a-f]{6})$/.test(digits);
+  const apply = () => {
+    if (!valid || draft === null) return;
+    const color = '#' + (digits.length === 3 ? digits.replace(/./g, '$&$&') : digits);
+    if (color !== saved) onSave(color);
+    setDraft(null);
+  };
+  return (
+    <section>
+      <h3>Day view background</h3>
+      <div className="actday-acts" style={{ alignItems: 'center' }}>
+        <input type="color" aria-label="Day view background color" value={saved || '#5b8ff9'}
+          onChange={(e) => { setDraft(null); onSave(e.target.value); }} />
+        <input type="text" aria-label="Background hex code" placeholder="#5b8ff9" value={draft ?? saved}
+          autoCapitalize="off" spellCheck={false} style={{ width: '9ch' }}
+          aria-invalid={!!draft && !valid} onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } }} />
+        <button type="button" className="fclear" disabled={draft === null || !valid} onClick={apply}>Apply hex</button>
+        {saved ? <button type="button" className="fclear" onClick={() => { setDraft(null); onSave(''); }}>Reset to default</button> : null}
+      </div>
+    </section>
+  );
+}
+
 /**
  * 📄 One activity on Today's / Tomorrow's schedule, as a page (from the Day view): that day's start, end and duration to
  * change, its sub-activities to tick (today), its own ✓ / ✕, the timer, and ✕ remove from that day. Only that day changes:
@@ -2841,8 +2909,10 @@ export const withDayDesc = (r: any, date: string, text: string, todayIs: string)
  */
 // `fixed` (📅 Today's / 🌅 Tomorrow's schedule): that day's own time, description and removal; otherwise (an ideal or the
 // current schedule's Day view) the activity as it is, with its sub-activities to tick when the day shown is today
-function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose }: { k?: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos'; id: any; date: string; fixed?: boolean; onClose: () => void }) {
+function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose, editor, scheduleName }: { k?: Parameters<typeof schLink>[0]; scheduleName?: string; id: any; date: string; fixed?: boolean; onClose: () => void; editor: ScheduleActivityEditor }) {
   const { S, list, patch, add, setKey } = useStore();
+  const [editing, setEditing] = useState(false);
+  const editActivity = useRef<(row: any) => void>(() => {});
   const raw = list(k).find((x: any) => String(x.id) === String(id));
   useEffect(() => { if (!raw) onClose(); }, [raw, onClose]);
   if (!raw) return null;
@@ -2850,8 +2920,9 @@ function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose }: { k?: 
   const run = S[RUN_KEY], on = !!run && String(run.todoId || '') === schLink(k, raw);
   const subs = checkItems(raw.sub);
   const label = isToday ? 'today' : fixed ? 'tomorrow' : fmtDate(date);
-  const listName = k === 'sch' ? 'Current schedule' : IDEAL_NAME[k];
+  const listName = k === 'sch' ? 'Current schedule' : k === 'workScheduleActivity' ? scheduleName ?? 'Work schedule' : IDEAL_NAME[k];
   const facts: [string, ReactNode][] = ([
+    ['🤝 Assigned to', delegName(list, raw.deleg) || null],
     ['🧩 Category', raw.cat ? prodLabel(cats, raw.cat) : null],
     ['✨ Ideal time', raw.from ? `${fmtTime(raw.from)}${raw.to ? ` – ${fmtTime(raw.to)}` : ''}` : null],
     ['💭 Why', raw.why || null],
@@ -2859,7 +2930,8 @@ function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose }: { k?: 
   ] as [string, ReactNode][]).filter(([, v]) => v);
   return (
     <FullView title={<span className="withpic">{raw.photo ? <AttImg att={raw.photo} alt="" className="logo" /> : null}{raw.title || 'Activity'}</span>}
-      meta={<span className="mu">{fmtDate(date)} · {fixed ? `${label}’s schedule` : listName}</span>} onClose={onClose}>
+      meta={<span className="mu">{fmtDate(date)} · {fixed ? `${label}’s schedule` : listName}</span>} onClose={() => { if (!editing) onClose(); }}
+      onEdit={() => { setEditing(true); editActivity.current(raw); }}>
       <div className="actday">
         {fixed ? null : <section><h3>⏰ Time</h3><p style={{ margin: 0 }}>{raw.from ? `${fmtTime(raw.from)}${raw.to ? ` – ${fmtTime(raw.to)}` : ''}` : 'Anytime'}{raw.from && raw.to ? <span className="mu"> · {fmtSpan(spanMins(raw.from, raw.to))}</span> : null}</p></section>}
         {fixed ? <section>
@@ -2877,12 +2949,13 @@ function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose }: { k?: 
           <button type="button" className={'fclear' + (on ? ' set' : '')} onClick={() => (on ? stopTimer(run, add, setKey) : startTimerFor(raw.title, raw.cat || 'Other', schLink(k, raw), run, add, setKey, schPlanMins(r)))}>{on ? '⏹ Stop timer' : '▶ Start timer'}</button>
           {fixed ? <button type="button" className="fclear" title={`Off ${label}’s schedule only (it stays in the ideal schedule)`} onClick={() => { patch(k, raw.id, { skip: withSkip(raw, date, true, today()) }); onClose(); }}>🗑️ Remove from {label}</button> : null}
         </div>
+        <DayBackgroundColor key={raw.id} value={raw.dayColor || ''} onSave={(dayColor) => patch(k, raw.id, { dayColor, edited: new Date().toISOString() })} />
         {subs.length ? (
           <section>
             <h3>☑️ Sub-activities <span className="mu">({subs.filter((x) => x.d).length} of {subs.length}{isToday ? ' done' : ''})</span></h3>
             {/* ticks are today's (a new day starts them unticked); tomorrow's show what's to do */}
-            <ChecklistView v={raw.sub} onSet={isToday && fixed ? (items) => patch(k, raw.id, { sub: items, edited: new Date().toISOString() }) : undefined} reset miss row={raw} />
-            {isToday && fixed ? null : <p className="mu" style={{ fontSize: 12 }}>{fixed ? 'Tick them tomorrow, on Today’s schedule.' : 'Tick them on 📅 Today’s schedule, or in the Today / Yesterday tab.'}</p>}
+            <ChecklistView v={raw.sub} onSet={isToday && fixed ? (items) => patch(k, raw.id, { sub: items, edited: new Date().toISOString() }) : undefined} reset miss row={raw} independent />
+            {(isToday && fixed) || k === 'workScheduleActivity' ? null : <p className="mu" style={{ fontSize: 12 }}>{fixed ? 'Tick them tomorrow, on Today’s schedule.' : 'Tick them on 📅 Today’s schedule, or in the Today / Yesterday tab.'}</p>}
           </section>
         ) : null}
         {fixed ? <section>
@@ -2893,6 +2966,11 @@ function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose }: { k?: 
         </section> : null}
         {facts.length ? <dl className="kv">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl> : null}
         {raw.notes ? <section><h3>🗒️ Notes</h3><p style={{ whiteSpace: 'pre-wrap' }}>{String(raw.notes)}</p></section> : null}
+      </div>
+      <div className="dayadd-forms">
+        <Crud k={k} editable noAdd empty="" filter={() => false} {...editor}
+          controller={(api) => { editActivity.current = api.edit; }}
+          onFormReset={() => setEditing(false)} />
       </div>
     </FullView>
   );
@@ -3190,8 +3268,153 @@ export function ScheduleSettings() {
   );
 }
 
+type ScheduleOwner = { key: string; label: string; match: (row: any) => boolean };
+
+function WorkScheduleActivities({ ids, schedule, date, label }: { ids: Set<string>; schedule?: { id: number; name: string }; date?: string; label?: string }) {
+  const { list, patch } = useStore();
+  const selectedId = schedule ? String(schedule.id) : undefined;
+  const [view, setView] = useState<'activities' | 'day'>('activities');
+  const matches = (row: any) => ids.has(String(row.scheduleId)) && (!selectedId || String(row.scheduleId) === selectedId);
+  const title = schedule?.name ?? 'Work schedules';
+  const isDayView = !!date;
+  const schTick = useSchTick('schi');
+  const sunMarks = useSunMarks(date || today());
+  const orderOnDate = date ? dayStartOf(list('workScheduleActivity').filter((r: any) => matches(r) && occursOn(r, date)).map((r: any) => onDay(r, date)), '04:00') : undefined;
+
+  if (isDayView) {
+    // Today/Tomorrow view for the selected work schedule
+    const dayActivities = list('workScheduleActivity').filter((r: any) => matches(r) && occursOn(r, date!)).map((r: any) => onDay(r, date!));
+    const total = fmtSpan(dayActivities.reduce((a: number, x: any) => a + spanMins(x.from, x.to), 0));
+    return (
+      <>
+        <div className="vtog" role="group" aria-label="Schedule view" style={{ marginBottom: 8 }}>
+          <button type="button" className={view === 'activities' ? 'on' : ''} aria-pressed={view === 'activities'} onClick={() => setView('activities')}>📋 Activities</button>
+          <button type="button" className={view === 'day' ? 'on' : ''} aria-pressed={view === 'day'} onClick={() => setView('day')}>🕒 Day</button>
+        </div>
+        <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time {label}: <b style={{ color: 'var(--tx)' }}>{total || '0 min (0 hr)'}</b> across {dayActivities.length} activit{dayActivities.length === 1 ? 'y' : 'ies'}</p>
+        {view === 'day' ? (
+          <DayTimeline key={selectedId ?? 'all'} k="workScheduleActivity" only={matches} fixed={date} printTitle={`${label === 'today' ? 'Today' : 'Tomorrow'}’s schedule`} editor={{}} />
+        ) : (
+          <Crud
+            key={`${selectedId ?? 'all'}-${label}`}
+            k="workScheduleActivity"
+            filter={(r) => matches(r) && occursOn(r, date!) && !skippedOn(r, date!)}
+            defaults={selectedId ? { share: 'Work', scheduleId: selectedId } : undefined}
+            noAdd={!selectedId}
+            editable
+            editInName
+            freeze
+            confirmDelete="activity"
+            empty={schedule ? `Nothing in ${schedule.name}’s schedule for ${label}.` : `Nothing in your schedule for ${label}.`}
+            printRows={(rows) => printSchedule(rows, `${label === 'today' ? 'Today' : 'Tomorrow'}’s schedule`, date!)}
+            timeMarks={sunMarks}
+            asOf={{ view: (r: any) => onDay(r, date!), save: (r: any, changes: Record<string, any>) => patch('workScheduleActivity', r.id, changes) }}
+            timeOrder={{ field: 'from', start: orderOnDate }}
+            doneTick={label === 'today' ? useSchTick('workScheduleActivity') : undefined}
+            lockTicks={label !== 'today'}
+            line={(r: any) => <><SchLine r={r} /><span className="daytime-line"><DayTimeCell k="workScheduleActivity" r={r} date={date!} /></span></>}
+            hideCols={['rec', 'days', 'start', 'from', 'to']}
+            nowLine={label === 'today' ? 'from' : undefined}
+            extra={[{ l: label === 'today' ? 'Today\'s time' : 'Tomorrow\'s time', ic: '⏰', after: 'title', cell: (x: any) => <DayTimeCell k="workScheduleActivity" r={x} date={date!} /> }, DURATION_COL[1]]}
+          />
+        )}
+      </>
+    );
+  }
+
+  return <>
+    <div className="vtog" role="group" aria-label="Schedule view" style={{ marginBottom: 8 }}>
+      <button type="button" className={view === 'activities' ? 'on' : ''} aria-pressed={view === 'activities'} onClick={() => setView('activities')}>📋 Activities</button>
+      <button type="button" className={view === 'day' ? 'on' : ''} aria-pressed={view === 'day'} onClick={() => setView('day')}>🕒 Day</button>
+    </div>
+    {view === 'day' ? <DayTimeline key={selectedId ?? 'all'} k="workScheduleActivity" only={matches} printTitle={title} editor={{}} /> : <Crud
+    key={selectedId ?? 'all'}
+    k="workScheduleActivity"
+    filter={matches}
+    defaults={selectedId ? { share: 'Work', scheduleId: selectedId } : undefined}
+    noAdd={!selectedId}
+    editable
+    editInName
+    freeze
+    confirmDelete="activity"
+    empty={schedule ? 'No activities in this schedule yet.' : 'No activities in custom schedules yet.'}
+    printRows={(rows) => printSchedule(rows, title, '', true)}
+    extra={DURATION_COL}
+    />}
+  </>;
+}
+
+function WorkSchedule({ owner }: { owner: ScheduleOwner }) {
+  const { list, add, patch, readOnly } = useStore();
+  const workMode = useScope() === 'work';
+  const ctx = useContext(WorkScheduleCtx);
+  const [formMode, setFormMode] = useState<'create' | 'rename' | null>(null);
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const schedules = list('workSchedule').filter((row) => row.owner === owner.key);
+  const selected = ctx?.selectedId && schedules.some((s) => String(s.id) === ctx.selectedId) ? ctx.selectedId : 'all';
+  const schedule = schedules.find((row) => String(row.id) === selected);
+  const active = schedule ? selected : selected === 'settings' ? 'settings' : 'all';
+  const ids = new Set(schedules.map((row) => String(row.id)));
+  const handleSelect = (id: string) => {
+    ctx?.setSelectedId(id);
+  };
+  const openForm = (mode: 'create' | 'rename') => {
+    setName(mode === 'rename' ? schedule?.name ?? '' : '');
+    setError('');
+    setFormMode(mode);
+  };
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    if (readOnly || !formMode || (formMode === 'rename' && (!workMode || !schedule))) return;
+    const title = name.trim();
+    if (!title) return;
+    const duplicate = schedules.some((row) =>
+      (formMode !== 'rename' || row.id !== schedule?.id) && row.name.toLowerCase() === title.toLowerCase());
+    if (duplicate || ['all', 'settings'].includes(title.toLowerCase())) {
+      setError('Choose a different schedule name.');
+      return;
+    }
+    if (formMode === 'rename') {
+      if (schedule.name !== title) patch('workSchedule', schedule.id, { name: title, edited: new Date().toISOString() });
+    } else {
+      const id = Date.now();
+      add('workSchedule', { id, owner: owner.key, name: title, share: 'Work', created: new Date().toISOString() });
+      handleSelect(String(id));
+    }
+    setFormMode(null);
+  };
+  const tabs = [['all', 'All'], ...schedules.map((row) => [String(row.id), row.name]), ['settings', '⚙️ Settings']];
+  const legacy = !workMode && SCHED_KEYS.some((k) => k !== 'sch' && list(k).some(owner.match));
+
+  return (
+    <>
+      <div className="sub sched-which" role="tablist" aria-label="Which schedule">
+        {tabs.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={active === id} className={active === id ? 'on' : ''} onClick={() => handleSelect(id)}>{label}</button>
+        ))}
+        {readOnly ? null : <button type="button" onClick={() => openForm('create')}>＋ New schedule tab</button>}
+      </div>
+      {workMode && schedule && !readOnly ? <div className="lbar"><button type="button" className="fclear" onClick={() => openForm('rename')}>✏️ Rename tab</button></div> : null}
+      {active === 'settings' ? <ScheduleSettings /> : <>
+        {active === 'all' && legacy ? <IdealBothTimes mine={owner.match} /> : null}
+        {(!legacy || ids.size > 0) ? <WorkScheduleActivities ids={ids} schedule={schedule} /> : null}
+      </>}
+      {formMode && !readOnly && (formMode === 'create' || workMode) ? <Popup title={formMode === 'rename' ? 'Rename schedule tab' : 'New schedule tab'} onClose={() => setFormMode(null)}>
+        <form onSubmit={save}>
+          <label>Schedule name<input autoFocus required value={name} onChange={(event) => { setName(event.target.value); setError(''); }} /></label>
+          {error ? <p role="alert">{error}</p> : null}
+          <button className="btn" type="submit">{formMode === 'rename' ? 'Save name' : 'Create tab'}</button>
+        </form>
+      </Popup> : null}
+    </>
+  );
+}
+
 export function ScheduleIdeal() {
   const { S, list, patch } = useStore();
+  const scope = useScope();
+  const workMode = scope === 'work';
   const actFill = useActivityFill('schi', 'title');
   const navTo = useContext(NavCtx);
   const sameSteps = useSameSteps('schi');
@@ -3227,13 +3450,47 @@ export function ScheduleIdeal() {
   const sideOf = (r: any) => (bizIds(r).length ? (r.share === 'Both' ? 'Both' : 'Work') : r.share || 'Personal');
   const ideal = useIdealLink();
   const syncLinked = useSyncLinked();
+  const activityEditors = {
+    schi: [actFill, sameSteps],
+    scho: [actFillO, sameStepsO],
+    scha: [actFillA, sameStepsA],
+    schs: [actFillS, sameStepsS],
+    schos: [actFillN, sameStepsN],
+  } as const;
+  const activityEditor = (k: keyof typeof IDEAL_NAME): ScheduleActivityEditor => {
+    const [fill, steps] = activityEditors[k];
+    return {
+      prepEdit: k === 'schi' ? ideal.prepIdeal : undefined,
+      onChange: fill.onChange,
+      onEdited: (before, row) => {
+        workIfBiz(row, k);
+        steps(row);
+        if (k === 'schi') {
+          ideal.idealEdited(row);
+          idealToAlbum(row);
+          ideal.idealHabit(row);
+        }
+        syncLinked(k, before, row);
+      },
+    };
+  };
   // ✨ Ideal schedule (every activity, with its repeat tabs) · 📅 Today's · 🌅 Tomorrow's: remembered in this browser
-  const [which, setWhichState] = useState<'ov' | 'both' | 'ideal' | 'owl' | 'assist' | 'self' | 'owlself' | 'today' | 'tomorrow' | 'set'>('today');
+  const [personalTab, setWhichState] = useState<'ov' | 'both' | 'ideal' | 'owl' | 'assist' | 'self' | 'owlself' | 'today' | 'tomorrow' | 'set'>('today');
+  const [workTab, setWorkTab] = useState<'both' | 'today' | 'tomorrow' | 'set'>('both');
+  const [selectedWorkScheduleId, setSelectedWorkScheduleId] = useState<string | null>(null);
+  const which: 'ov' | 'both' | 'ideal' | 'owl' | 'assist' | 'self' | 'owlself' | 'today' | 'tomorrow' | 'set' = workMode ? workTab : personalTab;
   // the tab picked here (it opens on 📅 Today's: see below)
   useEffect(() => {
     try { const w = localStorage.getItem('lifemgr-sched-day'); if (w === 'ov' || w === 'both' || w === 'ideal' || w === 'owl' || w === 'assist' || w === 'self' || w === 'owlself' || w === 'today' || w === 'tomorrow' || w === 'set') setWhichState(w); } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const setWhich = (w: 'ov' | 'both' | 'ideal' | 'owl' | 'assist' | 'self' | 'owlself' | 'today' | 'tomorrow' | 'set') => { setWhichState(w); try { localStorage.setItem('lifemgr-sched-day', w); } catch {} };
+  const setWhich = (w: 'ov' | 'both' | 'ideal' | 'owl' | 'assist' | 'self' | 'owlself' | 'today' | 'tomorrow' | 'set') => {
+    if (workMode) {
+      if (w === 'both' || w === 'today' || w === 'tomorrow' || w === 'set') setWorkTab(w);
+      return;
+    }
+    setWhichState(w);
+    try { localStorage.setItem('lifemgr-sched-day', w); } catch {}
+  };
   const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return ld(d); })();
   const date = which === 'tomorrow' ? tomorrow : today();
   const dv = useScheduleDays('schi', '');
@@ -3263,8 +3520,8 @@ export function ScheduleIdeal() {
   const bizs = list('biz').filter((b: any) => !b.status || b.status === 'Active');
   const dayTabs = (
     <div className="sub sched-which" role="tablist" aria-label="Which schedule">
-      {([['ov', '🗺️ Overview'], ['both', '✨ Ideal schedule (all)'], ['ideal', '✨ Ideal schedule (early morning)'], ['owl', '🦉 Ideal schedule (night owl)'], ['assist', '✨ Ideal schedule (early morning) (assisted)'], ['self', '✨ Ideal schedule (early morning) (self-dependent)'], ['owlself', '🦉 Ideal schedule (night owl) (self-dependent)'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule'], ['set', '⚙️ Settings']] as const).map(([w, l]) => (
-        <button key={w} type="button" role="tab" aria-selected={which === w} className={which === w ? 'on' : ''} onClick={() => setWhich(w)} title={w === 'set' ? 'Which schedule is on' : w === 'both' ? 'Every activity with its early-morning and night-owl times, side by side' : w === 'ideal' ? 'Every activity, at its ideal time (an early-morning day)' : w === 'owl' ? 'Your ideal day as a night owl: its own activities and times' : w === 'assist' ? 'Your ideal early-morning day when someone helps you (a helper, cook, driver, assistant): its own activities and times' : w === 'self' ? 'Your ideal early-morning day when you do everything yourself (no help): its own activities and times' : w === 'owlself' ? 'Your ideal night-owl day when you do everything yourself (no help): its own activities and times' : fmtDate(w === 'today' ? today() : tomorrow)}>{l}</button>
+      {([['ov', '🗺️ Overview'], ['both', '✨ Ideal schedule (all)'], ['ideal', '✨ Ideal schedule (early morning)'], ['owl', '🦉 Ideal schedule (night owl)'], ['assist', '✨ Ideal schedule (early morning) (assisted)'], ['self', '✨ Ideal schedule (early morning) (self-dependent)'], ['owlself', '🦉 Ideal schedule (night owl) (self-dependent)'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule'], ['set', '⚙️ Settings']] as const).filter(([w]) => !workMode || w === 'both' || w === 'today' || w === 'tomorrow' || w === 'set').map(([w, l]) => (
+        <button key={w} type="button" role="tab" aria-selected={which === w} className={which === w ? 'on' : ''} onClick={() => setWhich(w)} title={w === 'set' ? 'Which schedule is on' : w === 'both' ? 'Every activity with its early-morning and night-owl times, side by side' : w === 'ideal' ? 'Every activity, at its ideal time (an early-morning day)' : w === 'owl' ? 'Your ideal day as a night owl: its own activities and times' : w === 'assist' ? 'Your ideal early-morning day when someone helps you (a helper, cook, driver, assistant): its own activities and times' : w === 'self' ? 'Your ideal early-morning day when you do everything yourself (no help): its own activities and times' : w === 'owlself' ? 'Your ideal night-owl day when you do everything yourself (no help): its own activities and times' : fmtDate(w === 'today' ? today() : tomorrow)}>{workMode && w === 'both' ? 'All' : l}</button>
       ))}
     </div>
   );
@@ -3281,7 +3538,7 @@ export function ScheduleIdeal() {
   // '*' = all activities, '' = personal ones, else a business's id
   const body = (biz: string) => {
     // 👤 Personal: Personal and Both activities; a business's tab: Work and Both ones for it
-    const mine = (r: any) => biz === '*' || (biz ? sideOf(r) !== 'Personal' && inBiz(r, biz) : sideOf(r) !== 'Work');
+    const mine = (r: any) => biz === '*' ? !workMode || sideOf(r) !== 'Personal' : biz ? sideOf(r) !== 'Personal' && inBiz(r, biz) : sideOf(r) !== 'Work';
     const bizName = bizs.find((b: any) => String(b.id) === biz)?.name;
     const sideCols = biz === '*' ? [] : biz ? ['cat'] : ['wcat'];
     if (which === 'today' || which === 'tomorrow') {
@@ -3300,7 +3557,7 @@ export function ScheduleIdeal() {
         <>
           {dayTabs}
           {modeTog}
-          <Hint>{`The same activities as your ideal schedule (${IDEAL_SHORT[tk]}), for ${label} (${fmtDate(date)}). Change a start time, end time or duration here, or ✕ remove an activity, and only ${label} changes; your ideal schedule and Activity list stay as they are. Add or rename activities in ${IDEAL_NAME[tk]}.`}</Hint>
+          <Hint>{`The same activities as your ideal schedule (${IDEAL_SHORT[tk]}), for ${label} (${fmtDate(date)}). Change a start time, end time or duration here, or ✕ remove an activity, and only ${label} changes; your ideal schedule and Activity list stay as they are. Add activities in ${IDEAL_NAME[tk]}.`}</Hint>
           <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             <FoldAllSubs rows={onIt} />
             {removed.length ? <span className="day-removed">🗑️ Removed from {label}: {removed.map((r: any) => <button key={r.id} type="button" className="fclear" title={`Put “${r.title}” back in ${label}’s schedule`} onClick={() => skip([r], false)}>↺ {r.title}</button>)}</span> : null}
@@ -3311,9 +3568,10 @@ export function ScheduleIdeal() {
           <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time {label}: <b style={{ color: 'var(--tx)' }}>{totalOf(onIt) || '0 min (0 hr)'}</b> across {onIt.length} activit{onIt.length === 1 ? 'y' : 'ies'}</p>
           {mode === 'day' ? null : <TimeBlocks date={date} label={label} />}
           {/* 🕒 that day on a 24-hour grid, with its to-dos, goals and calendar events for time blocking */}
-          {mode === 'day' ? <><SunLine day={date} onSettings={() => navTo('set', 'x')} /><DayTimeline k={tk} only={biz === '*' ? undefined : mine} fixed={date} /></> : <Crud
+          {mode === 'day' ? <><SunLine day={date} onSettings={() => navTo('set', 'x')} /><DayTimeline k={tk} editor={activityEditor(tk)} only={biz === '*' ? undefined : mine} fixed={date} printTitle={`${label === 'today' ? 'Today' : 'Tomorrow'}’s schedule`} /></> : <Crud
             key={`${biz}-${which}`}
             k={tk}
+            printRows={(rows) => printSchedule(rows, `${label === 'today' ? 'Today' : 'Tomorrow'}’s schedule`, date)}
             tapActs
             timeMarks={sunMarks}
             asOf={{ view: (r: any) => onDay(r, date), save: (r: any, changes: Record<string, any>) => patch(tk, r.id, changes) }}
@@ -3342,8 +3600,23 @@ export function ScheduleIdeal() {
     if (which === 'self') return owlBody(biz, mine, bizName, sideCols, 'schs');
     if (which === 'owlself') return owlBody(biz, mine, bizName, sideCols, 'schos');
     if (which === 'ov') return <>{dayTabs}<SchedOverview mine={mine} open={setWhich} /></>;
-    if (which === 'both') return <>{dayTabs}<IdealBothTimes mine={mine} /></>;
+    if (which === 'both') return <>{dayTabs}{workMode ? <WorkScheduleActivities ids={workScheduleIds} /> : <IdealBothTimes mine={mine} />}</>;
     if (which === 'set') return <>{dayTabs}<ScheduleSettings /></>;
+    // 💼 Work mode: Today's / Tomorrow's schedule for the selected work schedule
+    if (workMode) {
+      const w = which as 'both' | 'today' | 'tomorrow' | 'set';
+      if (w === 'today' || w === 'tomorrow') {
+        const label = w === 'today' ? 'today' : 'tomorrow';
+        const date = w === 'today' ? ld(new Date()) : tomorrow;
+        const selectedSchedule = list('workSchedule').find((s) => String(s.id) === selectedWorkScheduleId);
+        return (
+          <>
+            {dayTabs}
+            <WorkScheduleActivities ids={workScheduleIds} schedule={selectedSchedule} date={date} label={label} />
+          </>
+        );
+      }
+    }
     const inTab = dv.rows.filter(mine);
     return (
       <>
@@ -3359,11 +3632,11 @@ export function ScheduleIdeal() {
             {/* ⏱ Now: to the current time in the Activities list too (the Day view has its own) */}
             {mode === 'list' ? <NowBtn /> : null}
           </span>
-          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><RecoverIdeal /><button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule (early morning)', false)}>🖨️ Print ideal schedule</button></span>
+          <RecoverIdeal />
         </div>
         {/* 🌅 sunrise and sunset: a line over the Day view (today); in the list they're lines between the activities */}
         {mode === 'day' ? <SunLine day={today()} onSettings={() => navTo('set', 'x')} /> : null}
-        {mode === 'an' ? <><SchedAnalytics k="schi" label={IDEAL_NAME.schi} mine={mine} /><ScheduleCompletion k="schi" /></> : mode === 'day' ? <DayTimeline k="schi" only={biz === '*' ? undefined : mine} /> : <>
+        {mode === 'an' ? <><SchedAnalytics k="schi" label={IDEAL_NAME.schi} mine={mine} /><ScheduleCompletion k="schi" /></> : mode === 'day' ? <DayTimeline k="schi" editor={activityEditor('schi')} only={biz === '*' ? undefined : mine} printTitle={IDEAL_NAME.schi} /> : <>
         {dv.tabs}
         <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><FoldAllSubs rows={inTab} />{past.asOf ? null : <ResetSubs k="schi" />}</div>
         <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time{dv.view ? ` · ${dv.label.toLowerCase()}` : ''}: <b style={{ color: 'var(--tx)' }}>{totalOf(inTab) || '0 min (0 hr)'}</b> across {inTab.length} activit{inTab.length === 1 ? 'y' : 'ies'}</p>
@@ -3371,6 +3644,7 @@ export function ScheduleIdeal() {
         <Crud
           key={`${biz}-${dv.view}`}
           k="schi"
+          printRows={(rows) => printSchedule(rows, IDEAL_NAME.schi, dv.date)}
           tapActs
           // ✏️ bulk edit: tick activities, then set one field on all of them (category, times, repeat, Related to…)
           bulk={(rows, clear) => <BulkSet k="schi" rows={rows} onDone={clear} />}
@@ -3397,10 +3671,8 @@ export function ScheduleIdeal() {
           editable
           confirmDelete="activity"
           extra={DURATION_COL}
-          prepEdit={ideal.prepIdeal}
-          onChange={actFill.onChange}
+          {...activityEditor('schi')}
           onAdded={(r) => { workIfBiz(r); sameSteps(r); idealToAlbum(r); ideal.idealHabit(r); actFill.onAdded(r); }}
-          onEdited={(b, r) => { workIfBiz(r); sameSteps(r); ideal.idealEdited(r); idealToAlbum(r); ideal.idealHabit(r); syncLinked('schi', b, r); }}
           onDeleted={ideal.idealGone}
         />
         </>}
@@ -3430,15 +3702,16 @@ export function ScheduleIdeal() {
             {/* ⏱ Now: to the current time in the Activities list too (the Day view has its own) */}
             {mode === 'list' ? <NowBtn /> : null}
           </span>
-          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{activeSched(S.prof) === k ? null : <CopyToOwl to={k} />}<button type="button" className="fclear" onClick={() => printSchedule(list, k, N ? 'Ideal schedule (night owl) (self-dependent)' : A ? `Ideal schedule (early morning) (${word})` : 'Ideal schedule (night owl)', false)}>🖨️ Print {N || A ? word : 'night-owl'} schedule</button></span>
+          {activeSched(S.prof) === k ? null : <CopyToOwl to={k} />}
         </div>
-        {mode === 'an' ? <><SchedAnalytics k={k} label={IDEAL_NAME[k]} mine={mine} /><ScheduleCompletion k={k} /></> : mode === 'day' ? <><SunLine day={today()} onSettings={() => navTo('set', 'x')} /><DayTimeline k={k} only={biz === '*' ? undefined : mine} /></> : <>
+        {mode === 'an' ? <><SchedAnalytics k={k} label={IDEAL_NAME[k]} mine={mine} /><ScheduleCompletion k={k} /></> : mode === 'day' ? <><SunLine day={today()} onSettings={() => navTo('set', 'x')} /><DayTimeline k={k} editor={activityEditor(k)} only={biz === '*' ? undefined : mine} printTitle={IDEAL_NAME[k]} /></> : <>
         {dvO_.tabs}
         <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><FoldAllSubs rows={inTab} />{pastO_.asOf ? null : <ResetSubs k={k} />}</div>
         <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time{dvO_.view ? ` · ${dvO_.label.toLowerCase()}` : ''}: <b style={{ color: 'var(--tx)' }}>{totalOf(inTab) || '0 min (0 hr)'}</b> across {inTab.length} activit{inTab.length === 1 ? 'y' : 'ies'}</p>
         <Crud
           key={`${k}-${biz}-${dvO_.view}`}
           k={k}
+          printRows={(rows) => printSchedule(rows, IDEAL_NAME[k], dvO_.date)}
           tapActs
           bulk={(rows, clear) => <BulkSet k={k} rows={rows} onDone={clear} />}
           timeMarks={sunMarks}
@@ -3459,21 +3732,43 @@ export function ScheduleIdeal() {
           editable
           confirmDelete="activity"
           extra={DURATION_COL}
-          onChange={actFillO_.onChange}
+          {...activityEditor(k)}
           onAdded={(r) => { workIfBiz(r, k); sameStepsO_(r); actFillO_.onAdded(r); }}
-          onEdited={(b, r) => { workIfBiz(r, k); sameStepsO_(r); syncLinked(k, b, r); }}
         />
         </>}
       </>
     );
   };
+  const owners: ScheduleOwner[] = scope === 'life' ? [] : [
+    ...bizs.map((b): ScheduleOwner => ({
+      key: `biz:${b.id}`, label: `🏢 ${b.name}`,
+      match: (row) => sideOf(row) !== 'Personal' && (inBiz(row, b.id) || row.work === `biz:${b.id}`),
+    })),
+    ...list('wk').filter((job) => job.status !== 'Past').map((job): ScheduleOwner => ({
+      key: `wk:${job.id}`, label: jobLabel(job),
+      match: (row) => bizIds(row).includes(`wk:${job.id}`) || String(row.work || '') === String(job.id),
+    })),
+  ];
+  const ownerKeys = new Set(owners.map((owner) => owner.key));
+  const workScheduleIds = new Set(list('workSchedule').filter((row) => ownerKeys.has(row.owner)).map((row) => String(row.id)));
+  const ownerTabs = owners.map((owner): [string, ReactNode] => [owner.label, <WorkSchedule key={owner.key} owner={owner} />]);
+  if (workMode) return ownerTabs.length ? (
+    <WorkScheduleCtx.Provider value={{ selectedId: selectedWorkScheduleId, setSelectedId: setSelectedWorkScheduleId }}>
+      <Tabbed label="🗂️ All work" main={body('*')} more={ownerTabs} />
+    </WorkScheduleCtx.Provider>
+  ) : (
+    <WorkScheduleCtx.Provider value={{ selectedId: selectedWorkScheduleId, setSelectedId: setSelectedWorkScheduleId }}>
+      {body('*')}
+    </WorkScheduleCtx.Provider>
+  );
+
   return (
     <Tabbed
       // always: 🗂️ All, then 👤 Personal, then each business
       label={bizs.length ? '👤 Personal' : 'Schedule'}
       before={bizs.length ? [['🗂️ All', <Fragment key="all">{body('*')}</Fragment>]] : undefined}
       main={body(bizs.length ? '' : '*')}
-      more={bizs.map((b: any) => [`🏢 ${b.name}`, <Fragment key={b.id}>{body(String(b.id))}</Fragment>] as [string, ReactNode])}
+      more={ownerTabs}
       // 📊 the same schedule tabs here, each with its own analytics
       analytics={<>{dayTabs}{(() => {
         const tk = activeSched(S.prof);
@@ -4024,12 +4319,16 @@ function typedQuote(html: string) {
 const QUOTE_TEXT = (q: any) => String(q.quote ?? '');
 const quoteHtml = (q: any) => { const by = q.author; return `<blockquote>“${esc(QUOTE_TEXT(q))}”${by ? ` ~ ${esc(by)}` : ''}</blockquote>`; };
 
-function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
+function JournalForm({ entry, onDone, onOpenExisting }: { entry?: any; onDone: () => void; onOpenExisting: (id: number) => void }) {
   const { add, patch, list } = useStore();
   const { S } = useStore();
   const journalTimeZone = S.prof?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const journalDate = dateTimeInZone(new Date(), journalTimeZone).date;
   const [entryDate, setEntryDate] = useState(entry?.date || journalDate);
+  // Existing same-date entries can still be edited. Only assigning a new date can create a conflict.
+  const conflictingEntry = entryDate !== entry?.date
+    ? list('jr').find((existing: any) => existing.date === entryDate && existing.id !== entry?.id)
+    : undefined;
   const template = useRef(journalTemplate(S.jrTemplate));
   const ed = useRef<HTMLDivElement>(null);
   const [mentionKey, mentionMenu, mentionInput] = useMention(ed);
@@ -4089,7 +4388,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
   };
   const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!ed.current) return;
+    if (!ed.current || conflictingEntry) return;
     const fd = new FormData(e.currentTarget);
     const html = cleanHtml(journalDueTasks(ed.current.innerHTML, entryDate, list('todo'), list('goal')));
     const quoted = typedQuote(html);
@@ -4100,10 +4399,6 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
     const date = String(fd.get('date') || '');
     if (!entry && date !== journalDate) {
       setErr('New journal entries can only be created for today.');
-      return;
-    }
-    if (list('jr').some((existing: any) => existing.date === date && existing.id !== entry?.id)) {
-      setErr('A journal entry already exists for this date. Open it to make changes.');
       return;
     }
     const ph = await readFileField(JR_PHOTO, fd, entry?.photo || null, `jr-${id}-photo`);
@@ -4132,7 +4427,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
       <label style={{ maxWidth: 180, flex: 'none' }}>
         📅 Date
         {entry ? (
-          <input type="date" name="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} />
+          <input type="date" name="date" required value={entryDate} onChange={(e) => { setEntryDate(e.target.value); setErr(''); }} />
         ) : (
           <>
             <input type="date" value={journalDate} disabled />
@@ -4167,10 +4462,16 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
         </div>
         <div className="ed rt journal-content" ref={edRef} contentEditable suppressContentEditableWarning spellCheck={false} data-ph="How was your day? (type @ to link anything, or add a dated comment)" onKeyDown={(e) => { if (tabIndent(e)) return; mentionKey(e); }} onInput={mentionInput} onPaste={pastePics} />{mentionMenu}
       </div>
+      {conflictingEntry ? (
+        <div style={{ gridColumn: '1 / -1', flexBasis: '100%' }}>
+          <p role="alert" style={{ color: 'var(--rd)', margin: 0 }}>An entry already exists for {fmtDate(entryDate)}. Choose another date to save these changes.</p>
+          <button type="button" className="fclear" onClick={() => onOpenExisting(conflictingEntry.id)}>Discard changes and open existing entry</button>
+        </div>
+      ) : null}
       {err ? <p style={{ color: 'var(--rd)', margin: 0, flexBasis: '100%', gridColumn: '1 / -1' }}>{err}</p> : null}
       <div className="modal-act" style={{ gridColumn: '1 / -1' }}>
         {entry ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onDone}>Cancel</button> : null}
-        <button className="btn">{entry ? 'Save changes' : 'Save entry'}</button>
+        <button className="btn" disabled={!!conflictingEntry}>{entry ? 'Save changes' : 'Save entry'}</button>
       </div>
     </form>
   );
@@ -4585,7 +4886,9 @@ function JournalEntries() {
               {fullBtn}
               <button type="button" className="x" aria-label="Close" onClick={() => setEditing(null)}>✕</button>
             </div>
-            <JournalForm key={editing.id} entry={editing} onDone={() => { setViewId(editing.id); setEditing(null); }} />
+            <JournalForm key={editing.id} entry={editing}
+              onDone={() => { setViewId(editing.id); setEditing(null); }}
+              onOpenExisting={(id) => { setViewId(id); setEditing(null); }} />
           </div>
         </div>
       ) : null}

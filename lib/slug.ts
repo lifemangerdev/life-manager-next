@@ -24,7 +24,7 @@ const subSlug = (page: string, sub: string) => OLD_SUBS[`${page}/${sub}`] || sub
 const MOVED: Record<string, { tab: string; sub: string }> = { 'lists/quotes': { tab: 'study', sub: 'qt' }, 'schedule/current-schedule': { tab: 'sched', sub: 'ideal' }, 'schedule/ideal-schedule': { tab: 'sched', sub: 'ideal' } };
 
 /** The page an address means; null when it isn't one. */
-export function parseRoute(path: string): { tab: string; sub: string } | null {
+export function parseRoute(path: string, search = ''): { tab: string; sub: string } | null {
   const parts = path.split('/').filter(Boolean);
   const scoped = parts[0] === 'personal' || parts[0] === 'all' || (parts[0] === 'work' && parts.length > 1);
   if (scoped) parts.shift();
@@ -35,11 +35,16 @@ export function parseRoute(path: string): { tab: string; sub: string } | null {
   if (b && MOVED[`${a}/${b}`] && !rest.length) return MOVED[`${a}/${b}`];
   const n = NAV.find((x) => slugify(x.t) === a);
   if (n && !rest.length) {
-    if (!b) parsed = { tab: n.k, sub: n.subs[0].k };
-    else {
+    if (!b) {
+      const legacyPlaceLogger = n.k === 'places' && new URLSearchParams(search).get('tab') === 'place-logger';
+      parsed = { tab: n.k, sub: legacyPlaceLogger ? 'plog' : n.subs[0].k };
+    } else {
       const s = n.subs.find((x) => slugify(x.t) === subSlug(a, b));
       if (s) parsed = { tab: n.k, sub: s.k };
     }
+  }
+  if (parsed?.tab === 'rel' && parsed.sub === 'contacts' && new URLSearchParams(search).get('tab') === 'people-logger') {
+    return { tab: 'rel', sub: 'peopleLog' };
   }
   if (parsed || !scoped) return parsed;
 
@@ -66,7 +71,7 @@ export function parseRouteScope(path: string): 'all' | 'life' | 'work' | null {
 export const allRoutes = () => [...NAV.filter((n) => n.k !== 'home').flatMap((n) => {
   const top = [slugify(n.t)];
   return n.subs.length < 2 ? [top] : [top, ...n.subs.map((s) => [slugify(n.t), slugify(s.t)])];
-}), ...Object.keys(OLD_NAMES).map((x) => [x]), ...['personal', 'work'].flatMap((scope) =>
+}), ...Object.keys(OLD_NAMES).map((x) => [x]), ['personal', 'places'], ['work', 'places'], ...['personal', 'work'].flatMap((scope) =>
   NAV.filter((n) => n.k !== 'home').flatMap((n) =>
     n.subs.length < 2
       ? [[scope, slugify(n.t)]]

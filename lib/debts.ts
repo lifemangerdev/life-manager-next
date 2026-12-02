@@ -1,3 +1,5 @@
+import { today } from './util';
+
 /* A debt's balance is worked out, never typed: the amount at the start, less what's been paid back. */
 const key = (v: any) => String(v ?? '');
 /** What's left: expenses marked towards it, or money in marked as repaying it, come off the amount. */
@@ -11,7 +13,7 @@ export function withDebtBalances(prev: any, next: any) {
   let changed = false;
   const debt = next.debt.map((d: any) => {
     if (d.orig === undefined || d.orig === null || d.orig === '') return d;
-    const bal = debtBalance(d, next.exp || [], next.inc || []);
+    const bal = d.cleared ? 0 : debtBalance(d, next.exp || [], next.inc || []);
     if (bal === d.bal) return d;
     changed = true;
     return { ...d, bal };
@@ -23,4 +25,13 @@ export function withDebtBalances(prev: any, next: any) {
 export function debtName(r: any, contacts: any[]) {
   const who = contacts.find((c: any) => String(c.id) === String(r.con))?.name;
   return String(who || `Debt${r.date ? ` · ${r.date}` : ''}`);
+}
+
+export function debtDeadlineStatus(deadline: string | undefined, asOf = today()) {
+  if (!deadline || !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return '';
+  const days = (Date.parse(deadline) - Date.parse(asOf)) / 86_400_000;
+  if (!Number.isFinite(days)) return '';
+  if (days === 0) return 'Due today';
+  const count = Math.abs(days);
+  return `${count} ${count === 1 ? 'day' : 'days'} ${days < 0 ? 'overdue' : 'left'}`;
 }

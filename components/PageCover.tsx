@@ -34,7 +34,7 @@ function PhotoPicker({ onPick, onClose }: { onPick: (p: any) => void; onClose: (
 }
 
 /** A page that moved keeps the cover set at its old place: Quotes was Lists › Quotes, Places was Lists › Places… */
-export const MOVED_COVERS: Record<string, string> = { 'study:qt': 'lists:qt', 'places:x': 'lists:plc', 'org:x': 'lists:ven' };
+export const MOVED_COVERS: Record<string, string> = { 'study:qt': 'lists:qt', 'places:x': 'lists:plc', 'places:plog': 'places:x>plog', 'org:x': 'lists:ven' };
 /**
  * 🖼️ A page whose tabs each have their own cover (e.g. Places › Hotels): the page tells the cover which tab is open, and
  * that tab's cover is kept as "<page>><tab>". `main` is the tab that keeps the page's own cover.

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { C } from '@/lib/config';
+import { C, NAV } from '@/lib/config';
 import { placeOf, visitPatch, visitStats } from '@/lib/placeLog';
-import { INNER_TABS } from '@/lib/innerTabs';
+import { allRoutes, parseRoute, routePath } from '@/lib/slug';
 
 it('📒 Place logger: a visit asks date, time, place (from any Places tab), why and with whom; not side, time or money', () => {
   const ns = C.plog.f.map((x) => x.n);
@@ -9,7 +9,21 @@ it('📒 Place logger: a visit asks date, time, place (from any Places tab), why
   for (const n of ['dur', 'spent', 'share', 'biz']) expect(ns).not.toContain(n);
   const place = C.plog.f.find((x) => x.n === 'place')!;
   expect(place.from!.map(([k]) => k)).toEqual(expect.arrayContaining(['plc', 'bldg', 'mall', 'cowork']));
-  expect(INNER_TABS).toContainEqual(['places', 'x', 'Place logger', 'place-logger']);
+});
+
+it('opens Places list and Place logger as separate pages and honors old logger links', () => {
+  expect(NAV.find((section) => section.k === 'places')?.subs).toEqual([
+    { k: 'x', t: 'Places list' },
+    { k: 'plog', t: 'Place logger' },
+  ]);
+  expect(parseRoute('/places')).toEqual({ tab: 'places', sub: 'x' });
+  for (const [scope, prefix] of [['life', '/personal'], ['work', '/work'], ['all', '']] as const) {
+    const path = routePath('places', 'plog', scope);
+    expect(path).toBe(`${prefix}/places/place-logger`);
+    expect(parseRoute(path)).toEqual({ tab: 'places', sub: 'plog' });
+    expect(parseRoute(`${prefix}/places`, '?tab=place-logger')).toEqual({ tab: 'places', sub: 'plog' });
+    expect(allRoutes()).toContainEqual(`${prefix}/places`.split('/').filter(Boolean));
+  }
 });
 
 it('📍 a visit finds its place in any tab and marks it Visited, moving first / last visit', () => {

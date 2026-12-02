@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest';
 const store = vi.hoisted(() => {
   const organizations = [
     { id: 1, name: 'City Council', share: 'Personal', orgType: 'Government', bnature: ['Government', 'Other'] },
-    { id: 2, name: 'Corner Shop', share: 'Personal', orgType: 'Company (for profit)', bnature: ['Retailer'] },
+    { id: 2, name: 'Corner Shop', share: 'Personal', orgType: 'Company (for profit)', bnature: ['Retailer'], logo: { url: 'https://example.org/corner-shop.png' } },
   ];
   return {
     S: { prof: {}, me: {} },
@@ -186,6 +186,11 @@ it('groups linked organizations by purpose separately for businesses and jobs', 
     expect(el.textContent).toContain('Vegetables');
     expect(el.textContent).toContain('Corner Shop');
     expect(el.textContent).not.toContain('Custom printing');
+    await click('Gallery');
+    const organization = el.querySelector('.ccard ul[aria-label="Organizations"] li');
+    expect(organization?.textContent).toBe('Corner Shop');
+    expect(organization?.querySelector('img')?.getAttribute('src')).toBe('https://example.org/corner-shop.png');
+    await click('Table');
     await click('Studio');
     expect(el.textContent).toContain('Custom printing');
     expect(el.textContent).not.toContain('Vegetables');
@@ -199,6 +204,12 @@ it('groups linked organizations by purpose separately for businesses and jobs', 
     expect(store.add).toHaveBeenLastCalledWith('orgPurpose', expect.objectContaining({
       name: 'Packaging', owner: 'wk:7', organizations: ['2'],
     }));
+    await click('📄');
+    const page = el.querySelector('[aria-label="Full page view"]')!;
+    expect(page.querySelector('h1')?.textContent).toBe('Custom printing');
+    expect(page.textContent).toContain('Studio');
+    expect(page.textContent).toContain('Corner Shop');
+    expect(page.textContent).not.toContain('City Council');
   } finally {
     await act(async () => root.unmount());
     el.remove();

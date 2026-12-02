@@ -9,9 +9,11 @@ import { PullRefresh } from './PullRefresh';
 import { LiveTimerNotice } from './LiveTimerNotice';
 import { Reminders } from './Reminders';
 import { QuickCapture } from './QuickCapture';
+import { SharedPhotos } from './SharedPhotos';
+import { MacUsageSync } from './MacAppUsage';
 import { useStore } from '@/lib/store';
 export function ShellRuntime({ go }: { go: (tab: string, sub: string) => void }) {
-  return <><JournalDailyScheduler /><DailyTicksReset /><ProductivityAlbumBackfill /><Reminders /><NativeAlarms /><LocationTracker /><HealthSync /><MeditationDnd /><PullRefresh /><LiveTimerNotice /><QuickCapture go={go} /></>;
+  return <><MacUsageSync /><JournalDailyScheduler /><DailyTicksReset /><ProductivityAlbumBackfill /><Reminders /><NativeAlarms /><LocationTracker /><HealthSync /><MeditationDnd /><PullRefresh /><LiveTimerNotice /><QuickCapture go={go} /><SharedPhotos go={go} /></>;
 }
 export function ScheduleStrip({ go, right }: { go: (tab: string, sub: string) => void; right: ReactNode }) {
   const { S } = useStore();

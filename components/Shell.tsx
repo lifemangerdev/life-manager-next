@@ -46,6 +46,7 @@ import { VaultGate } from './Vault';
 // Overview, Planner, Finance, Timer and Health import each other: they load up front (loading them on demand at the same
 // time can deadlock); the other pages load when first opened
 import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest, MoneyOut } from './pages/finance';
+import { ProductSalesForecast } from './ProductSalesForecast';
 import { Statements } from './pages/statements';
 import { Diet, Physical } from './pages/health';
 import { Calendar, Habits, Journal, ScheduleIdeal, ScheduleWeek } from './pages/planner';
@@ -63,7 +64,7 @@ import { NavCtx } from '@/lib/navigation';
 const LOADERS: Record<string, () => Promise<any>> = {
   home: () => import('./pages/home'), finance: () => import('./pages/finance'), health: () => import('./pages/health'), planner: () => import('./pages/planner'), timer: () => import('./pages/timer'), statements: () => import('./pages/statements'),
   runtime: () => import('./ShellRuntime'), today: () => import('./pages/today'),
-  work: () => import('./pages/work'), lists: () => import('./pages/lists'), goals: () => import('./pages/goals'), people: () => import('./pages/people'),
+  work: () => import('./pages/work'), lists: () => import('./pages/lists'), placeLogger: () => import('./pages/placeLogger'), goals: () => import('./pages/goals'), people: () => import('./pages/people'),
   photos: () => import('./pages/photos'), marketing: () => import('./pages/marketing'), notes: () => import('./pages/notes'), docs: () => import('./pages/docs'), settings: () => import('./pages/settings'),
 };
 // a page from before a new version went live may ask for files that no longer exist: reload once to get the new ones
@@ -81,7 +82,7 @@ const { Business, Freelance, Jobs, RelLeads, RelCustomers } = many('work', ['Bus
 const { Education, Bags, Dreams, Problems, Features, Books, LifeAreas, Quotes, Clothing, SkinCare, Courses, Videos, Documentaries, Podcasts, Blogs, Ideas, Decisions, ListsOverview, StudyOverview, Movies, Music, Words, Subjects, Passwords, Places, Skills, Software, Organization, Weaknesses, ActivityList, ProductCategories, CustomTags , Competitors , Values , Roles , Moods, BusinessNatures } = many('lists', ['Dreams', 'Problems', 'Features', 'Education', 'Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'SkinCare', 'Courses', 'Videos', 'Documentaries', 'Podcasts', 'Blogs', 'Ideas', 'Decisions', 'ListsOverview', 'StudyOverview', 'Movies', 'Music', 'Words', 'Subjects', 'Passwords', 'Places', 'Skills', 'Software', 'Organization', 'Weaknesses', 'ActivityList', 'ProductCategories', 'CustomTags', 'Competitors', 'Values', 'Roles', 'Moods', 'BusinessNatures']);
 const { Goals } = many('goals', ['Goals']);
 const { Marketing } = many('marketing', ['Marketing']);
-const { Contacts, Team, Designations, NotMet } = many('people', ['Contacts', 'Team', 'Designations', 'NotMet']);
+const { Contacts, PeopleLogger, Team, Designations, NotMet } = many('people', ['Contacts', 'PeopleLogger', 'Team', 'Designations', 'NotMet']);
 const { Photos } = many('photos', ['Photos']);
 const { Notes } = many('notes', ['Notes']);
 const { Docs } = many('docs', ['Docs']);
@@ -93,12 +94,13 @@ const gated = (P: ComponentType): ComponentType => function Gated() { return <Va
 export const PAGES: Record<string, ComponentType> = {
   'home:x': Home,
   'fin:overview': FinOverview, 'fin:stmt': Statements, 'fin:exp': Expenses, 'fin:inc': Income, 'fin:out': MoneyOut, 'fin:banks': Banks, 'fin:sav': Savings, 'fin:budget': Budget, 'fin:cats': Categories, 'fin:debt': Debt, 'fin:invest': Invest, 'fin:goal': EarningGoal,
+  'fin:salesForecast': ProductSalesForecast,
   'diet:x': Diet, 'health:x': Physical,
   'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
   // (All Contacts is gone: an old link opens My Contacts)
-  'rel:all': Contacts, 'rel:contacts': Contacts, 'rel:team': Team, 'rel:leads': RelLeads, 'rel:customers': RelCustomers, 'rel:designations': Designations, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
+  'rel:all': Contacts, 'rel:contacts': Contacts, 'rel:peopleLog': PeopleLogger, 'rel:team': Team, 'rel:leads': RelLeads, 'rel:customers': RelCustomers, 'rel:designations': Designations, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
   'goals:x': Goals, 'todo:x': Goals, 'habits:x': Habits, 'cal:x': Calendar, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
-  'lists:ov': ListsOverview, 'lists:weak': Weaknesses, 'lists:act': ActivityList, 'lists:tags': CustomTags, 'lists:prodcat': ProductCategories, 'lists:comp': Competitors, 'lists:feat': Features, 'lists:val': Values, 'lists:role': Roles, 'lists:bnat': BusinessNatures, 'lists:mood': Moods, 'lists:dream': Dreams, 'lists:prob': Problems, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:skin': SkinCare, 'study:bk': Books, 'study:mv': Movies, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'places:x': Places, 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:decision': Decisions, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Organization, 'org:x': Organization,
+  'lists:ov': ListsOverview, 'lists:weak': Weaknesses, 'lists:act': ActivityList, 'lists:tags': CustomTags, 'lists:prodcat': ProductCategories, 'lists:comp': Competitors, 'lists:feat': Features, 'lists:val': Values, 'lists:role': Roles, 'lists:bnat': BusinessNatures, 'lists:mood': Moods, 'lists:dream': Dreams, 'lists:prob': Problems, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:skin': SkinCare, 'study:bk': Books, 'study:mv': Movies, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'places:x': Places, 'places:plog': onDemand('placeLogger', 'PlaceLogger'), 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:decision': Decisions, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Organization, 'org:x': Organization,
   'notes:x': Notes,
   'photos:x': Photos, 'mkt:x': Marketing,
   'docs:x': gated(Docs),
@@ -548,7 +550,7 @@ function AppShell() {
   const [route, setRoute] = useState(() => {
     // the address says which page, when it names one
     if (readOnly) return { tab: 'home', sub: 'x' };
-    const named = location.pathname === '/' ? null : parseRoute(location.pathname);
+    const named = location.pathname === '/' ? null : parseRoute(location.pathname, location.search);
     if (named) return named;
     try {
       const r = JSON.parse(sessionStorage.getItem('lifemgr-route') || 'null');
@@ -601,7 +603,7 @@ function AppShell() {
     const back = () => {
       const urlScope = parseRouteScope(location.pathname);
       if (urlScope) setScope(urlScope);
-      const r = parseRoute(location.pathname);
+      const r = parseRoute(location.pathname, location.search);
       if (r) setRoute(r);
     };
     window.addEventListener('popstate', back);
@@ -791,8 +793,8 @@ function AppShell() {
         </div>
         <div style={{ height: 14 }} />
         {item.subs.length > 1 ? (
-          // phones: this section's tabs, one tap away
-          <div className="msubs" role="tablist" aria-label={`${item.t} tabs`}>
+          // Places and Relationships show their page tabs on desktop as well as on phones.
+          <div className={item.k === 'places' || item.k === 'rel' ? 'sub' : 'msubs'} role="tablist" aria-label={`${item.t} tabs`}>
             {item.subs.filter((s) => scope === 'all' || !s.scope || s.scope === scope).map((s, i) => [
               // a group's heading (e.g. Learning resources) where the group starts
               s.g && s.g !== (i ? item.subs[i - 1].g : '') ? <span key={'g' + s.k} className="msubs-g" role="presentation">{s.g}</span> : null,

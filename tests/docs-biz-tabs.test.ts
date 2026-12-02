@@ -34,3 +34,38 @@ it('📄 Docs: All → Personal → Work → a tab for each business and job, ea
   expect(card('GST Certificate').textContent).toContain('Not added yet');
   expect(card('My Documents').textContent).toContain('1 saved');
 });
+
+it('creates one Work Business Plan document per owner and opens the existing business plan', async () => {
+  const { DocsSide } = await import('@/components/pages/docs');
+  const original = data.cdoc;
+  const originalPlan = data.biz[0].plan;
+  data.biz[0].plan = { summary: 'Existing executive summary' };
+  data.cdoc = [...original, { id: 11, title: 'Existing Acme plan', dtype: 'Business Plan', share: 'Work', biz: ['1'] }];
+  const setKey = vi.spyOn(store, 'setKey').mockImplementation((key, update) => { data[key as string] = (update as (rows: any[]) => any[])(data[key as string]); });
+  const patch = vi.spyOn(store, 'patch');
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  try {
+    await act(async () => root.render(h(DocsSide, { side: 'life' })));
+    expect(el.querySelector('[aria-label="Open Business Plan"]')).toBeNull();
+    expect(setKey).not.toHaveBeenCalled();
+    await act(async () => root.render(h(DocsSide, { side: 'work' })));
+    expect(data.cdoc.filter((row) => row.dtype === 'Business Plan').map((row) => row.biz)).toEqual([['1'], ['wk:5']]);
+    await act(async () => root.render(h(DocsSide, { side: 'work', key: 'reopen' })));
+    expect(setKey).toHaveBeenCalledTimes(1);
+    await act(async () => el.querySelector<HTMLButtonElement>('[aria-label="Open Business Plan"]')!.click());
+    expect(el.querySelector<HTMLInputElement>('textarea[aria-label="Executive summary"]')?.value).toBe('Existing executive summary');
+    const job = el.querySelector<HTMLTextAreaElement>('textarea[aria-label="Role and priorities"]')!;
+    job.value = 'Improve release reliability';
+    await act(async () => job.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+    expect(patch).toHaveBeenCalledWith('wk', 5, expect.objectContaining({ plan: { summary: 'Improve release reliability' } }));
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    data.biz[0].plan = originalPlan;
+    data.cdoc = original;
+    patch.mockRestore();
+    setKey.mockRestore();
+  }
+});

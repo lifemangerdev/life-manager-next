@@ -13,6 +13,37 @@ const patches: any[] = [];
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch: (k: string, id: any, ch: any) => { patches.push([k, id, ch]); Object.assign(data[k].find((x) => x.id === id), ch); }, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
+it('copies only the selected My Contacts as numbered text', async () => {
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as any;
+  const { Contacts } = await import('@/components/pages/people');
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const original = data.con;
+  const writeText = vi.fn(async (_text: string) => {});
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  data.con = [
+    { id: 1, name: 'Asha & Co', phone: '9876543210', cc: '+91', side: 'Personal', desig: ['Owner', 'Manager'] },
+    { id: 2, name: 'Beni', phone: '9876543211', side: 'Personal' },
+    { id: 3, name: 'Chetan', phone: '9876543212', side: 'Personal' },
+  ];
+  try {
+    await act(async () => root.render(h(Contacts)));
+    const boxes = host.querySelectorAll<HTMLInputElement>('input[aria-label="Select"]');
+    expect(boxes).toHaveLength(3);
+    await act(async () => { boxes[0].click(); boxes[1].click(); });
+    await act(async () => host.querySelector<HTMLButtonElement>('.selbar [aria-label="Copy 2 contacts"]')!.click());
+    expect(writeText).toHaveBeenCalledWith(
+      '#1 Name :- Asha & Co\nContact number :- +91 9876543210\nDesignation : Owner, Manager\n\n#2 Name :- Beni\nContact number :- 9876543211\nDesignation : ',
+    );
+  } finally {
+    Reflect.deleteProperty(navigator, 'clipboard');
+    data.con = original;
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
 it('👤 clicking a contact opens its page: details, notes, and 💬 comments you can add', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { CustomersView } = await import('@/components/WorkPage');

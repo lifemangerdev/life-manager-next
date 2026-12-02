@@ -10,6 +10,11 @@ const rows: Record<string, any[]> = {
   goal: [{ id: 2, title: 'Run 10k', by: D, share: 'Personal', status: 'Not started' }],
   todo: [{ id: 3, text: 'Pay rent', due: D, status: 'Not started' }],
   hab: [{ id: 4, name: 'Meditate', rec: 'Daily' }],
+  bud: [
+    { id: 5, name: 'EV Loader Vehicle', rec: 'Weekly', days: ['Mon'], use: 'Daily', share: 'Personal' },
+    { id: 6, name: 'Archived payment', rec: 'Weekly', days: ['Mon'], arch: true },
+    { id: 7, name: 'Daily payment', rec: 'Daily', share: 'Personal' },
+  ],
 };
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
@@ -24,7 +29,7 @@ it('the calendar shows events and goals by default, and the switches show or hid
   await act(async () => { createRoot(el).render(h(Calendar)); });
   const toggles = [...el.querySelectorAll('.cal-tog')];
   expect(toggles.map((b) => [b.textContent?.replace('✓ ', ''), b.getAttribute('aria-pressed')])).toEqual([
-    ['📅 Events', 'true'], ['🏔️ Goals', 'true'], ['🎊 Festivals & holidays', 'true'], ['☐ Todo', 'false'], ['🍽️ Meal plan', 'false'], ['🏋️ Workout plan', 'false'], ['🔁 Habits', 'false'],
+    ['📅 Events', 'true'], ['🏔️ Goals', 'true'], ['🎊 Festivals & holidays', 'true'], ['☐ Todo', 'false'], ['🍽️ Meal plan', 'false'], ['🏋️ Workout plan', 'false'], ['🔁 Habits', 'false'], ['💳 Budget payments', 'true'],
   ]);
   const week = () => el.querySelector('.wk')!.textContent || '';
   expect(week()).toContain('Wedding');
@@ -35,6 +40,16 @@ it('the calendar shows events and goals by default, and the switches show or hid
   expect(week()).toContain('Pay rent');
   expect(week()).toContain('Meditate');
   expect(JSON.parse(localStorage.getItem('lifemgr-cal-show')!)).toMatchObject({ todo: true, hab: true });
+  const vehicleDays = () => [...el.querySelectorAll('.wkd')].filter((day) => day.textContent?.includes('EV Loader Vehicle'));
+  expect(vehicleDays()).toHaveLength(1);
+  expect(vehicleDays()[0].querySelector('.wkh .mu')?.textContent).toBe('Mon');
+  expect(week()).not.toContain('Archived payment');
+  expect(week()).not.toContain('Daily payment');
+  await act(async () => el.querySelector<HTMLButtonElement>('[aria-label=Next]')!.click());
+  expect(vehicleDays()).toHaveLength(1);
+  expect(vehicleDays()[0].querySelector('.wkh .mu')?.textContent).toBe('Mon');
+  await act(async () => (toggles[7] as HTMLElement).click());
+  expect(vehicleDays()).toHaveLength(0);
 });
 
 it('status colour classes: Not started brown, In progress yellow, Completed green', async () => {

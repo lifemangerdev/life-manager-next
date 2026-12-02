@@ -1,7 +1,13 @@
 import { expect, it, vi } from 'vitest';
-import { scheduleTimerMatches, schSubLink, stopTimer } from '../lib/timerCore';
+import { scheduleMainTimerMatches, scheduleTimerMatches, schSubLink, stopTimer } from '../lib/timerCore';
 
 const activity = { id: 1, title: 'Gym' };
+it('shows a running main timer only on its own schedule activity', () => {
+  expect(scheduleMainTimerMatches({ todoId: 'scho:1', task: 'Gym' }, 'scho', activity)).toBe(true);
+  expect(scheduleMainTimerMatches({ todoId: 'scho:1', task: 'Gym' }, 'schi', activity)).toBe(false);
+  expect(scheduleMainTimerMatches({ todoId: 'scho:1', task: 'Gym › Warm up' }, 'scho', activity)).toBe(false);
+  expect(scheduleMainTimerMatches({ todoId: schSubLink('scho', activity, 'Warm up') }, 'scho', activity)).toBe(false);
+});
 it('matches an activity and its running sub-activity, in the correct schedule', () => {
   const run = { todoId: 'sch:1', task: 'Gym › Warm up' };
   expect(scheduleTimerMatches(run, 'sch', activity)).toBe(true);

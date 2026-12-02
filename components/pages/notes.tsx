@@ -1,6 +1,6 @@
 'use client';
 import { useScope } from '@/lib/scope';
-import { FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
+import { type DragEvent, FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { linkHtml } from '@/lib/links';
 import { attDB, useStore } from '@/lib/store';
 import { VoiceClip, VoicePlayer, VoiceRecorder } from '../VoiceNotes';
@@ -8,11 +8,12 @@ import { SheetEditor, SheetPreview } from '../SheetEditor';
 import { blankSheet, cellName, evaluate, showValue, toCSV, type Sheet } from '@/lib/sheet';
 import { AddPopup, CopyBtn, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
 import { BIZ_F, bizIds, Field, inBiz, jobLabel } from '@/lib/config';
-import { createdIso, fmtStamp, RefMany, Stamps } from '../Crud';
+import { createdIso, fmtStamp, RefMany, Stamps, useDropdown } from '../Crud';
 import { takeFindInList } from '../Crud';
 import { cleanHtml, makeChecklist, runTool, tabIndent, tickChecklistAt, toggleChecklistItem, TOOLBAR } from './planner';
 import { InlineTableCell } from '../crud/InlineTableCell';
 import { printRich } from '@/lib/print';
+import { NOTE_FONTS, noteFont, noteFontFamily, type NoteFont } from '@/lib/noteFonts';
 
 const plain = (html: string) => {
   const t = document.createElement('template');
@@ -48,6 +49,21 @@ export function noteText(n: any) {
   return [String(n?.title || '').trim(), body].filter(Boolean).join('\n\n');
 }
 const tagsOf = (v: string) => [...new Set(v.split(',').map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
+type NotePageLayout = 'a4' | 'free';
+const noteLayout = (value: unknown): NotePageLayout => value === 'a4' ? 'a4' : 'free';
+
+function PageLayout({ value, onChange }: { value: NotePageLayout; onChange: (layout: NotePageLayout) => void }) {
+  return <label className="note-layout-picker">Page layout <select name="pageLayout" value={value} onChange={(event) => onChange(noteLayout(event.target.value))}>
+    <option value="a4">A4 size</option>
+    <option value="free">Free size</option>
+  </select></label>;
+}
+
+function FontPicker({ value, onChange }: { value: NoteFont; onChange: (font: NoteFont) => void }) {
+  return <label className="note-layout-picker">Font <select name="font" value={value} onChange={(event) => onChange(noteFont(event.target.value))}>
+    {NOTE_FONTS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+  </select></label>;
+}
 
 // '*' All, 'life', 'work', or one business / job's tab: "b:<business id>" or "b:wk:<job id>"
 type Which = '*' | 'life' | 'work' | `b:${string}`;
@@ -56,10 +72,29 @@ const tabBiz = (w: Which) => (w.startsWith('b:') ? w.slice(2) : '');
 // 👤 Personal: Personal and Both (and notes from before this was asked); 💼 Work: Work and Both; 🏢 a business / job: its notes
 const inTab = (n: any, which: Which) => which === '*' || (isWork(which) ? ['Work', 'Both'].includes(n.share) && (!tabBiz(which) || inBiz(n, tabBiz(which))) : n.share !== 'Work');
 
+function NoteFolderInput({ folders, initial, name = 'folder', autoFocus }: { folders: string[]; initial: string; name?: string; autoFocus?: boolean }) {
+  const [value, setValue] = useState(initial);
+  const [query, setQuery] = useState('');
+  const dropdown = useDropdown(folders.map((v) => ({ v })), query, setValue, undefined, '', false, undefined, false, true);
+  return (
+    <div className="sug">
+      <input {...dropdown.inputProps} name={name} value={value} aria-label="Folder"
+        placeholder="Search or type a folder" autoComplete="off" autoFocus={autoFocus}
+        onClick={() => { setQuery(''); dropdown.setHi(0); dropdown.inputProps.onClick(); }}
+        onFocus={() => { setQuery(''); dropdown.setHi(0); dropdown.inputProps.onFocus(); }}
+        onChange={(e) => { setValue(e.target.value); setQuery(e.target.value); dropdown.inputProps.onFocus(); dropdown.setHi(0); }}
+        onKeyDown={(e) => dropdown.onKey(e)} />
+      {dropdown.menu}
+    </div>
+  );
+}
+
 /** Add / edit form: related to (personal / work / both, and which businesses), title, folder, tags, pin and a rich-text body. */
 function NoteForm({ note, folders, onDone, which = '*', defaultTag = '', defFolder = '' }: { note?: any; folders: string[]; onDone: () => void; which?: Which; defaultTag?: string; defFolder?: string }) {
   const { add, patch, list } = useStore();
   const [share, setShare] = useState<string>(note?.share || (isWork(which) ? 'Work' : 'Personal'));
+  const [pageLayout, setPageLayout] = useState<NotePageLayout>(() => noteLayout(note?.pageLayout));
+  const [font, setFont] = useState<NoteFont>(() => noteFont(note?.font));
   const ed = useRef<HTMLDivElement | null>(null);
   const [err, setErr] = useState('');
   // 💾 Save keeps the note open (a new note becomes that note, so saving again updates it); Save & exit closes it
@@ -92,7 +127,7 @@ function NoteForm({ note, folders, onDone, which = '*', defaultTag = '', defFold
     setClips(voice);
     const gone = ((note?.voice || []) as VoiceClip[]).filter((c) => !voice.some((x) => x.id === c.id));
     gone.forEach((c) => attDB.remove(c.id).catch(() => {}));
-    const v = { voice, share, biz: work ? fd.getAll('biz').map(String) : [], title, folder: String(fd.get('folder') || '').trim(), tags: tagsOf(String(fd.get('tags') || '')), pin: !!fd.get('pin'), html };
+    const v = { voice, share, biz: work ? fd.getAll('biz').map(String) : [], title, folder: String(fd.get('folder') || '').trim(), tags: tagsOf(String(fd.get('tags') || '')), pin: !!fd.get('pin'), html, pageLayout, font };
     const now = new Date().toISOString();
     if (id != null) patch('note', id, { ...v, edited: now });
     else { const nid = Date.now(); add('note', { id: nid, ...v, created: now }); setId(nid); }
@@ -100,8 +135,17 @@ function NoteForm({ note, folders, onDone, which = '*', defaultTag = '', defFold
     if (!stay) { onDone(); return; }
     setSaved(`Saved ✓ ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`);
   };
+  const actions = (
+    <div className={`modal-act${note ? ' note-edit-actions' : ''}`} style={{ gridColumn: '1 / -1' }}>
+      {saved ? <span className="mu" role="status" style={{ fontSize: 12, marginRight: 'auto' }}>{saved}</span> : null}
+      {note ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onDone}>{saved ? 'Close' : 'Cancel'}</button> : null}
+      <button type="submit" className="btn" name="act" value="stay" disabled={saving} style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }}>💾 Save</button>
+      <button type="submit" className="btn" name="act" value="exit" disabled={saving}>{saving ? 'Saving…' : 'Save & exit'}</button>
+    </div>
+  );
   return (
-    <form onSubmit={save}>
+    <form className="note-form" onSubmit={save}>
+      {note ? actions : null}
       <label>
         👥 Related to
         <select name="share" value={share} onChange={(e) => setShare(e.target.value)}>
@@ -118,10 +162,11 @@ function NoteForm({ note, folders, onDone, which = '*', defaultTag = '', defFold
       <label style={{ flexBasis: '100%', gridColumn: '1 / -1' }}>📝 Title<input name="title" defaultValue={note?.title || ''} placeholder="Note title" autoFocus={!note} /></label>
       <label>
         📁 Folder
-        <input name="folder" list="note-folders" defaultValue={note ? note.folder || '' : defFolder} placeholder="e.g. Ideas, Work" autoComplete="off" />
-        <datalist id="note-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
+        <NoteFolderInput folders={folders} initial={note ? note.folder || '' : defFolder} />
       </label>
       <label>🔖 Tags<input name="tags" defaultValue={note ? (note.tags || []).join(', ') : defaultTag} placeholder="e.g. recipe, travel" autoComplete="off" /></label>
+      <PageLayout value={pageLayout} onChange={setPageLayout} />
+      <FontPicker value={font} onChange={setFont} />
       <label className="fcheck"><input type="checkbox" name="pin" defaultChecked={!!note?.pin} /><span>📌 Pin to top</span></label>
       <div style={{ flexBasis: '100%', gridColumn: '1 / -1', fontSize: 12, color: 'var(--mu)' }}>
         🗒️ Note
@@ -130,19 +175,14 @@ function NoteForm({ note, folders, onDone, which = '*', defaultTag = '', defFold
             <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
           ))}
         </div>
-        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write your note…" onKeyDown={(e) => { tabIndent(e); }} />
+        <div className={`ed rt note-layout-${pageLayout}`} style={{ fontFamily: noteFontFamily(font) }} ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write your note…" onKeyDown={(e) => { tabIndent(e); }} />
       </div>
       <div className="voice-list" style={{ flexBasis: '100%', gridColumn: '1 / -1' }}>
         <VoiceRecorder onDone={(c) => setClips((x) => [...x, c])} />
         {clips.map((c) => <VoicePlayer key={c.id} clip={c} onRemove={() => setClips((x) => x.filter((y) => y.id !== c.id))} />)}
       </div>
       {err ? <p style={{ color: 'var(--rd)', margin: 0, flexBasis: '100%', gridColumn: '1 / -1' }}>{err}</p> : null}
-      <div className="modal-act" style={{ gridColumn: '1 / -1' }}>
-        {saved ? <span className="mu" role="status" style={{ fontSize: 12, marginRight: 'auto' }}>{saved}</span> : null}
-        {note ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onDone}>{saved ? 'Close' : 'Cancel'}</button> : null}
-        <button className="btn" name="act" value="stay" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }}>💾 Save</button>
-        <button className="btn" name="act" value="exit" disabled={saving}>{saving ? 'Saving…' : 'Save & exit'}</button>
-      </div>
+      {note ? null : actions}
     </form>
   );
 }
@@ -201,7 +241,10 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
   const { S, setKey, list, del, patch, add, readOnly } = useStore();
   const [q, setQ] = useState('');
   const [newFolder, setNewFolder] = useState<string | null>(null);
-  const [folder, setFolder] = useState('');
+  const [folder, setFolder] = useState<string | null>('');
+  const draggedNote = useRef<number | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const folderFiltered = folder !== '';
   const [tag, setTag] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
@@ -225,8 +268,40 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
     : inTab(n, which));
   // 📁 folders: the ones your notes are in, and the ones you made (＋ New folder) before putting a note in them
   const madeFolders: string[] = Array.isArray(S.prof?.noteFolders) ? S.prof.noteFolders : [];
-  const folders = [...new Set([...all.map((n: any) => n.folder), ...madeFolders].filter(Boolean))].sort((a, b) => a.localeCompare(b)) as string[];
-  const inFolder = (f: string) => all.filter((n: any) => n.folder === f).length;
+  const folderName = (n: any) => String(n.folder ?? '').trim();
+  const folders = [...new Set([...all.map(folderName), ...madeFolders].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const inFolder = (f: string) => all.filter((n: any) => folderName(n) === f).length;
+  const endNoteDrag = () => { draggedNote.current = null; setDropTarget(null); };
+  const noteDrag = (id: number) => readOnly ? {} : {
+    draggable: true,
+    onDragStart: (e: DragEvent<HTMLElement>) => {
+      if (e.target !== e.currentTarget) return;
+      draggedNote.current = id;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('application/x-life-manager-note', String(id));
+    },
+    onDragEnd: endNoteDrag,
+  };
+  const folderDrop = (name: string) => ({
+    'data-drop-target': dropTarget === name ? 'true' : undefined,
+    onDragOver: (e: DragEvent<HTMLButtonElement>) => {
+      if (readOnly || draggedNote.current === null) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      setDropTarget(name);
+    },
+    onDragLeave: (e: DragEvent<HTMLButtonElement>) => {
+      if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+      setDropTarget((target) => target === name ? null : target);
+    },
+    onDrop: (e: DragEvent<HTMLButtonElement>) => {
+      if (readOnly || draggedNote.current === null) return;
+      e.preventDefault();
+      const note = all.find((n: any) => n.id === draggedNote.current);
+      endNoteDrag();
+      if (note && folderName(note) !== name) patch('note', note.id, { folder: name, edited: new Date().toISOString() });
+    },
+  });
   const makeFolder = () => {
     const name = String(newFolder || '').trim();
     setNewFolder(null);
@@ -250,16 +325,19 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
     const sh = n.sheet || blankSheet(), v = evaluate(sh), esc = (x: any) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
     return `<table>${Array.from({ length: sh.rows }, (_, r) => `<tr>${Array.from({ length: sh.cols }, (_, c) => `<td${(() => { const f = (sh.fmt || {})[cellName(r, c)]; return f ? ` style="${f.bg ? `background:${esc(f.bg)};` : ''}${f.fg ? `color:${esc(f.fg)};` : ''}${f.b ? 'font-weight:700;' : ''}"` : ''; })()}>${esc(showValue(v[cellName(r, c)] ?? ''))}</td>`).join('')}</tr>`).join('')}</table>`;
   };
-  const print = (n: any) => printRich(n.title || 'Untitled', [n.folder ? `📁 ${n.folder}` : '', ...(n.tags || []).map((t: string) => '#' + t), n.edited ? `Edited ${fmtStamp(n.edited)}` : createdIso(n) ? `Created ${fmtStamp(createdIso(n))}` : ''].filter(Boolean).join(' · '), n.kind === 'sheet' ? sheetHtml(n) : cleanHtml(n.html || ''));
+  const print = (n: any) => printRich(n.title || 'Untitled', [n.folder ? `📁 ${n.folder}` : '', ...(n.tags || []).map((t: string) => '#' + t), n.edited ? `Edited ${fmtStamp(n.edited)}` : createdIso(n) ? `Created ${fmtStamp(createdIso(n))}` : ''].filter(Boolean).join(' · '), n.kind === 'sheet' ? sheetHtml(n) : cleanHtml(n.html || ''), {
+    pageSize: noteLayout(n.pageLayout) === 'a4' ? 'a4' : undefined,
+    font: n.kind === 'sheet' ? undefined : noteFont(n.font),
+  });
   const rows = all
-    .filter((n: any) => !folder || n.folder === folder)
+    .filter((n: any) => !folderFiltered || folderName(n) === (folder ?? ''))
     .filter((n: any) => !tag || (n.tags || []).includes(tag))
     .filter((n: any) => !q.trim() || `${n.title} ${n.kind === 'sheet' ? Object.values(n.sheet?.cells || {}).join(' ') : plain(n.html)} ${(n.tags || []).join(' ')} ${n.folder || ''}`.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a: any, b: any) => Number(!!b.pin) - Number(!!a.pin) || at(b).localeCompare(at(a)));
   const [limit, setLimit] = useState(60);
   useEffect(() => setLimit(60), [q, folder, tag, which]);
   const shown = rows.slice(0, limit);
-  const active = !!(q || folder || tag);
+  const active = !!(q || folderFiltered || tag);
   // full page view steps through the notes as they're listed (filters included)
   const vi = rows.findIndex((n: any) => n.id === viewId), view = vi >= 0 ? rows[vi] : null;
   const pick = useSelection(rows.map((n: any) => n.id));
@@ -295,7 +373,7 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
   return (
     <>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <AddPopup label="Add note" expandable>{(done) => <NoteForm folders={folders} onDone={done} which={which} defaultTag={tagged} defFolder={folder} />}</AddPopup>
+        <AddPopup label="Add note" expandable>{(done) => <NoteForm folders={folders} onDone={done} which={which} defaultTag={tagged} defFolder={folder ?? ''} />}</AddPopup>
         {/* 📊 a note that's a spreadsheet: opens straight away to fill in */}
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => {
           const id = Date.now();
@@ -305,8 +383,9 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
       </div>
       {/* 📁 folders: open one to see its notes (a new note goes in it); ＋ New folder makes one */}
       <div className="sub note-folders" role="tablist" aria-label="Folders">
-        <button type="button" role="tab" aria-selected={!folder} className={!folder ? 'on' : ''} onClick={() => setFolder('')}>🗂️ All ({all.length})</button>
-        {folders.map((f) => <button key={f} type="button" role="tab" aria-selected={folder === f} className={folder === f ? 'on' : ''} onClick={() => setFolder(f)}>📁 {f} ({inFolder(f)})</button>)}
+        <button type="button" role="tab" aria-selected={!folderFiltered} className={!folderFiltered ? 'on' : ''} onClick={() => setFolder('')}>🗂️ All ({all.length})</button>
+        <button type="button" role="tab" aria-selected={folder === null} className={folder === null ? 'on' : ''} onClick={() => setFolder(null)} {...folderDrop('')}>📂 Unassigned ({inFolder('')})</button>
+        {folders.map((f) => <button key={f} type="button" role="tab" aria-selected={folder === f} className={folder === f ? 'on' : ''} onClick={() => setFolder(f)} {...folderDrop(f)}>📁 {f} ({inFolder(f)})</button>)}
         {newFolder === null ? <button type="button" className="fclear" onClick={() => setNewFolder('')}>＋ New folder</button> : (
           <form style={{ display: 'inline-flex', gap: 6 }} onSubmit={(e) => { e.preventDefault(); makeFolder(); }}>
             <input autoFocus value={newFolder} onChange={(e) => setNewFolder(e.target.value)} placeholder="Folder name" aria-label="New folder name" onKeyDown={(e) => { if (e.key === 'Escape') setNewFolder(null); }} />
@@ -323,22 +402,23 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
             <input type="search" placeholder="🔎 Search notes…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search notes" style={{ flex: 1, minWidth: 0 }} />
             {q ? <span className="mu fcount" style={{ whiteSpace: 'nowrap' }}>{rows.length} of {all.length}</span> : null}
           </div>
-          {folders.length || tags.length ? <button type="button" className={'fclear' + (folder || tag ? ' set' : '')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>⚙️ Filter{folder || tag ? ' (active)' : ''}</button> : null}
+          <button type="button" className={'fclear' + (folderFiltered || tag ? ' set' : '')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>⚙️ Filter{folderFiltered || tag ? ' (active)' : ''}</button>
           <div className="vtog" role="group" aria-label="View">
             <button type="button" className={mode === 'table' ? 'on' : ''} aria-pressed={mode === 'table'} onClick={() => setMode('table')}>☰ Table</button>
             <button type="button" className={mode === 'gallery' ? 'on' : ''} aria-pressed={mode === 'gallery'} onClick={() => setMode('gallery')}>▦ Gallery</button>
           </div>
         </div>
       ) : null}
-      {(folders.length || tags.length) && filtersOpen ? (
+      {all.length > 0 && filtersOpen ? (
         <div className="fbar">
-          {all.length ? <>
-          {folders.length ? (
-            <select value={folder} onChange={(e) => setFolder(e.target.value)} className={folder ? 'set' : ''} aria-label="Filter by folder">
-              <option value="">📁 Folder: All</option>
-              {folders.map((f) => <option key={f}>{f}</option>)}
-            </select>
-          ) : null}
+          <select value={folder === null ? 'unassigned' : folder ? `folder:${folder}` : ''} onChange={(e) => {
+            const value = e.target.value;
+            setFolder(value === 'unassigned' ? null : value.slice('folder:'.length));
+          }} className={folderFiltered ? 'set' : ''} aria-label="Filter by folder">
+            <option value="">📁 Folder: All</option>
+            <option value="unassigned">Unassigned</option>
+            {folders.map((f) => <option key={f} value={`folder:${f}`}>{f}</option>)}
+          </select>
           {tags.length ? (
             <select value={tag} onChange={(e) => setTag(e.target.value)} className={tag ? 'set' : ''} aria-label="Filter by tag">
               <option value="">🔖 Tag: All</option>
@@ -347,7 +427,6 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
           ) : null}
           <button type="button" className="fclear" disabled={!active} onClick={() => { setQ(''); setFolder(''); setTag(''); }}>✕ Clear filters</button>
           <span className="mu fcount">{active ? `Showing ${rows.length} of ${all.length}` : `${all.length} notes`}</span>
-          </> : null}
         </div>
       ) : null}
       <SelBar n={pick.ids.length} total={rows.length} noun="note" onAll={pick.all} onClear={pick.clear} onDelete={() => { pick.ids.forEach((id) => { del('note', id as number); }); pick.clear(); }} />
@@ -361,14 +440,14 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
               {shown.map((n: any) => {
                 const txt = n.kind === 'sheet' ? `📊 Sheet · ${n.sheet?.rows || 0} × ${n.sheet?.cols || 0}` : plain(n.html);
                 return (
-                  <tr key={n.id} className={(pick.has(n.id) ? 'picked' : '') + noteBg(n)} {...openOrEdit(n)} style={{ cursor: 'pointer' }} title="Click to open · double-click to edit">
+                  <tr key={n.id} className={(pick.has(n.id) ? 'picked' : '') + noteBg(n)} {...openOrEdit(n)} {...noteDrag(n.id)} style={{ cursor: 'pointer' }} title="Click to open · double-click to edit">
                     <td className="selcol" onClick={stop}><input type="checkbox" className="selck" aria-label="Select" checked={pick.has(n.id)} onChange={() => pick.toggle(n.id)} /></td>
-                    <InlineTableCell label="Title" style={{ fontWeight: 600 }} onBegin={startCell}
+                    <InlineTableCell label="Title" style={{ fontWeight: 600, fontFamily: noteFontFamily(n.font) }} onBegin={startCell}
                       editor={<input name="value" aria-label="Title" defaultValue={n.title || ''} autoFocus />}
                       save={readOnly ? undefined : (form) => saveCell(n.id, 'title', form)}>
                       {n.pin ? '📌 ' : ''}{n.title || 'Untitled'}
                     </InlineTableCell>
-                    <InlineTableCell label="Note" className="mu" style={{ maxWidth: 360 }} onBegin={startCell}
+                    <InlineTableCell label="Note" className="mu" style={{ maxWidth: 360, fontFamily: noteFontFamily(n.font) }} onBegin={startCell}
                       editor={n.kind === 'sheet' ? <InlineNoteSheet sheet={n.sheet} title={n.title} /> : <>
                         <div className="tb">{TOOLBAR.map(([cmd, label, title, arg]) => <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); runTool(cmd, arg); }}>{label}</button>)}</div>
                         <div className="ed rt" role="textbox" aria-label="Note" contentEditable suppressContentEditableWarning
@@ -379,7 +458,7 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
                       {(n.voice || []).length ? `🎙️ ${n.voice.length} · ` : ''}{txt.length > 90 ? txt.slice(0, 89) + '…' : txt || '—'}
                     </InlineTableCell>
                     <InlineTableCell label="Folder" onBegin={startCell}
-                      editor={<input name="value" aria-label="Folder" defaultValue={n.folder || ''} autoFocus />}
+                      editor={<NoteFolderInput folders={folders} name="value" initial={n.folder || ''} autoFocus />}
                       save={readOnly ? undefined : (form) => saveCell(n.id, 'folder', form)}>
                       {n.folder ? <span className="tag">📁 {n.folder}</span> : '—'}
                     </InlineTableCell>
@@ -406,7 +485,7 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
       ) : rows.length ? (
         <div className={'cgrid' + (pick.some ? ' selmode' : '')}>
           {shown.map((n: any) => (
-            <div key={n.id} className={'card ccard note' + noteBg(n) + (pick.has(n.id) ? ' picked' : '')} {...openOrEdit(n)} role="button" tabIndex={0} title="Click to open · double-click to edit" onKeyDown={(e) => e.key === 'Enter' && setViewId(n.id)}>
+            <div key={n.id} className={'card ccard note' + noteBg(n) + (pick.has(n.id) ? ' picked' : '')} {...openOrEdit(n)} {...noteDrag(n.id)} role="button" tabIndex={0} title="Click to open · double-click to edit" onKeyDown={(e) => e.key === 'Enter' && setViewId(n.id)}>
 
               <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(n.id)} onClick={stop} onKeyDown={stop} onChange={() => pick.toggle(n.id)} />
               <div className="cact">
@@ -416,8 +495,8 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
                 <button className="x" title="Edit" onClick={(e) => { e.stopPropagation(); setEditing(n); }}>✏️</button>
                 <button className="x" title="Delete" onClick={(e) => { e.stopPropagation(); setPendingDel(n); }}>✕</button>
               </div>
-              <h4 className="note-t" title={n.title || 'Untitled'}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</h4>
-              {n.kind === 'sheet' ? <SheetPreview sheet={n.sheet} /> : <div className="rt note-body" dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(n.html || '')) }} />}
+              <h4 className="note-t" style={{ fontFamily: noteFontFamily(n.font) }} title={n.title || 'Untitled'}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</h4>
+              {n.kind === 'sheet' ? <SheetPreview sheet={n.sheet} /> : <div className="rt note-body" style={{ fontFamily: noteFontFamily(n.font) }} dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(n.html || '')) }} />}
               {(n.voice || []).length ? <div className="voice-list">{n.voice.map((c: VoiceClip) => <VoicePlayer key={c.id} clip={c} />)}</div> : null}
               <div>
                 {whose(n)}
@@ -429,12 +508,13 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
           ))}
         </div>
       ) : (
-        <Empty>{all.length ? 'No notes match these filters.' : tagged ? `No notes tagged #${tagged} yet.` : 'No notes yet — jot down anything you want to keep.'}</Empty>
+        <Empty>{folder === null && !q.trim() && !tag ? 'No unassigned notes.' : all.length ? 'No notes match these filters.' : tagged ? `No notes tagged #${tagged} yet.` : 'No notes yet — jot down anything you want to keep.'}</Empty>
       )}
 
       {shown.length < rows.length ? <p className="mu">Showing {shown.length} of {rows.length} notes. <button type="button" className="fclear" onClick={() => setLimit((n) => n + 60)}>Show more notes</button></p> : null}
       {view ? (
         <FullView
+          pageClassName={`note-layout-${noteLayout(view.pageLayout)}`}
           title={view.kind === 'sheet' ? <>{view.pin ? '📌 ' : ''}<input key={view.id} className="sheet-title-input" aria-label="Sheet title" defaultValue={view.title || 'Untitled sheet'} onBlur={(e) => {
             const title = e.currentTarget.value.trim() || 'Untitled sheet';
             e.currentTarget.value = title;
@@ -442,9 +522,15 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
           }} onKeyDown={(e) => {
             if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
             else if (e.key === 'Escape') { e.currentTarget.value = view.title || 'Untitled sheet'; e.currentTarget.blur(); }
-          }} /></> : <>{view.pin ? '📌 ' : ''}{view.title || 'Untitled'}</>}
+          }} /></> : <span style={{ fontFamily: noteFontFamily(view.font) }}>{view.pin ? '📌 ' : ''}{view.title || 'Untitled'}</span>}
           meta={<>
             <CopyBtn text={noteText(view)} label="Copy note" />
+            {!readOnly ? <PageLayout value={noteLayout(view.pageLayout)} onChange={(pageLayout) => {
+              if (pageLayout !== noteLayout(view.pageLayout)) patch('note', view.id, { pageLayout, edited: new Date().toISOString() });
+            }} /> : null}
+            {!readOnly && view.kind !== 'sheet' ? <FontPicker value={noteFont(view.font)} onChange={(font) => {
+              if (font !== noteFont(view.font)) patch('note', view.id, { font, edited: new Date().toISOString() });
+            }} /> : null}
             {whose(view)}
             {view.folder ? <span className="tag">📁 {view.folder}</span> : null}
             {(view.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}
@@ -460,7 +546,7 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
           {view.kind === 'sheet'
             // 📊 a sheet is edited right here; changes are saved as you go
             ? <SheetEditor key={view.id} sheet={view.sheet} name={view.title || 'sheet'} onChange={(sh) => patch('note', view.id, { sheet: sh, edited: new Date().toISOString() })} />
-            : <div className="rt" title="Double-click to edit" onClick={(e) => { tick(view)(e); }} onDoubleClick={() => { setEditing(view); setEditFull(view.id); setViewId(null); }} dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(view.html || '') || ((view.voice || []).length ? '' : '<p class="mu">This note is empty.</p>')) }} />}
+            : <div className="rt" style={{ fontFamily: noteFontFamily(view.font) }} title="Double-click to edit" onClick={(e) => { tick(view)(e); }} onDoubleClick={() => { setEditing(view); setEditFull(view.id); setViewId(null); }} dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(view.html || '') || ((view.voice || []).length ? '' : '<p class="mu">This note is empty.</p>')) }} />}
         </FullView>
       ) : null}
       {editing ? (

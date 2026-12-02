@@ -7,8 +7,9 @@ import { C, NAV } from '@/lib/config';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const data: Record<string, any[]> = {
   biz: [{ id: 7, name: 'Owala Kitchen' }],
-  role: [{ id: 1, name: 'Head chef', share: 'Work', biz: ['7'], level: 'Senior', need: 2, does: 'Runs the kitchen', skills: ['inventory', 'Tandoor'], salMin: 20000, salMax: 45000 }],
-  con: [{ id: 10, name: 'Raju', desig: ['Head chef'], side: 'Professional' }, { id: 11, name: 'Asha', desig: ['Cashier'] }],
+  role: [{ id: 1, name: 'Head chef', share: 'Work', biz: ['7'], level: 'Senior', need: 2, does: 'Runs the kitchen', activities: ['Open the kitchen'], skills: ['inventory', 'Tandoor'], salMin: 20000, salMax: 45000 }],
+  con: [{ id: 10, name: 'Raju', desig: ['Head chef'], side: 'Professional', phone: '9876543210', cc: '+91' },
+    { id: 11, name: 'Asha', desig: ['Cashier'] }, { id: 12, name: 'Sam', desig: ['Head chef'], phone: '+44 7700 900123' }],
   sch: [{ id: 20, title: 'Open the kitchen' }],
   sk: [{ id: 30, title: 'Inventory' }],
 };
@@ -41,6 +42,11 @@ it('saves the selected business, activity and skill when adding a role from a bu
     const form = search.form!;
     const name = form.elements.namedItem('name') as HTMLInputElement;
     name.value = 'Opening manager';
+    const group = form.elements.namedItem('roleGroup') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(group, 'Operations');
+      group.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     (form.elements.namedItem('salCurrent') as HTMLInputElement).value = '30000';
     await act(async () => search.focus());
     const activity = [...form.querySelectorAll('[role="option"]')].find((option) => option.textContent === 'Open the kitchen')!;
@@ -53,6 +59,7 @@ it('saves the selected business, activity and skill when adding a role from a bu
     await act(async () => form.requestSubmit());
     expect(store.add).toHaveBeenCalledWith('role', expect.objectContaining({
       name: 'Opening manager',
+      roleGroup: 'Operations',
       biz: ['7'],
       activities: ['Open the kitchen'],
       skills: ['sk:30'],
@@ -76,16 +83,64 @@ it('🧑‍💼 each role opens as a page with its people (the contacts with tha
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   localStorage.setItem('lifemgr-view-role', 'table');
   const { Roles } = await import('@/components/pages/lists');
-  const el = document.createElement('div'); document.body.append(el);
-  await act(async () => { createRoot(el).render(h(Roles)); });
-  const name = [...el.querySelectorAll('td.tname, td')].find((t) => /Head chef/.test(t.textContent || '')) as HTMLElement;
-  await act(async () => { (name.querySelector('button') as HTMLButtonElement | null)?.click() ?? name.click(); });
-  const page = document.body.textContent || '';
-  expect(page).toContain('👥 People');
-  expect(page).toContain('Raju');
-  expect(page).toContain('Runs the kitchen');
-  expect(page).toContain('Owala Kitchen');
-  expect(page).toContain('Inventory, Tandoor');
-  const salary = [...el.querySelectorAll('dt')].filter((label) => label.textContent?.includes('salary'));
-  expect(salary.map((label) => label.textContent)).toEqual(['🔻 Minimum salary', '🎯 Ideal salary']);
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  try {
+    await act(async () => root.render(h(Roles)));
+    await act(async () => el.querySelector<HTMLButtonElement>('.name-open')!.click());
+    const page = el.textContent || '';
+    expect(page).toContain('👥 People');
+    expect(page).toContain('Raju');
+    expect(page).toContain('Runs the kitchen');
+    expect(page).toContain('Owala Kitchen');
+    expect(page).toContain('Inventory, Tandoor');
+    expect([...el.querySelectorAll('.kv button')].some((button) => button.textContent === 'Open the kitchen')).toBe(true);
+    const salary = [...el.querySelectorAll('dt')].filter((label) => label.textContent?.includes('salary'));
+    expect(salary.map((label) => label.textContent)).toEqual(['🔻 Minimum salary', '🎯 Ideal salary']);
+    const section = el.querySelector('.fullv')!;
+    expect(section.querySelector('.selbar')).toBeNull();
+    await act(async () => section.querySelectorAll<HTMLInputElement>('input[aria-label="Select"]').forEach((box) => box.click()));
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    await act(async () => section.querySelector<HTMLButtonElement>('[aria-label="Copy 2 contacts"]')!.click());
+    expect(writeText).toHaveBeenCalledWith('#1 Name :- Raju\nContact number :- +91 9876543210\nDesignation : Head chef\n\n#2 Name :- Sam\nContact number :- +44 7700 900123\nDesignation : Head chef');
+  } finally {
+    Reflect.deleteProperty(navigator, 'clipboard');
+    await act(async () => root.unmount());
+    el.remove();
+    localStorage.removeItem('lifemgr-view-role');
+  }
+});
+
+it('groups separate roles under the same name and opens each role from its group', async () => {
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as any;
+  localStorage.setItem('lifemgr-view-role', 'table');
+  const previous = data.role;
+  data.role = [
+    { id: 1, name: 'Graphic Designer', roleGroup: 'Design' },
+    { id: 2, name: 'UI/UX Designer', roleGroup: 'design' },
+    { id: 3, name: 'Cashier' },
+  ];
+  const { Roles } = await import('@/components/pages/lists');
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  try {
+    await act(async () => root.render(h(Roles)));
+    const grouped = [...el.querySelectorAll('button')].find((button) => button.textContent?.includes('By group'))!;
+    await act(async () => grouped.click());
+    const groups = [...el.querySelectorAll('.role-c')];
+    const design = groups.find((group) => group.querySelector('h4')?.textContent?.startsWith('Design'))!;
+    expect([...design.querySelectorAll('.role-n')].map((role) => role.textContent)).toEqual(['🧑‍💼Graphic Designer', '🧑‍💼UI/UX Designer']);
+    expect(groups.find((group) => group.textContent?.includes('Ungrouped'))?.textContent).toContain('Cashier');
+    await act(async () => design.querySelector<HTMLButtonElement>('.role-n')!.click());
+    expect(el.querySelector('.fullv .kv')?.textContent).toContain('Role groupDesign');
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    data.role = previous;
+    localStorage.removeItem('lifemgr-view-role');
+    history.replaceState(null, '', '/');
+  }
 });

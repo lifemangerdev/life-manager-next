@@ -1,5 +1,6 @@
 'use client';
-import { debtName } from '@/lib/debts';
+import { debtBalance, debtDeadlineStatus, debtName } from '@/lib/debts';
+import { budgetEmi, emiCount } from '@/lib/budgetEmi';
 import { expenseGstRate, gstAmounts } from '@/lib/expenseGst';
 import { expensePhoto } from '@/lib/expensePhoto';
 import { serviceMode } from '@/lib/serviceMode';
@@ -11,13 +12,14 @@ import { TxCurve } from '../TxCurve';
 import { bizCatList, bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues, placeTitle, receivedFromName } from '@/lib/config';
 import { askHave, budHave, haveStock, stockAs, stockText } from '@/lib/budstock';
 import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodIcon, renameCat, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
-import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
+import { ComponentType, Fragment, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { VendorCompare } from '../VendorCompare';
 import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/moneyout';
 import { NavCtx } from '@/lib/navigation';
 import { dineOutMeal } from '@/lib/dineOut';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
+import { useLocalPreference } from '@/lib/useLocalPreference';
 import { BIZ_CATS_KEY, bizIds, C, RECUR, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { guessCategory } from '@/lib/guesscat';
 import { syncBackLinks } from '@/lib/backlinks';
@@ -26,7 +28,7 @@ import { BudgetImport } from '../BudgetImport';
 import { BulkBudget } from '../BulkBudget';
 import { SalesForecast } from '../SalesForecast';
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
-import { sizeText, cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
+import { sizeText, cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekDays, weekPos, weekStartOf } from '@/lib/util';
 import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, FullView, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
 import { LinkText, AttImg, GroupedCards, RichText, Swatch, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
 import { occursOn, workName } from './planner';
@@ -272,6 +274,11 @@ export const budgetOf = (r: any, buds: any[]) => {
   return ix.byCat.get(k);
 };
 
+const budgetNamed = (name: string, budgets: any[]) => {
+  const key = name.trim().toLowerCase();
+  return key ? budgets.find((b) => String(b.name || '').trim().toLowerCase() === key) : undefined;
+};
+
 /** Need or want: what the expense says, else what its budget says. */
 export const needOrWant = (r: any, buds: any[]): string => r.nw || budgetOf(r, buds)?.nw || '';
 
@@ -329,6 +336,8 @@ export function budgetTransactions(b: any, expenses: any[], budgets: any[]) {
     .sort((a, z) => String(z.date || '').localeCompare(String(a.date || '')) || String(z.time || '').localeCompare(String(a.time || '')) || String(z.id).localeCompare(String(a.id)));
 }
 
+const previouslyBoughtBadge = <span className="tag budget-previously-bought">✓ Previously bought</span>;
+
 export function BudgetItemPage({ b, onClose, onEdit }: { b: any; onClose: () => void; onEdit?: () => void }) {
   const { list } = useStore();
   const budgets = list('bud');
@@ -343,8 +352,10 @@ export function BudgetItemPage({ b, onClose, onEdit }: { b: any; onClose: () => 
   const shown = (period === 'current' ? current : all).filter((r) =>
     [r.desc, r.merch, r.brand, r.notes, r.pay, r.date, budgetOf(r, budgets)?.name].some((v) => String(v || '').toLowerCase().includes(query.trim().toLowerCase())));
   const limit = +b.lim || 0;
+  const emi = budgetEmi(b, list('exp'));
+  const debts = list('debt').filter((debt) => debt.bud != null && String(debt.bud) === String(b.id));
   return (
-    <FullView title={<span className="withpic">{b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : '🎯'} {b.name || b.cat || 'Budget item'}</span>}
+    <FullView title={<span className="withpic">{b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : '🎯'} {b.name || b.cat || 'Budget item'}{own.length > 0 && previouslyBoughtBadge}</span>}
       meta={<span className="mu">{[b.share || 'Personal', b.cat, b.rec || 'Monthly'].filter(Boolean).join(' · ')}</span>}
       onClose={onClose} onEdit={onEdit}>
       <Stats>
@@ -352,6 +363,7 @@ export function BudgetItemPage({ b, onClose, onEdit }: { b: any; onClose: () => 
         <Stat l="🎯 Spent on this item" v={money(sum(own))} s={`${own.length} transactions`} />
         <Stat l={`📅 Spent ${label}`} v={money(sum(currentOwn))} s="This item only" />
         <Stat l="💰 Budget amount" v={limit ? money(limit) : 'Not set'} s={limit ? `${money(Math.abs(limit - sum(currentOwn)))} ${sum(currentOwn) > limit ? 'over budget' : 'remaining'} ${label}` : undefined} />
+        {emi ? <Stat l="💳 EMIs left" v={`${emi.left} of ${emi.total}`} s={+b.emiAmount > 0 ? `${moneyFine(b.emiAmount)} per EMI` : undefined} /> : null}
       </Stats>
       <div className="card">
         <h3>📦 Item details</h3>
@@ -361,6 +373,25 @@ export function BudgetItemPage({ b, onClose, onEdit }: { b: any; onClose: () => 
         <CostBreakdown b={b} />
         {b.notes ? <RichText text={b.notes} /> : null}
       </div>
+      {debts.length ? <Card title="🤝 Related debt">
+        <div className="tw"><table aria-label="Related debt">
+          <thead><tr>
+            <th scope="col">Debt</th>
+            <th scope="col">Direction</th>
+            <th scope="col">Balance</th>
+            <th scope="col">Deadline</th>
+          </tr></thead>
+          <tbody>{debts.map((debt) => {
+            const status = debtDeadlineStatus(debt.due);
+            return <tr key={debt.id}>
+              <th scope="row">{debt.name || debtName(debt, list('con'))}{debt.cleared ? <span className="tag">✓ Cleared</span> : null}</th>
+              <td>{debt.direction === 'Lent' ? 'Lent' : 'Owed'}</td>
+              <td>{moneyFine(debt.bal ?? debt.orig)}</td>
+              <td>{status ? fmtDate(debt.due) + (debt.cleared ? '' : ` · ${status}`) : '—'}</td>
+            </tr>;
+          })}</tbody>
+        </table></div>
+      </Card> : null}
       {/* ⚖️ vendors' offers side by side: price, material, quantity… */}
       <VendorCompare b={b} />
       <h3>🧾 Transactions ({shown.length})</h3>
@@ -430,6 +461,148 @@ const groupSum = (rows: any[], key: (r: any) => string): Groups => {
   };
   return out;
 };
+
+type CalendarTransaction = {
+  key: string | number;
+  date: string;
+  amt: number | string;
+  name: string;
+  detail?: string;
+  dir?: 'in' | 'out';
+};
+const calendarAmount = (amount = 0) => Number.isInteger(amount) ? money(amount) : moneyFine(amount);
+
+type CalendarFlow = 'in' | 'out' | 'bank';
+const CALENDAR_VIEWS = ['Week', 'Month', 'Quarter', 'Year', 'Month Wise View'] as const;
+const BANK_CALENDAR_VIEWS = ['Month', 'Month Wise View'] as const;
+type CalendarView = typeof CALENDAR_VIEWS[number];
+
+function FinanceCalendar({ rows, label, flow }: { rows: CalendarTransaction[]; label: string; flow: CalendarFlow }) {
+  const bank = flow === 'bank';
+  const [view, setView] = useState<CalendarView>('Month');
+  const monthWise = view === 'Month Wise View';
+  const [anchor, setAnchor] = useState(today);
+  const [selected, setSelected] = useState<string | null>(null);
+  const dateAt = (year: number, month: number, day = 1) => new Date(year, month, day, 12);
+  const current = new Date(anchor + 'T12:00');
+  const year = current.getFullYear(), month = current.getMonth();
+  const quarter = Math.floor(month / 3);
+  const weekStart = current.getDate() - weekPos(current);
+  const weekDates = Array.from({ length: 7 }, (_, i) => ld(dateAt(year, month, weekStart + i)));
+  const startMonth = view === 'Month' ? month : view === 'Quarter' ? quarter * 3 : 0;
+  const monthCount = view === 'Month' ? 1 : view === 'Quarter' ? 3 : 12;
+  const period = monthWise ? 'year' : view.toLowerCase();
+  const firstDay = view === 'Week' ? weekDates[0] : ld(dateAt(year, startMonth));
+  const lastDay = view === 'Week' ? weekDates[6] : ld(dateAt(year, startMonth + monthCount, 0));
+  const totals = new Map<string, { incoming: number; outgoing: number; transactions: CalendarTransaction[] }>();
+  for (const row of rows) {
+    const date = String(row.date || '');
+    if (date < firstDay || date > lastDay) continue;
+    const amount = Number(row.amt);
+    if (!Number.isFinite(amount)) continue;
+    const key = monthWise ? date.slice(0, 7) : date;
+    const total = totals.get(key) || { incoming: 0, outgoing: 0, transactions: [] };
+    if (row.dir === 'out') total.outgoing += amount;
+    else total.incoming += amount;
+    if (!monthWise) total.transactions.push(row);
+    totals.set(key, total);
+  }
+  const selectedDay = selected ? totals.get(selected) : undefined;
+  const move = (direction: number) => {
+    const next = view === 'Week' ? dateAt(year, month, current.getDate() + 7 * direction)
+      : dateAt(year, startMonth + monthCount * direction);
+    setAnchor(ld(next));
+  };
+  const dayTile = (date: string) => {
+    const total = totals.get(date);
+    const incoming = calendarAmount(total?.incoming), outgoing = calendarAmount(total?.outgoing);
+    const description = bank ? `${fmtDate(date)} · In ${incoming} · Out ${outgoing}` : `${fmtDate(date)} · ${incoming}`;
+    return (
+      <button type="button" key={date} className={`finance-calendar-day${total ? ' has-total' : ''}${date === today() ? ' is-today' : ''}`} data-date={date}
+        aria-label={`View transactions for ${description}`} aria-haspopup="dialog" onClick={() => setSelected(date)}>
+        <time dateTime={date}>{Number(date.slice(-2))}{view === 'Week' ? ` ${MON[Number(date.slice(5, 7)) - 1]}` : ''}</time>
+        {bank ? <>
+          <span className="finance-calendar-in">In {incoming}</span>
+          <span className="finance-calendar-out">Out {outgoing}</span>
+        </> : <span className={`finance-calendar-${flow}`}>{incoming}</span>}
+      </button>
+    );
+  };
+  const weekdays = weekDays().map((day) => <div className="finance-calendar-weekday" key={day}>{day.slice(0, 3)}</div>);
+  const monthGrid = (index: number) => (
+    <div className="finance-calendar-grid">
+      {weekdays}
+      {Array.from({ length: weekPos(dateAt(year, index)) }, (_, i) => <div key={`empty-${i}`} aria-hidden="true" />)}
+      {Array.from({ length: dateAt(year, index + 1, 0).getDate() }, (_, i) => dayTile(ld(dateAt(year, index, i + 1))))}
+    </div>
+  );
+  return (
+    <section className="card finance-calendar" data-flow={flow} aria-label={`${label} calendar`}>
+      <div className="vtog" role="group" aria-label="Calendar view">
+        {(bank ? BANK_CALENDAR_VIEWS : CALENDAR_VIEWS).map((option) => <button type="button" key={option} className={view === option ? 'on' : ''}
+          aria-pressed={view === option} onClick={() => setView(option)}>{option}</button>)}
+      </div>
+      <div className="cn">
+        <button type="button" className="fclear" aria-label={`Previous ${period}`} onClick={() => move(-1)}>‹</button>
+        {view === 'Month' ? <input aria-label={`${label} month`} type="month" value={anchor.slice(0, 7)} onChange={(e) => { if (e.target.value) setAnchor(e.target.value + '-01'); }} />
+          : <strong aria-live="polite">{view === 'Week' ? `${fmtDate(firstDay)} – ${fmtDate(lastDay)}` : view === 'Quarter' ? `Q${quarter + 1} ${year}` : year}</strong>}
+        <button type="button" className="fclear" aria-label={`Next ${period}`} onClick={() => move(1)}>›</button>
+        <button type="button" className="fclear" onClick={() => setAnchor(today())}>{`This ${period}`}</button>
+      </div>
+      {monthWise ? (
+        <div className="tw">
+          <table aria-label={`${label} monthly totals for ${year}`}>
+            <thead><tr>
+              <th scope="col">Month</th>
+              {bank ? <><th scope="col">Money in</th><th scope="col">Money out</th></> : <th scope="col">Total</th>}
+            </tr></thead>
+            <tbody>{MON.map((name, index) => {
+              const monthKey = ld(dateAt(year, index)).slice(0, 7);
+              const total = totals.get(monthKey);
+              return <tr key={monthKey}>
+                <th scope="row">{name}</th>
+                <td>{calendarAmount(total?.incoming)}</td>
+                {bank ? <td>{calendarAmount(total?.outgoing)}</td> : null}
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+      ) : view === 'Week' ? <div className="finance-calendar-grid">{weekdays}{weekDates.map(dayTile)}</div>
+        : view === 'Month' ? monthGrid(month)
+        : <div className="finance-calendar-months">
+          {Array.from({ length: monthCount }, (_, i) => startMonth + i).map((index) => (
+            <section key={index} aria-label={`${MON[index]} ${year}`}>
+              <h3>{MON[index]}</h3>
+              {monthGrid(index)}
+            </section>
+          ))}
+        </div>}
+      {selected ? (
+        <Popup title={`${label} · ${fmtDate(selected)}`} onClose={() => setSelected(null)}>
+          {selectedDay ? <>
+            <p>{bank ? `In ${calendarAmount(selectedDay.incoming)} · Out ${calendarAmount(selectedDay.outgoing)}` : `Total ${calendarAmount(selectedDay.incoming)}`}</p>
+            <div className="tw">
+              <table aria-label="Transactions for the selected day">
+                <thead><tr><th scope="col">Transaction</th><th scope="col" style={{ textAlign: 'right' }}>Amount</th></tr></thead>
+                <tbody>{selectedDay.transactions.map((entry) => (
+                  <tr key={entry.key}>
+                    <td style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{entry.name}{entry.detail ? <div className="mu">{entry.detail}</div> : null}</td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{bank ? entry.dir === 'in' ? 'In ' : 'Out ' : ''}{calendarAmount(Number(entry.amt))}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </> : <Empty>No transactions for this day.</Empty>}
+        </Popup>
+      ) : null}
+    </section>
+  );
+}
+
+const financeCalendarView = (label: string, flow: CalendarFlow, renderRows: (rows: any[]) => CalendarTransaction[]) => ({
+  id: 'calendar', label: 'Calendar', ic: '📅', showEmpty: true,
+  render: (rows: any[]) => <FinanceCalendar rows={renderRows(rows)} label={label} flow={flow} />,
+});
 
 /** 🔎 The entries behind a slice or bar: newest first, each with its amount, and the total. */
 function EntriesPopup({ title, rows, mode, onClose, editable = false }: { title: string; rows: any[]; mode: ChartMode; onClose: () => void; editable?: boolean }) {
@@ -798,7 +971,6 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
 export function Expenses() {
   const { list, add, patch } = useStore();
   const [linked, setLinked] = useState<any>(null);
-  const budgetNamed = (n: string) => list('bud').find((b: any) => String(b.name || '').trim().toLowerCase() === n.trim().toLowerCase() && n.trim());
   // personal expenses, or (biz) one business's (Work › Business): each in its own tab, so the two stay apart; '*' is All of them
   const bizName = (id: any) => list('biz').find((b: any) => String(b.id) === String(id))?.name || 'the business';
   // "To": a contact's name links the expense to them (their ledger); any other new name is added to Vendors
@@ -849,7 +1021,7 @@ export function Expenses() {
       // ⧉ duplicate: the same expense again, dated today; its receipt isn't copied
       duplicable
       dupSameName
-      dupReset={{ date: today(), time: '', att: null }}
+      dupReset={{ date: today(), time: '', att: null, emiPaid: '' }}
       // the tick box and Name stay put while the table scrolls sideways (the name is the first column)
       freeze
       tableOrder={['desc', ...beforePayment, 'bank', 'pay', '*', 'time', 'wcat', 'pcatg', 'budgetLink']}
@@ -865,7 +1037,9 @@ export function Expenses() {
       exportable="Expenses"
       hideSorts={['za']}
       tableHide={inWork ? ['rmFor', 'share', 'with', 'time', 'acct', 'nw'] : ['rmFor']}
-      ownView={{ label: 'Curve', ic: '📈', render: (rows) => <TxCurve rows={rows} what="Expenses" /> }}
+      ownView={[{ label: 'Curve', ic: '📈', render: (rows) => <TxCurve rows={rows} what="Expenses" /> }, financeCalendarView('Expenses', 'out', (rows) => rows.map((row) => ({
+        key: row.id, date: row.date, amt: row.amt, name: row.desc || row.cat || 'Expense', detail: row.merch,
+      })))]}
       extra={[
         { l: 'Budgeted?', ic: '🎯', cell: (r) => { const b = budgetOf(r, list('bud')); return b ? <span className="tag">🎯 {b.name || b.cat}</span> : <span className="tag" style={{ color: 'var(--am)' }}>⚠️ Unbudgeted</span>; } },
         // a group expense: my share of it, and who owes whom
@@ -880,7 +1054,9 @@ export function Expenses() {
       confirmDelete="expense"
       note={
         linked ? (
-          <p className="mu" style={{ marginTop: 0 }}>🎯 Counts towards budget <b>{linked.name}</b> · {catLabel(list(FIN_CATS_KEY), linked.cat)}</p>
+          <p className="mu" style={{ marginTop: 0 }}>🎯 Counts towards budget <b>{linked.name}</b> · {catLabel(list(FIN_CATS_KEY), linked.cat)}
+            {emiCount(linked.emiTotal) && +linked.emiAmount > 0 ? ` · ${moneyFine(linked.emiAmount)} per EMI` : null}
+          </p>
         ) : (
           <p className="mu" style={{ marginTop: 0 }}>⚠️ <b>Unbudgeted</b> <InfoTip text="Not in any budget yet. Start typing a budget’s name to link it (its category is filled in for you); otherwise it counts as unplanned in Analytics." /></p>
         )
@@ -903,11 +1079,25 @@ export function Expenses() {
       onChange={(form, name) => {
         // 📒 the accounting head follows what's filled in, until you pick one yourself
         queueMicrotask(() => autoAcct(form));
+        const el = form.elements as any;
+        if (name === 'amt') delete el.amt.dataset.emiAmount;
+        if (name === 'emiPaid') {
+          const plan = list('bud').find((item) => String(item.id) === el.bud.value);
+          if (emiCount(plan?.emiTotal) && +plan.emiAmount > 0 && !el.unit.value
+            && (!el.amt.value || el.amt.value === el.amt.dataset.emiAmount)) {
+            const count = emiCount(el.emiPaid.value);
+            setFieldValue(el.amt, count ? String(Math.round(count * +plan.emiAmount * 100) / 100) : '');
+            el.amt.dataset.emiAmount = el.amt.value;
+          }
+        }
         if (name !== 'desc') return;
         // the expense is linked to the budget whose name it matches, and takes that budget's category
-        const el = form.elements as any;
-        const b = budgetNamed(el.desc.value);
+        const b = budgetNamed(el.desc.value, list('bud'));
         const prev = list('bud').find((x: any) => String(x.id) === el.bud.value);
+        if (prev && prev !== b && el.emiPaid.value) {
+          el.emiPaid.value = '';
+          if (el.amt.value === el.amt.dataset.emiAmount) setFieldValue(el.amt, '');
+        }
         setLinked(b || null);
         el.bud.value = b ? String(b.id) : '';
         // the expense carries the linked budget's tags; switching budgets swaps them
@@ -951,7 +1141,7 @@ export function Expenses() {
         // and its price per piece (the budget's ideal price — or older budgets' price per piece — else its amount ÷ its qty), so Qty × price works out the total —
         // only while the expense's price and amount are still empty
         const unit = budPrice(b) || +b.unit || (+b.lim ? Math.round((+b.lim / (+b.qty || 1)) * 100) / 100 : 0);
-        if (unit && !el.amt.value && !el.unit.value) setFieldValue(el.unit, String(unit));
+        if (!emiCount(b.emiTotal) && unit && !el.amt.value && !el.unit.value) setFieldValue(el.unit, String(unit));
         const ms = [].concat(b.merch || []);
         if (ms.length === 1 && !el.merch.value) setFieldValue(el.merch, ms[0]);
       }}
@@ -1075,7 +1265,10 @@ function IncomeSide({ side }: { side: Side }) {
           clear();
         }} />}
         rowAct={(r) => r.sourceExpense ? <small className="mu" title="Edit this payment in Money Out">💼 From work payment</small> : null}
-        ownView={{ label: 'Curve', ic: '📈', render: (rows) => <TxCurve rows={rows} what="Money in" /> }}
+        ownView={[{ label: 'Curve', ic: '📈', render: (rows) => <TxCurve rows={rows} what="Money in" /> }, financeCalendarView('Money in', 'in', (rows) => rows.map((row) => ({
+          key: row.id, date: row.date, amt: row.amt, name: row.type || 'Money in',
+          detail: [row.receivedFrom || receivedFromName(list, row.con), row.notes].filter(Boolean).join(' · '),
+        })))]}
         onAdded={(r) => { owe(r); toBank('inc', null, r); }} onEdited={(b, r) => { owe(r, b); toBank('inc', b, r); }} onDeleted={(r) => { const d = debtFor(r); if (d) patch('debt', d.id, { inc: null }); toBank('inc', r, null); }}
         extra={[{ l: 'Debt', ic: '🤝', cell: (r) => (r.owe && debtFor(r) ? <span className="tag" title="In Finance › Debts">🤝 I owe {money(+debtFor(r).bal || 0)}</span> : null) }]} /></>
     } />
@@ -1308,6 +1501,13 @@ export function Banks() {
             onEdited={(_, b) => addVendor(b)}
             confirmDelete="bank account"
             fieldTotals={{ bal: (shown) => money(sumOf(shown, 'bal')) }}
+            ownView={financeCalendarView('Banks', 'bank', (accounts) => accounts.flatMap((account) => {
+              const name = `${account.bank || 'Bank'}${account.acc ? ' ••' + String(account.acc).slice(-4) : ''}`;
+              return bankTxns(list, account.id).map((entry) => ({
+                ...entry, key: `${account.id}:${entry.key}`, name: entry.what,
+                detail: [name, entry.kind, entry.who].filter(Boolean).join(' · '),
+              }));
+            }))}
             onOpen={(b) => setOpenBank(b.id)}
             // 💳 on each card the balance is the first thing you see, big (the table keeps its Balance column and total),
             // with 🎯 what the account is for highlighted above it
@@ -1445,20 +1645,28 @@ function BankLedger({ b, onClose }: { b: any; onClose: () => void }) {
 // days in each repeat, and the smaller periods shown for it
 const PERIOD_DAYS: Record<string, number> = { Yearly: 365, Quarterly: 365 / 4, Monthly: 365 / 12, Weekly: 7 };
 const COST_PERIODS: [string, string, number][] = [['quarter', 'Per quarter', 365 / 4], ['month', 'Per month', 365 / 12], ['week', 'Per week', 7], ['day', 'Per day', 1], ['hour', 'Per hour', 1 / 24], ['minute', 'Per minute', 1 / 1440], ['second', 'Per second', 1 / 86400]];
-/** [label, cost] for every period shorter than the budget's repeat; empty for one-time / daily / 5-yearly budgets. */
-export function costBreakdown(b: any): [string, number][] {
-  const days = PERIOD_DAYS[b.rec || 'Monthly'], amt = +b.lim || 0;
+const BUDGET_COST_COLUMNS = ['Per week', 'Per day', 'Per hour', 'Per minute', 'Per second'];
+/** [label, cost] for each shorter period, using the configured working week and day. */
+export function costBreakdown(b: any, amt = +b.lim || 0, workingHours?: number, workingDays?: number): [string, number][] {
+  const hours = workingHours && workingHours > 0 && workingHours <= 24 ? workingHours : undefined;
+  const days = PERIOD_DAYS[b.rec || 'Monthly'] || (b.rec === 'Daily' && hours ? 1 : 0);
   if (!days || !amt) return [];
-  const shorter = COST_PERIODS.filter(([, , d]) => d < days - 0.01).map(([, l, d]) => [l, (amt / days) * d] as [string, number]);
+  const daysPerWeek = workingDays && Number.isInteger(workingDays) && workingDays >= 1 && workingDays <= 7 ? workingDays : 7;
+  const dailyCost = amt / (b.rec === 'Daily' ? days : days * daysPerWeek / 7);
+  const shorter = COST_PERIODS.filter(([, , d]) => d < days - 0.01)
+    .map(([, l, d]) => [l, d <= 1 ? dailyCost * d * (hours && d < 1 ? 24 / hours : 1) : (amt / days) * d] as [string, number]);
   // a weekly cost also shows its month, counted as 4 weeks
   return b.rec === 'Weekly' ? [['Per month', amt * 4], ...shorter] : shorter;
 }
 // whole rupees for big amounts, paise below ₹100, and below ₹1 enough decimals to show 2–3 real digits (per-second costs)
 const fmAmt = (v: number) => (v <= 0 ? money(0) : v < 1 ? moneyFine(v, Math.max(3, 2 - Math.floor(Math.log10(v)))) : v < 100 ? moneyFine(v) : money(Math.round(v)));
 const CostBreakdown = ({ b }: { b: any }) => {
-  const rows = costBreakdown(b);
+  const scope = useScope();
+  const { S } = useStore();
+  const amount = +b.lim || 0;
+  const rows = costBreakdown(b, amount, Number(S.budSplit?.workingHours?.[scope]), Number(S.budSplit?.workingDays?.[scope]));
   return rows.length ? (
-    <div className="cbd" title={`${money(b.lim)} ${String(b.rec || 'Monthly').toLowerCase()}, broken down`}>
+    <div className="cbd" title={`${money(amount)} ${String(b.rec || 'Monthly').toLowerCase()}, broken down`}>
       {rows.map(([l, v]) => <span key={l}><small>{l.replace('Per ', '')}</small>{fmAmt(v)}</span>)}
     </div>
   ) : null;
@@ -1476,12 +1684,15 @@ const BUD_FILTERS: [string, string, (b: any, list: (k: string) => any[]) => stri
   ['stock', '📦 Stock', (b) => (b.stock ? 'In stock' : 'Out of stock')],
 ];
 
-function BudgetAnalytics({ budgets: every, all }: { budgets: any[]; all?: boolean }) {
+const EMPTY_BUDGET_FILTERS: Record<string, string> = {};
+
+function BudgetAnalytics({ budgets: every, biz }: { budgets: any[]; biz: string }) {
   const { list } = useStore();
   const scope = useScope();
   const [chart, setChart] = useChartMode('budget', 'pie');
   // narrow every chart to the budgets you pick (a filter shows only when its budgets differ)
-  const [flt, setFlt] = useState<Record<string, string>>({});
+  const all = biz === '*';
+  const [flt, setFlt] = useLocalPreference(`lifemgr-budget-analytics-filters:${scope}:${biz}`, EMPTY_BUDGET_FILTERS);
   const budgets = every.filter((b) => BUD_FILTERS.every(([k, , val]) => !flt[k] || val(b, list) === flt[k]));
   const choices = BUD_FILTERS.map(([k, l, val]) => [k, l, [...new Set(every.map((b) => val(b, list)))].sort()] as const).filter(([k, , o]) => o.length > 1 || flt[k]);
   const total = budgets.reduce((a, b) => a + (+b.lim || 0), 0);
@@ -1506,7 +1717,7 @@ function BudgetAnalytics({ budgets: every, all }: { budgets: any[]; all?: boolea
         <div className="bud-flt" role="search" aria-label="Filter budgets">
           {choices.map(([k, l, o]) => (
             <label key={k}>{l}
-              <select value={flt[k] || ''} className={flt[k] ? 'set' : ''} onChange={(e) => setFlt({ ...flt, [k]: e.target.value })}>
+              <select data-cost-type={k === 'ctype' ? '' : undefined} value={flt[k] || ''} className={flt[k] ? 'set' : ''} onChange={(e) => setFlt({ ...flt, [k]: e.target.value })}>
                 <option value="">All</option>
                 {o.map((v) => <option key={v} value={v}>{v}</option>)}
               </select>
@@ -1596,10 +1807,11 @@ export const budgetInTab = (r: any, biz: string | undefined, scope: string) => {
   return (!bizIds(r).length && r.share !== 'Work') || r.share === 'Both';
 };
 
-function MonthlyBudgetSheet({ rows, budgets, expenses, edit }: {
+function MonthlyBudgetSheet({ rows, budgets, expenses, bought, edit }: {
   rows: any[];
   budgets: any[];
   expenses: any[];
+  bought: (row: any) => ReactNode;
   edit?: (row: any) => void;
 }) {
   const [month, setMonth] = useState(cm);
@@ -1631,7 +1843,7 @@ function MonthlyBudgetSheet({ rows, budgets, expenses, edit }: {
             <tr key={budget.id}>
               <th scope="row">{edit ? (
                 <button type="button" className="lk" title="Edit budget item" onClick={() => edit(budget)}>{budget.name || 'Untitled budget item'}</button>
-              ) : budget.name || 'Untitled budget item'}</th>
+              ) : budget.name || 'Untitled budget item'}{bought(budget)}</th>
               <td>{budget.rec || 'Monthly'}</td>
               <td>{moneyFine(planned)}</td>
               <td>{moneyFine(spent)}</td>
@@ -1646,7 +1858,7 @@ function MonthlyBudgetSheet({ rows, budgets, expenses, edit }: {
 }
 
 export function Budget({ editorOnly = false, controller }: { editorOnly?: boolean; controller?: (api: { edit: (row: any) => void }) => void } = {}) {
-  const { list, patch: storePatch, add, setKey, readOnly } = useStore();
+  const { S, list, patch: storePatch, add, setKey, readOnly } = useStore();
   const patch = (k: string, id: any, changes: any) => {
     const before = k === 'bud' ? list('bud').find((r: any) => r.id === id) : null;
     const synced = before && ('cat' in changes || 'area' in changes)
@@ -1655,6 +1867,15 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
   };
   const scope = useScope();
   const buds = list('bud'), exps = list('exp');
+  const boughtIds = useMemo(() => {
+    const ids = new Set<string>();
+    exps.forEach((expense) => {
+      const budget = budgetOf(expense, buds);
+      if (budget) ids.add(String(budget.id));
+    });
+    return ids;
+  }, [buds, exps]);
+  const bought = (row: any) => boughtIds.has(String(row.id)) ? previouslyBoughtBadge : null;
   const [openBudgetId, setOpenBudgetId] = useState<string | null>(null);
   const [editBudget, setEditBudget] = useState<((row: any) => void) | null>(null);
   const openBudget = (row: any, edit?: (row: any) => void) => { setOpenBudgetId(String(row.id)); setEditBudget(() => edit || null); };
@@ -1780,6 +2001,20 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
   };
   // what it comes to at the current price: for all its quantity, and customers on a variable cost
   const totalCurrent = (r: any) => (budPrice(r) ? variableLim(r, customersOf(r)) ?? bothLim(r) ?? (+r.qty || 1) * budPrice(r) : 0);
+  const currentCostRates = new WeakMap<object, Map<string, number>>();
+  const currentCostColumns = BUDGET_COST_COLUMNS.map((label) => ({
+    l: label,
+    cell: (b: any) => {
+      if (!+b.cur) return null;
+      let rates = currentCostRates.get(b);
+      if (!rates) {
+        rates = new Map(costBreakdown(b, totalCurrent(b), Number(S.budSplit?.workingHours?.[scope]), Number(S.budSplit?.workingDays?.[scope])));
+        currentCostRates.set(b, rates);
+      }
+      const amount = rates.get(label);
+      return amount === undefined ? null : <span title={`${label} at current price`}>{fmAmt(amount)}</span>;
+    },
+  }));
   const bothTotal = (r: any) => {
     const lim = variableLim(r, customersOf(r)) ?? bothLim(r);
     if (lim !== null && lim !== +r.lim) patch('bud', r.id, { lim });
@@ -1868,12 +2103,14 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
   const venLogo = (m: string) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === String(m).trim().toLowerCase())?.logo;
   const card = (b: any) => {
     const u = usage(b);
+    const emi = budgetEmi(b, exps);
     // the budget's own photo, else the logo of the software it's linked to
     const sw = b.sw ? list('sw').find((x: any) => String(x.id) === String(b.sw)) : null;
     const pic = b.photo || sw?.photo;
     const catList = b.share === 'Both' ? bothCats(list) : list(b.share === 'Work' ? BIZ_CATS_KEY : FIN_CATS_KEY);
     const when = `${b.rec || 'Monthly'}${b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}${budgetWhen(b)}`;
     const facts: [string, ReactNode][] = [
+      ...(emi ? [['💳 EMIs left', `${emi.left} of ${emi.total}${+b.emiAmount > 0 ? ` · ${moneyFine(b.emiAmount)} per EMI` : ''}`] as [string, ReactNode]] : []),
       ...versions(b).map(([l, n, v, u]): [string, ReactNode] => [l, <>{versionText(n, u)}{+v ? ` · ${money(v)}` : ''}</>]),
       ...(priceRange(b) ? [['💰 Total price range', priceRange({ min: (+b.qty || 1) * +b.min, ideal: (+b.qty || 1) * +b.ideal })] as [string, ReactNode]] : []),
       ...(b.conId ? [['👤 Contact', list('con').find((c: any) => String(c.id) === String(b.conId))?.name || '—'] as [string, ReactNode]] : []),
@@ -1898,11 +2135,12 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
           </div>
         </div>
         <div className="bc-tags">
+          {bought(b)}
           {b.important ? <span className="tag" title="Important">📌 Important</span> : null}
           {b.urgent ? <span className="tag" title="Urgent">🚨 Urgent</span> : null}
           {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}
           <span className="tag">{when}</span>
-          {b.ctype ? <span className="tag">{b.ctype}</span> : null}
+          {b.ctype ? <span className="tag" data-cost-type={b.ctype}>{b.ctype}</span> : null}
           {b.cdir ? <span className="tag">{b.cdir}</span> : null}
           {b.kind ? <span className="tag">{b.kind}</span> : null}
           {b.gender ? <span className="tag" title="For which gender">{({ Male: '👨', Female: '👩', Unisex: '🚻', 'N/A': '➖', Other: '⚧' } as Record<string, string>)[b.gender] || '🚻'} {b.gender}</span> : null}
@@ -1944,8 +2182,9 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
   };
   // the budget list; Buy ASAP is the same list, only budgets that are Important, Urgent and out of stock (added ones start that way)
   // 👜 filter by the bag an item is kept in ('' all, '-' not in a bag); bags link their items, so it sits beside the list's own filters
-  const [bagF, setBagF] = useState('');
+  const [savedBag, setBagF] = useLocalPreference(editorOnly ? undefined : `lifemgr-budget-bag-filter:${scope}`, '');
   const bags = list('bag');
+  const bagF = savedBag === '-' || bags.some((bag: any) => String(bag.id) === savedBag) ? savedBag : '';
   const bagOk = (r: any) => !bagF || (bagF === '-' ? !inBags(r).length : inBags(r).some((g: any) => String(g.id) === bagF));
   const bagBar = bags.length ? (
     <div className="fbar">
@@ -1962,7 +2201,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
     return (
         sb.length ? (
           <>
-            <BudgetAnalytics budgets={sb} all={biz === '*'} />
+            <BudgetAnalytics budgets={sb} biz={biz} />
           </>
         ) : (
           <Empty>Add a budget first.</Empty>
@@ -2025,6 +2264,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
     <Crud
       key={`${mode}-${biz || 'personal'}-${archived}`}
       k="bud"
+      filterPreferenceKey={editorOnly ? undefined : `lifemgr-budget-filters:${JSON.stringify([scope, mode, biz ?? '', archived])}`}
       controller={(api) => { budgetApi = api; if (editorOnly) controller?.(api); }}
       onOpen={(r) => openBudget(r, budgetApi?.edit)}
       // 🎨 variations (the same item in another colour) sit under their item, each added with ↳＋ Variation
@@ -2032,7 +2272,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
       ownView={mode === 'sheet' ? {
         label: 'Sheet', ic: '📊', only: true,
         render: (rows, actions) => <MonthlyBudgetSheet rows={rows} budgets={buds}
-          expenses={exps.filter((expense) => inTopScope(C.exp, expense, scope))} edit={readOnly ? undefined : actions.edit} />,
+          expenses={exps.filter((expense) => inTopScope(C.exp, expense, scope))} bought={bought} edit={readOnly ? undefined : actions.edit} />,
       } : [
         // 🏷️ in every tab: a card per category (its sub-categories with it); dragged into another card, an item takes that category
         // (an item for Both has a 💼 Category for work too: a business's tab goes by that one, Personal and All by its own)
@@ -2046,7 +2286,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
             groupLabel={(g) => `${catIcon(bothCats(list), g) || '🏷️'} ${g}`}
             onOpen={(r) => openBudget(r, act.edit)}
             onMove={(r, g) => patch('bud', r.id, { [catField(r)]: g === 'No category' ? '' : g, edited: new Date().toISOString() })}
-            img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}</>} onReorder={reorderBud} />
+            img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}{bought(r)}</>} onReorder={reorderBud} />
         ) },
         ...(biz && biz !== '*' ? [{ label: 'By business area', ic: '🧩', render: (rows: any[], act: any) => (
         <GroupedCards k="bud" rows={rows} none="No business area"
@@ -2060,7 +2300,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
           onOpen={(r) => openBudget(r, act.edit)}
           // ✋ dragged into another area's card, an item takes that business area (No business area clears it)
           onMove={(r, g) => patch('bud', r.id, { wcat: g === 'No business area' ? '' : g, edited: new Date().toISOString() })}
-          img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}</>} onReorder={reorderBud} />
+          img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}{bought(r)}</>} onReorder={reorderBud} />
       ) }] : []),
         // 👤 in All and Personal: a card per 🧭 life area
         ...(!biz || biz === '*' ? [
@@ -2074,7 +2314,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
               onOpen={(r) => openBudget(r, act.edit)}
               // ✋ dragged into another area's card, an item takes that life area (No life area clears it)
               onMove={(r, g) => patch('bud', r.id, { area: g === 'No life area' ? '' : g, edited: new Date().toISOString() })}
-              img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}</>} onReorder={reorderBud} />
+              img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}{bought(r)}</>} onReorder={reorderBud} />
           ) },
         ] : []),
         // 🔁 in every tab (Personal and a business's): a card per how often it's paid — one-time, monthly, yearly…
@@ -2086,20 +2326,21 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
             onOpen={(r) => openBudget(r, act.edit)}
             // ✋ dragged into another card, an item is paid that often instead
             onMove={(r, g) => patch('bud', r.id, { rec: g === 'Not set' ? 'Monthly' : g, edited: new Date().toISOString() })}
-            img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}</>} onReorder={reorderBud} />
+            img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}{bought(r)}</>} onReorder={reorderBud} />
         ) },
       ]}
       parentField="varOf"
       childLabel="variation"
       childIcon="🎨"
-      titleSuffix={(r) => <><Look b={r} />{String(r.hi || '').trim() ? <span className="mu" style={{ fontWeight: 400 }}> ({String(r.hi).trim()})</span> : null}<button type="button" className="lk" style={{ marginLeft: 8 }} onClick={() => openBudget(r, budgetApi?.edit)}>Open page →</button></>}
+      titleSuffix={(r) => <><Look b={r} />{bought(r)}{String(r.hi || '').trim() ? <span className="mu" style={{ fontWeight: 400 }}> ({String(r.hi).trim()})</span> : null}<button type="button" className="lk budget-open-page" style={{ marginLeft: 8 }} onClick={() => openBudget(r, budgetApi?.edit)}>Open page →</button></>}
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
       noAdd={editorOnly || archived}
       filter={(r) => !editorOnly && !!r.arch === archived && inBudTab(r, biz) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
       editable
       duplicable
-      dupReset={{ twin: '', hab: '', isHab: false, log: {} }}
+      reorderable={asap && 'asapOrder'}
+      dupReset={{ asapOrder: null, twin: '', hab: '', isHab: false, log: {} }}
       photoInTitle
       confirmDelete="budget"
       defaults={{ rec: mode === 'today' ? 'Daily' : 'Monthly', qty: '1', ...(asap ? { important: 'on', urgent: 'on' } : {}), ...(biz && biz !== '*' ? { biz, share: 'Work' } : {}) }}
@@ -2118,14 +2359,18 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
         ['Total current price', money(rows.reduce((a: number, r: any) => a + totalCurrent(r), 0))],
         ['Total amount', <>{money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0))}<small className="ftile-sub">{money(Math.round(rows.reduce((a: number, r: any) => a + monthlyCost(r), 0)))} per month</small></>],
       ]}
-      tableHide={['important', 'urgent']}
-      tableOrder={['name', 'brands', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'buyQty', 'buyQtyWork', 'buyUnit', 'Purchase price', 'baseQty', 'baseUnit', 'Qty for work', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
-      // the minimum and ideal prices show as one range (both are still asked in the form)
-      hideCols={['ideal', 'min']}
+      tableHide={[
+        'important', 'urgent', 'merch', 'buyQty', 'buyQtyWork', 'baseQty',
+        'plc', 'sw', 'hab', 'due', 'days', 'catWork', 'isHab',
+        'nPer', 'nCal', 'nPro', 'nCarb', 'nFat', 'nFib', 'have', 'lim',
+        ...(scope === 'work' ? ['nw', 'gender', 'inBag'] : []),
+      ]}
+      tableHideExtras={['Book value', 'Size', 'Versions', 'When', ...(scope === 'work' ? ['In bag'] : [])]}
+      tableOrder={['name', 'brands', 'merch', 'rec', 'use', 'qty', 'buyQty', 'buyQtyWork', 'buyUnit', 'Purchase price', 'baseQty', 'baseUnit', 'Qty for work', 'Price range', 'min', 'cur', 'ideal', 'Cost per use', 'lim', ...BUDGET_COST_COLUMNS, 'emiLeft', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
       extra={[
         // 🏭 a fixed asset's worth now (cost less depreciation so far)
         ...(list('bud').some(isAsset) ? [{ l: 'Book value', ic: '🏭', cell: (r: any) => { if (!isAsset(r)) return null; const d = depreciation(r); return <span title={`Cost ${money(d.cost)} · ${d.pct}% depreciated${d.perMonth ? ` · ${money(d.perMonth)} a month` : ''}`}><b>{money(d.book)}</b> <span className="mu">· {d.pct}% down</span></span>; } }] : []),
-        { l: 'Cost per use', ic: '♻️', after: 'use', cell: (r) => (costPerUse(r) ? fmAmt(costPerUse(r)) : null) },
+        { l: 'Cost per use', ic: '♻️', after: 'ideal', cell: (r) => (costPerUse(r) ? fmAmt(costPerUse(r)) : null) },
         { l: 'Qty for work', ic: '💼', after: 'qty', cell: (r) => (r.share === 'Both' && +r.qtyWork ? r.qtyWork : null) },
         { l: 'Size', ic: '📐', after: 'qty', cell: (r) => sizeText(r) || null },
         // 🧾 one purchase unit's price: purchase unit value × current price (e.g. 100 × ₹1.65 = ₹165 a pack)
@@ -2139,7 +2384,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
         // the bags (Lists › Bags) this item is kept in
         { l: 'In bag', ic: '👜', after: 'merch', cell: (r) => inBags(r).length ? inBags(r).map((g: any) => <span key={g.id} className="tag withpic">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : `${g.icon || '👜'} `}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>) : null },
         ...(mode === 'today' ? [{ l: "Today's cost", ic: '🛒', after: 'lim', cell: (r: any) => money(amountPerDay(r)), total: (rows: any[]) => `Total ${money(rows.reduce((a, r) => a + amountPerDay(r), 0))}` }] : []),
-        { l: 'Cost breakdown', ic: '🧮', cell: (b) => (costBreakdown(b).length ? <CostBreakdown b={b} /> : null), after: 'lim' },
+        ...currentCostColumns,
         // 👪 with its child items: all ever spent on it and on them; on a child, its parent
         { l: 'With child items', ic: '👪', after: 'lim', cell: (b) => { const fam = familySpent(b, exps, buds); const forItem = b.relOf ? buds.find((x: any) => String(x.id) === String(b.relOf)) : null; return fam.related.length ? <span title={fam.related.map((x) => `${x.b.name}: ${money(x.s)}`).join('\n')}>{money(fam.total)} <small className="mu">({fam.related.length} child item{fam.related.length === 1 ? '' : 's'})</small></span> : forItem ? <span className="mu">👪 Parent: {forItem.name}</span> : null; } },
       ]}
@@ -2254,10 +2499,17 @@ export const BUD_SPLIT: [string, string, string, number][] = [
   ['save', '🏦 Saving', 'Emergency fund and savings goals', 10],
   ['give', '🤲 Give', 'Charity, gifts, helping family', 5],
 ];
+const BUDGET_MODES = [['all', 'All'], ['life', 'Personal'], ['work', 'Work']] as const;
 function BudgetSettings() {
   const { S, setKey, list } = useStore();
   const saved = S.budSplit || {};
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries([...BUD_SPLIT.map(([k, , , d]) => [k, String(saved[k] ?? d)]), ['income', String(saved.income ?? '')]]));
+  const [workingHours, setWorkingHours] = useState(() => Object.fromEntries(
+    BUDGET_MODES.map(([mode]) => [mode, String(saved.workingHours?.[mode] ?? '')]),
+  ));
+  const [workingDays, setWorkingDays] = useState(() => Object.fromEntries(
+    BUDGET_MODES.map(([mode]) => [mode, String(saved.workingDays?.[mode] ?? '')]),
+  ));
   const [ok, setOk] = useState('');
   const total = BUD_SPLIT.reduce((a, [k]) => a + (+v[k] || 0), 0);
   const income = +v.income || 0;
@@ -2265,7 +2517,12 @@ function BudgetSettings() {
   const mine = list('bud').filter((b: any) => !b.arch && b.share !== 'Work' && !bizIds(b).length);
   const budgeted: Record<string, number> = { needs: sumOf(mine.filter((b: any) => b.nw === 'Need').map((b: any) => ({ a: monthlyCost(b) })), 'a'), wants: sumOf(mine.filter((b: any) => b.nw === 'Want').map((b: any) => ({ a: monthlyCost(b) })), 'a') };
   const save = () => {
-    setKey('budSplit', { ...Object.fromEntries(BUD_SPLIT.map(([k]) => [k, +v[k] || 0])), income: income || null });
+    setKey('budSplit', {
+      ...Object.fromEntries(BUD_SPLIT.map(([k]) => [k, +v[k] || 0])),
+      income: income || null,
+      workingHours: Object.fromEntries(BUDGET_MODES.map(([mode]) => [mode, +workingHours[mode] || null])),
+      workingDays: Object.fromEntries(BUDGET_MODES.map(([mode]) => [mode, +workingDays[mode] || null])),
+    });
     setOk(total === 100 ? 'Saved ✓' : `Saved ✓ (they add up to ${total}%, not 100%)`);
     setTimeout(() => setOk(''), 2500);
   };
@@ -2290,6 +2547,39 @@ function BudgetSettings() {
       </table>
       {total !== 100 ? <p style={{ color: 'var(--rd)', fontSize: 13 }}>{total < 100 ? `${100 - total}% isn’t given to anything yet.` : `That’s ${total - 100}% more than your income.`}</p> : null}
       <p className="mu" style={{ fontSize: 12 }}>Budgeted now: your personal budget items each month, by their ⚖️ Need / Want.</p>
+      <fieldset className="fsect">
+        <legend>Working hours per day</legend>
+        {BUDGET_MODES.map(([mode, label]) => (
+          <label key={mode}>
+            {label} mode
+            <input type="text" inputMode="decimal" value={workingHours[mode]} placeholder="24"
+              onChange={(e) => {
+                const value = e.target.value;
+                if (/^\d*\.?\d*$/.test(value) && Number(value || 0) <= 24) {
+                  setWorkingHours((hours) => ({ ...hours, [mode]: value }));
+                }
+              }} />
+          </label>
+        ))}
+        <small className="mu" style={{ flexBasis: '100%' }}>Cost breakdown uses the hours for the active mode. Leave a mode blank to use 24 hours.</small>
+      </fieldset>
+      <fieldset className="fsect">
+        <legend>Working days per week</legend>
+        {BUDGET_MODES.map(([mode, label]) => (
+          <label key={mode}>
+            {label} mode
+            <select value={workingDays[mode]}
+              onChange={(e) => {
+                const value = e.target.value;
+                setWorkingDays((days) => ({ ...days, [mode]: value }));
+              }}>
+              <option value="">7 days (default)</option>
+              {[1, 2, 3, 4, 5, 6, 7].map((days) => <option key={days} value={days}>{days} {days === 1 ? 'day' : 'days'}</option>)}
+            </select>
+          </label>
+        ))}
+        <small className="mu" style={{ flexBasis: '100%' }}>Cost breakdown uses the working week for the active mode.</small>
+      </fieldset>
       <div className="modal-act" style={{ justifyContent: 'flex-start' }}>
         <button type="button" className="btn" onClick={save}>Save</button>
         <button type="button" className="fclear" onClick={() => setV({ ...Object.fromEntries(BUD_SPLIT.map(([k, , , d]) => [k, String(d)])), income: v.income })}>↺ Suggested split</button>
@@ -2546,16 +2836,22 @@ function DebtOverview({ debts }: { debts: any[] }) {
   const { list } = useStore();
   const cons = list('con');
   const owed = debts.filter((r: any) => !r.direction || r.direction === 'Owed'), lent = debts.filter((r: any) => r.direction === 'Lent');
-  const bal = (rs: any[]) => sumOf(rs, 'bal'), orig = (rs: any[]) => sumOf(rs, 'orig');
-  const monthly = (rs: any[]) => rs.reduce((t: number, d: any) => { const a = +d.pay || 0; return t + (d.payType === 'Quarterly' ? a / 3 : d.payType === 'Yearly' ? a / 12 : d.payType === 'One-time' ? 0 : a); }, 0);
+  const bal = (rs: any[]) => sumOf(rs, 'bal');
+  const monthly = (rs: any[]) => rs.filter((d) => !d.cleared).reduce((t: number, d: any) => { const a = +d.pay || 0; return t + (d.payType === 'Quarterly' ? a / 3 : d.payType === 'Yearly' ? a / 12 : d.payType === 'One-time' ? 0 : a); }, 0);
+  const paidBack = owed.reduce((total, debt) => {
+    const unpaid = debt.cleared ? debtBalance(debt, list('exp'), list('inc')) : +debt.bal || 0;
+    return total + Math.max(0, (+debt.orig || 0) - unpaid);
+  }, 0);
   const open = (rs: any[]) => rs.filter((d: any) => +d.bal > 0).sort((a: any, b: any) => +b.bal - +a.bal);
   const first = open(owed).filter((d: any) => +d.rate > 0).sort((a: any, b: any) => +b.rate - +a.rate)[0];
   const net = bal(lent) - bal(owed);
+  const currentDate = today();
   const card = (title: string, rs: any[], empty: string, red?: boolean) => (
     <Card title={`${title} · ${money(bal(rs))}`}>
       {open(rs).length ? open(rs).map((d: any) => {
         const o = +d.orig || +d.bal || 0, paid = Math.max(0, o - (+d.bal || 0)), pct = o ? Math.min(100, Math.round((paid / o) * 100)) : 0;
         const who = cons.find((c: any) => String(c.id) === String(d.con));
+        const deadlineStatus = debtDeadlineStatus(d.due, currentDate);
         return (
           <div key={d.id} className="debt-ov-row">
             <div className="debt-ov-top">
@@ -2563,7 +2859,7 @@ function DebtOverview({ debts }: { debts: any[] }) {
               <b style={{ color: red ? 'var(--rd)' : undefined }}>{money(+d.bal || 0)}</b>
             </div>
             <span className="debt-ov-bar" title={`${pct}% paid back`}><i style={{ width: `${pct}%` }} /></span>
-            <small className="mu">{pct}% paid back{o ? ` of ${money(o)}` : ''}{+d.pay ? ` · ${money(+d.pay)} ${String(d.payType || 'Monthly').toLowerCase()}` : ''}{d.due ? <> · <span className={d.due < today() ? 'debt-late' : undefined}>🎯 {d.due < today() ? 'was due' : 'due'} {fmtDate(d.due)}</span></> : null}</small>
+            <small className="mu">{pct}% paid back{o ? ` of ${money(o)}` : ''}{+d.pay ? ` · ${money(+d.pay)} ${String(d.payType || 'Monthly').toLowerCase()}` : ''}{deadlineStatus ? <> · <span className={d.due < currentDate ? 'debt-late' : undefined}>🎯 {d.due < currentDate ? 'was due' : 'due'} {fmtDate(d.due)} · {deadlineStatus}</span></> : null}</small>
           </div>
         );
       }) : <p className="mu" style={{ margin: 0 }}>{empty}</p>}
@@ -2576,7 +2872,7 @@ function DebtOverview({ debts }: { debts: any[] }) {
         <Stat l="🤝 Owed to you" v={money(bal(lent))} />
         <Stat l="⚖️ Net" v={money(net)} c={net >= 0 ? 'var(--ac)' : 'var(--rd)'} />
         <Stat l="🗓️ Instalments a month" v={money(monthly(owed))} />
-        <Stat l="✅ Paid back so far" v={money(Math.max(0, orig(owed) - bal(owed)))} />
+        <Stat l="✅ Paid back so far" v={money(paidBack)} />
         {owed.some((d: any) => d.gb) ? <><Stat l="👍 Good debt" v={money(bal(owed.filter((d: any) => /good/i.test(String(d.gb || '')))))} /><Stat l="👎 Bad debt" v={money(bal(owed.filter((d: any) => /bad/i.test(String(d.gb || '')))))} c="var(--rd)" /></> : null}
       </Stats>
       {first ? <p className="debt-ov-tip">💡 Pay <b>{first.name || 'this debt'}</b> first: it has the highest interest ({first.rate}% p.a.).</p> : null}
@@ -2589,14 +2885,14 @@ function DebtOverview({ debts }: { debts: any[] }) {
 }
 
 function DebtSide({ side }: { side: Side }) {
-  const { list } = useStore();
+  const { list, patch } = useStore();
   const [tab, setTab] = useState<'Owed' | 'Lent'>('Owed');
-  const debts = list('debt').filter((r: any) => onSide(r, side));
-  const { patch } = useStore();
+  const [status, setStatus] = useState<'Active' | 'History'>('Active');
+  const inHistory = (r: any) => !!(r.arch || r.cleared) || (+r.orig > 0 && +r.bal === 0);
+  const debts = list('debt').filter((r: any) => onSide(r, side) && !r.arch);
+  const inTab = (r: any) => onSide(r, side) && (r.direction || 'Owed') === tab;
   const nameDebt = (r: any) => { if (!String(r.name || '').trim()) patch('debt', r.id, { name: debtName(r, list('con')) }); };
-  const owed = debts.filter((r: any) => !r.direction || r.direction === 'Owed');
-  const lent = debts.filter((r: any) => r.direction === 'Lent');
-  const rows = tab === 'Owed' ? owed : lent;
+  const rows = debts.filter((r) => inTab(r) && !inHistory(r));
   const t = sumOf(rows, 'bal');
   const monthlyPayment = rows.reduce((total: number, debt: any) => {
     const amount = +debt.pay || 0;
@@ -2608,6 +2904,49 @@ function DebtSide({ side }: { side: Side }) {
     }
   }, 0);
   const oneTimePayments = sumOf(rows.filter((r: any) => r.payType === 'One-time'), 'pay');
+  const history = status === 'History';
+  const debtList = (
+    <Crud
+      key={`${side}-${status}`}
+      k="debt"
+      noAdd={history}
+      empty={history ? 'No debt history yet.' : tab === 'Owed' ? 'No money owed yet.' : 'No money lent yet.'}
+      editable
+      confirmDelete="debt"
+      filter={(r) => inHistory(r) === history && inTab(r)}
+      titleSuffix={(r) => r.cleared ? <span className="tag">✓ Cleared</span> : r.arch ? <span className="tag">Archived</span> : inHistory(r) ? <span className="tag">Paid off</span> : null}
+      rowAct={(r) => {
+        const action = r.arch ? 'Restore' : 'Archive';
+        const name = r.name || debtName(r, list('con'));
+        return <>
+          {!r.arch ? <button type="button" className="fclear" aria-label={`${r.cleared ? 'Reopen' : 'Mark as cleared'}: ${name}`} onClick={(e) => {
+            e.stopPropagation();
+            patch('debt', r.id, { cleared: !r.cleared, edited: new Date().toISOString() });
+          }}>{r.cleared ? 'Reopen' : '✓ Mark as cleared'}</button> : null}
+          <button type="button" className="x" title={action} aria-label={`${action} ${name}`} onClick={(e) => {
+            e.stopPropagation();
+            patch('debt', r.id, { arch: !r.arch, edited: new Date().toISOString() });
+          }}>{r.arch ? '📤' : '🗄️'}</button>
+        </>;
+      }}
+      defaults={{ ...sideDefaults(side), direction: tab }}
+      onChange={(form, name) => {
+        if (name !== 'name') return;
+        const input = form.elements.namedItem('name') as HTMLInputElement;
+        const budget = form.elements.namedItem('bud') as HTMLInputElement;
+        budget.value = String(budgetNamed(input.value, list('bud'))?.id ?? '');
+      }}
+      onAdded={nameDebt}
+      onEdited={(before, r) => {
+        nameDebt(r);
+        if (r.direction !== (before.direction || 'Owed')) setTab(r.direction);
+      }}
+      fieldTotals={{
+        bal: (shown) => money(sumOf(shown, 'bal')),
+        pay: (shown) => money(sumOf(shown.filter((r) => !r.cleared), 'pay')),
+      }}
+    />
+  );
   return (
     <Tabbed
       label="🤝 Debts"
@@ -2627,29 +2966,19 @@ function DebtSide({ side }: { side: Side }) {
         <>
           <div className="sub" role="tablist" aria-label="Debt direction">
             {(['Owed', 'Lent'] as const).map((direction) => (
-              <button key={direction} role="tab" aria-selected={tab === direction} className={tab === direction ? 'on' : ''} onClick={() => setTab(direction)}>
+              <button key={direction} role="tab" aria-selected={tab === direction} className={tab === direction ? 'on' : ''} onClick={() => { setTab(direction); setStatus('Active'); }}>
                 {direction === 'Owed' ? '💸 Owed' : '🤝 Lent'}
               </button>
             ))}
           </div>
-          <Crud
-            key={side}
-            k="debt"
-            empty={tab === 'Owed' ? 'No money owed yet.' : 'No money lent yet.'}
-            editable
-            confirmDelete="debt"
-            filter={(r: any) => onSide(r, side) && (tab === 'Owed' ? !r.direction || r.direction === 'Owed' : r.direction === 'Lent')}
-            defaults={{ ...sideDefaults(side), direction: tab }}
-            onAdded={nameDebt}
-            onEdited={(before, r) => {
-              nameDebt(r);
-              if (r.direction !== (before.direction || 'Owed')) setTab(r.direction);
-            }}
-            fieldTotals={{
-              bal: (shown) => money(sumOf(shown, 'bal')),
-              pay: (shown) => money(sumOf(shown, 'pay')),
-            }}
-          />
+          <div className="sub" role="tablist" aria-label="Debt status">
+            {(['Active', 'History'] as const).map((view) => (
+              <button key={view} type="button" role="tab" aria-selected={status === view} className={status === view ? 'on' : ''} onClick={() => setStatus(view)}>
+                {view}
+              </button>
+            ))}
+          </div>
+          {debtList}
         </>
       }
     />
@@ -2692,10 +3021,12 @@ function MoneyOutSide({ side }: { side: Side }) {
   const nav = useContext(NavCtx);
   const [period, setPeriod] = useState<(typeof OUT_PERIODS)[number]>('This month');
   const [kind, setKind] = useState<OutKind | 'All'>('All');
+  const [calendar, setCalendar] = useState(false);
   const [q, setQ] = useState('');
   const debts = list('debt');
-  const every = moneyOut({ exp: list('exp'), rfd: list('rfd'), debt: debts, inv: list('inv'), con: list('con') }, (id) => debts.find((d: any) => String(d.id) === String(id)))
-    .filter((r) => onSide(r, side) && inOutPeriod(r.date, period));
+  const allOut = moneyOut({ exp: list('exp'), rfd: list('rfd'), debt: debts, inv: list('inv'), con: list('con') }, (id) => debts.find((d: any) => String(d.id) === String(id)))
+    .filter((r) => onSide(r, side));
+  const every = allOut.filter((r) => inOutPeriod(r.date, period));
   const toBank = useBankFlow();
   const { patch } = useStore();
   // 🔁 a transfer moves both accounts' balances as it's added, changed or deleted
@@ -2703,8 +3034,11 @@ function MoneyOutSide({ side }: { side: Side }) {
   const [xfer, setXfer] = useState(false);
   // ↩️ Refund given always has its tab: refunds are added there
   const kinds = OUT_KINDS.filter((k) => k === 'Refund given' || every.some((r) => r.kind === k));
+  const calendarOn = calendar && !xfer;
+  const shownOut = calendarOn ? allOut : every;
+  const shownKinds = calendarOn ? OUT_KINDS.filter((k) => k === 'Refund given' || allOut.some((r) => r.kind === k)) : kinds;
   const needle = q.trim().toLowerCase();
-  const rows = every.filter((r) => (kind === 'All' || r.kind === kind) && (!needle || `${r.name} ${r.to} ${r.cat || ''}`.toLowerCase().includes(needle)));
+  const rows = shownOut.filter((r) => (kind === 'All' || r.kind === kind) && (!needle || `${r.name} ${r.to} ${r.cat || ''}`.toLowerCase().includes(needle)));
   const total = (rs: OutRow[]) => rs.reduce((a, r) => a + r.amt, 0);
   // 🥧 pie or bars, like Expenses; the rows behind a slice open in a list (named and paid to as an expense's are)
   const [chart, setChart] = useChartMode('moneyout', 'pie');
@@ -2738,14 +3072,18 @@ function MoneyOutSide({ side }: { side: Side }) {
         <>
           <Hint>Everything that left your pocket, in one place: expenses, refunds given, debt repayments, donations, money lent and investments. Add a refund you give a customer on the ↩️ Refund given tab; the rest are added where they’re kept, and Open takes you there.</Hint>
           <div className="cn" style={{ flexWrap: 'wrap', gap: 8 }}>
-            {periodPick}
+            {calendarOn ? null : periodPick}
+            {!xfer ? <div className="vtog" role="group" aria-label="Money out view">
+              <button type="button" className={calendar ? '' : 'on'} aria-pressed={!calendar} onClick={() => setCalendar(false)}>☰ Table</button>
+              <button type="button" className={calendar ? 'on' : ''} aria-pressed={calendar} onClick={() => setCalendar(true)}>📅 Calendar</button>
+            </div> : null}
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or paid to" aria-label="Search money out" style={{ maxWidth: 240 }} />
           </div>
           {(
             <div className="sub" role="tablist" aria-label="Type">
-              {(['All', ...kinds] as const).map((k) => (
+              {(['All', ...shownKinds] as const).map((k) => (
                 <button key={k} role="tab" aria-selected={!xfer && kind === k} className={!xfer && kind === k ? 'on' : ''} onClick={() => { setXfer(false); setKind(k); }}>
-                  {k === 'All' ? '🗂️ All' : `${OUT_ICON[k]} ${k}`} ({k === 'All' ? every.length : every.filter((r) => r.kind === k).length})
+                  {k === 'All' ? '🗂️ All' : `${OUT_ICON[k]} ${k}`} {calendarOn ? '' : ` (${k === 'All' ? every.length : every.filter((r) => r.kind === k).length})`}
                 </button>
               ))}
               {/* 🔁 not money out (it's still yours), so not counted in All or any total */}
@@ -2760,7 +3098,9 @@ function MoneyOutSide({ side }: { side: Side }) {
                 tableOrder={['date', 'from', 'to', 'amt', 'notes', 'share']} tableHide={['biz']}
                 onAdded={(r) => moveBanks(null, r)} onEdited={(b, r) => moveBanks(b, r)} onDeleted={(r) => moveBanks(r, null)} />
             </>
-          ) : kind === 'Refund given' ? (
+          ) : calendarOn ? <FinanceCalendar flow="out" rows={rows.map((row) => ({
+            key: row.key, date: row.date, amt: row.amt, name: row.name, detail: [row.kind, row.to].filter(Boolean).join(' · '),
+          }))} label={kind === 'All' ? 'Money out' : kind} /> : kind === 'Refund given' ? (
             <Crud key={side} k="rfd" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} empty="No refunds given yet." addLabel="Add refund given" editable confirmDelete="refund"
               fieldTotals={{ amt: (shown) => money(sumOf(shown, 'amt')) }}
               tableOrder={['date', 'con', 'share', 'amt', 'pay', 'bank', 'notes']} tableHide={['biz', 'sale']}

@@ -8,6 +8,8 @@ const photo = { id: 'p1', name: 'meal.jpg', type: 'link', url: 'https://example.
 const data: Record<string, any[]> = {
   schs: [{ id: 3, title: 'Pre-workout meal', from: '05:30', to: '05:45', rec: 'Daily', cat: 'Health', photo, notes: 'Banana + coffee' }],
   schos: [],
+  con: [{ id: 601, name: 'Ravi Sharma' }],
+  ven: Array.from({ length: 35 }, (_, i) => ({ id: i + 1, name: `Vendor ${i + 1}` })),
   pcat: [{ id: 1, name: 'Sleep' }, { id: 2, name: 'Health' }, { id: 3, name: 'Work' }],
 };
 const added: any[] = [];
@@ -36,9 +38,16 @@ it('🧩 picking an Activity list activity in night owl (self-dependent) brings 
   (form.querySelector('input[name=from]') as HTMLInputElement).value = '10:00';
   (form.querySelector('input[name=to]') as HTMLInputElement).value = '10:15';
   await act(async () => { form.requestSubmit(); });
+  expect(added).toHaveLength(0);
+  await act(async () => form.querySelector<HTMLInputElement>('[aria-label="Search Assigned to"]')!.focus());
+  const options = form.querySelectorAll('[role="option"]');
+  expect(options[0]?.textContent).toBe('Ravi Sharma');
+  await act(async () => options[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
+  await act(async () => { form.requestSubmit(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
   const row = data.schos.find((r) => r.title === 'Pre-workout meal');
   expect(row).toBeTruthy();
   expect(row.cat).toBe('Health');
+  expect(row.deleg).toEqual(['601']);
   expect(row.photo?.url).toBe('https://example.com/meal.jpg');
 });

@@ -268,9 +268,9 @@ export function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF
             value={flt[f.n] || ''} onPick={(v) => pick(f.n, v)}
             none="All" label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : undefined}
           /> : (
-          <select value={flt[f.n] || ''} onChange={(e) => (f.split ? setFlt({ ...flt, [f.n]: e.target.value, [f.n + SUBK]: '' }) : pick(f.n, e.target.value))} aria-label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : ''}>
+          <select data-cost-type={f.n === 'ctype' ? '' : undefined} data-season-filter={f.n === 'season' && f.search ? '' : undefined} value={flt[f.n] || ''} onChange={(e) => (f.split ? setFlt({ ...flt, [f.n]: e.target.value, [f.n + SUBK]: '' }) : pick(f.n, e.target.value))} aria-label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : ''}>
             <option value="">All</option>
-            {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            {opts.map(([v, l]) => <option key={v} value={v} data-season={f.n === 'season' && f.search ? v : undefined}>{l}</option>)}
           </select>
           )}
         </span></div>
@@ -320,7 +320,7 @@ export function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF
 }
 
 /** A list's own view (a tree, a matrix, cards by group…), shown as one more choice next to Table, Gallery and List. */
-export type OwnView = { label: string; ic: string; first?: boolean; only?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void; add: (defaults?: Record<string, string>) => void; picked: (r: any) => boolean; toggle: (r: any) => void }) => ReactNode };
+export type OwnView = { id?: string; label: string; ic: string; first?: boolean; only?: boolean; showEmpty?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void; add: (defaults?: Record<string, string>) => void; picked: (r: any) => boolean; toggle: (r: any) => void }) => ReactNode };
 
 /** A status's colour class, e.g. "s-in-progress" (Not started grey, In progress yellow, Completed green: see globals.css). */
 export const statusCls = (v: any) => 's-' + String(v || 'Not started').toLowerCase().replace(/\s+/g, '-');

@@ -70,3 +70,113 @@ it('📅 Today’s schedule follows the schedule that’s on: night owl’s acti
   expect(el.querySelector('button.owl-copy')).toBeNull(); // 📋 Copy from early morning: not while night owl is on
   store.S.prof = {};
 });
+
+it('shows only All and Settings in Work mode and restores the previous schedule tab when leaving Work', async () => {
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const { setScope } = await import('@/lib/scope');
+  localStorage.setItem('lifemgr-sched-day', 'owl');
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  const tabs = () => [...el.querySelectorAll<HTMLButtonElement>('.sched-which button')];
+  const selected = () => tabs().find((button) => button.getAttribute('aria-selected') === 'true')?.textContent;
+  data.schi.push({ id: 3, title: 'Team planning', share: 'Work' });
+  try {
+    await act(async () => {
+      setScope('work');
+      root.render(h(ScheduleIdeal));
+    });
+    expect(tabs().map((button) => button.textContent)).toEqual(['All', '⚙️ Settings']);
+    expect(selected()).toBe('All');
+    expect(el.textContent).not.toContain('Team planning');
+    expect(el.querySelector('.ideal-both')).toBeNull();
+    expect(el.textContent).not.toContain('Wake up');
+    await act(async () => tabs()[1].click());
+    expect(el.querySelector('input[name=sched-on]')).toBeTruthy();
+    await act(async () => setScope('all'));
+    expect(selected()).toBe('🦉 Ideal schedule (night owl)');
+  } finally {
+    await act(async () => { root.unmount(); setScope('all'); });
+    data.schi.pop();
+    el.remove();
+  }
+});
+
+it('creates and saves a custom schedule and its activities under the selected business or job', async () => {
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const { setScope } = await import('@/lib/scope');
+  const originalAdd = store.add;
+  const originalPatch = store.patch;
+  const originalSchedules = data.schi;
+  data.schi = [...originalSchedules, { id: 10, title: 'Old business schedule', share: 'Work', biz: ['1'] }];
+  data.biz = [{ id: 1, name: 'Studio', status: 'Active' }];
+  data.wk = [{ id: 1, company: 'Acme', role: 'Designer', status: 'Current' }];
+  store.add = (key: string, row: any) => { data[key] = [...(data[key] || []), row]; };
+  store.patch = (key: string, id: number, update: object) => { data[key] = data[key].map((row) => row.id === id ? { ...row, ...update } : row); };
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  const button = (label: string) => [...el.querySelectorAll<HTMLButtonElement>('button')]
+    .find((item) => item.textContent?.trim() === label)!;
+  const click = (label: string) => act(async () => button(label).click());
+  try {
+    await act(async () => { setScope('work'); root.render(h(ScheduleIdeal)); });
+    expect(el.querySelector('.ideal-both')).toBeNull();
+    await click('🏢 Studio');
+    expect(el.querySelector('.ideal-both')).toBeNull();
+    expect(el.textContent).not.toContain('Old business schedule');
+    await click('＋ New schedule tab');
+    const form = el.querySelector('form')!;
+    const input = form.querySelector('input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Client days');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => form.requestSubmit());
+    await act(async () => root.render(h(ScheduleIdeal)));
+    expect(data.workSchedule).toMatchObject([{ name: 'Client days', owner: 'biz:1' }]);
+    expect(button('Client days').getAttribute('aria-selected')).toBe('true');
+    const addActivity = el.querySelector<HTMLButtonElement>('.addbtn')!;
+    await act(async () => addActivity.click());
+    const activity = el.querySelector('form')!;
+    const fields = new FormData(activity);
+    expect(fields.get('scheduleId')).toBe(String(data.workSchedule[0].id));
+    expect(fields.get('share')).toBe('Work');
+    activity.querySelector<HTMLInputElement>('[name=title]')!.value = 'Client calls';
+    await act(async () => activity.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(data.workScheduleActivity).toMatchObject([{ title: 'Client calls', scheduleId: String(data.workSchedule[0].id) }]);
+    await click('💼 Acme · Designer');
+    expect(button('Client days')).toBeUndefined();
+    expect(el.textContent).not.toContain('Client calls');
+    await click('🏢 Studio');
+    expect(button('Client days')).toBeTruthy();
+    expect(el.textContent).toContain('Client calls');
+    await click('Client days');
+    await click('✏️ Rename tab');
+    const rename = el.querySelector('form')!;
+    const name = rename.querySelector('input')!;
+    expect(name.value).toBe('Client days');
+    const id = data.workSchedule[0].id;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'Client meetings');
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => rename.requestSubmit());
+    await act(async () => root.render(h(ScheduleIdeal)));
+    expect(data.workSchedule[0]).toMatchObject({ id, owner: 'biz:1', name: 'Client meetings' });
+    expect(button('Client meetings').getAttribute('aria-selected')).toBe('true');
+    expect(el.textContent).toContain('Client calls');
+    await click('All');
+    expect(el.textContent).toContain('Client calls');
+    expect(el.querySelector('.ideal-both')).toBeNull();
+    await click('🗂️ All work');
+    expect(el.textContent).toContain('Client calls');
+    expect(el.querySelector('.ideal-both')).toBeNull();
+  } finally {
+    await act(async () => { root.unmount(); setScope('all'); });
+    history.replaceState(null, '', window.location.pathname);
+    el.remove();
+    store.add = originalAdd;
+    store.patch = originalPatch;
+    data.schi = originalSchedules;
+    for (const key of ['biz', 'wk', 'workSchedule', 'workScheduleActivity']) delete data[key];
+  }
+});

@@ -1,30 +1,55 @@
 /*
  * 🧩 Lists › Activity list: every activity in one place — the activities of the Current and Ideal schedules and their
- * 'Sub' items, and habits and sub-habits — each once, by name, with where it's used.
+ * 'Sub' items, habits, sub-habits, and skills — each once, by name, with where it's used.
  */
 /** every schedule: 🗓️ Current, and the ideal ones (✨ early morning, 🦉 night owl, assisted, self-dependent, night owl self-dependent) */
 export const SCHED_KEYS = ['sch', 'schi', 'scho', 'scha', 'schs', 'schos'] as const;
 export type SchedKey = typeof SCHED_KEYS[number];
-export type Lists = Partial<Record<SchedKey | 'hab', any[]>>;
+export type Lists = Partial<Record<SchedKey | 'hab' | 'act' | 'sk', any[]>>;
 /** The lists the Activity list reads, from the store. */
-export const actLists = (list: (k: string) => any[]): Lists => Object.fromEntries([...SCHED_KEYS, 'hab'].map((k) => [k, list(k)]));
-export type Use = { k: SchedKey | 'hab'; id: any; where: string; main: boolean };
-type Details = { share?: string; biz?: string[]; plc?: string[]; using?: string[]; why?: string };
+export const actLists = (list: (k: string) => any[]): Lists => Object.fromEntries([...SCHED_KEYS, 'hab', 'act', 'sk'].map((k) => [k, list(k)]));
+export type Use = { k: SchedKey | 'hab' | 'act' | 'sk'; id: any; where: string; main: boolean };
+type Details = { share?: string; biz?: string[]; plc?: string[]; deleg?: string[]; using?: string[]; why?: string; notesHtml?: string; notesTemplate?: string };
 export type Activity = Details & { key: string; name: string; photo: any; mins: number | null; notes: string; delegatable: boolean; uses: Use[]; cat?: string };
 /** Optional fields left undefined keep each use's own value. */
 export type Change = Details & { name?: string; mins?: number | null; photo?: any; notes?: string; delegatable?: boolean; cat?: string };
 
-export function activityDetailChanges({ share, biz, plc, using, why }: Details) {
+export function activityDetailChanges({ share, biz, plc, deleg, using, why, notesHtml, notesTemplate }: Details) {
   return {
     ...(share !== undefined ? { share } : {}),
     ...(biz !== undefined ? { biz } : {}),
     ...(plc !== undefined ? { plc } : {}),
+    ...(deleg !== undefined ? { deleg } : {}),
     ...(using !== undefined ? { uses: using } : {}),
     ...(why !== undefined ? { why } : {}),
+    ...(notesHtml !== undefined ? { notesHtml } : {}),
+    ...(notesTemplate !== undefined ? { notesTemplate } : {}),
   };
 }
 
 export const norm = (s: any) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+export const roleActivityNames = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : [value]).filter((name): name is string => typeof name === 'string' && !!name.trim());
+
+/** Update one activity's link in a role, preserving its other activities. */
+export function updateRoleActivityNames(value: unknown, key: string, name: string, linked?: boolean): string[] | undefined {
+  const before = roleActivityNames(value);
+  const nextKey = norm(name);
+  const wasLinked = before.some((item) => norm(item) === key);
+  if (linked === undefined && !wasLinked) return undefined;
+  if (linked === false) return wasLinked ? before.filter((item) => norm(item) !== key) : undefined;
+  if (key === nextKey && wasLinked && before.includes(name)) return undefined;
+  let kept = false;
+  const after = before.flatMap((item) => {
+    if (norm(item) !== key && norm(item) !== nextKey) return [item];
+    if (kept) return [];
+    kept = true;
+    return [name];
+  });
+  if (!kept) after.push(name);
+  return after;
+}
 const num = (v: any) => (v === '' || v == null || Number.isNaN(+v) || +v <= 0 ? null : +v);
 const toM = (t: any) => { const [h, m] = String(t || '').split(':').map(Number); return Number.isNaN(h) ? -1 : h * 60 + (m || 0); };
 /** A main activity's length: its minimum duration, else start to end. */
@@ -43,10 +68,14 @@ export function activities(lists: Lists): Activity[] {
     if (!a.photo && photo) a.photo = photo;
     if (!a.why && String(details.why ?? '').trim()) a.why = String(details.why).trim();
     if (!a.notes && String(notes ?? '').trim()) a.notes = String(notes).trim();
+    if (a.notesHtml === undefined && typeof details.notesHtml === 'string') {
+      a.notesHtml = details.notesHtml;
+      a.notesTemplate = details.notesTemplate;
+    }
     if (a.mins == null) a.mins = num(mins);
     if (!a.cat && String(cat ?? '').trim()) a.cat = String(cat).trim();
     if (!a.share && details.share) a.share = details.share;
-    for (const [key, field] of [['biz', 'biz'], ['plc', 'plc'], ['using', 'uses']] as const) {
+    for (const [key, field] of [['biz', 'biz'], ['plc', 'plc'], ['deleg', 'deleg'], ['using', 'uses']] as const) {
       const values = ids(details[field]);
       if (!a[key]?.length && values.length) a[key] = values;
     }
@@ -64,6 +93,13 @@ export function activities(lists: Lists): Activity[] {
     const main = h.parent ? habs.find((m) => String(m.id) === String(h.parent)) : null;
     put(h.name, h.photo, num(h.minDur) ?? span(h), { k: 'hab', id: h.id, where: main ? `🎯 ${main.name || 'Habit'}` : '🎯 Habit', main: !h.parent }, h, h.notes, h.cat);
   });
+  for (const row of lists.act || []) {
+    put(row.name, row.photo, row.minDur, { k: 'act', id: row.id, where: '', main: true }, row, row.notes, row.cat);
+  }
+  for (const skill of lists.sk || []) {
+    if (skill.arch) continue;
+    put(skill.title, skill.photo, skill.minDur, { k: 'sk', id: skill.id, where: '🛠️ Skill', main: true }, skill, skill.notes, skill.cat);
+  }
   return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -110,6 +146,8 @@ export const delegationLabel = (value: boolean) => value ? 'Delegatable' : 'Non-
 /** Names are shared in Activity list; linked sub-timers must resolve the step rather than its parent. */
 export function timerDelegatable(entry: any, list: (k: string) => any[]): boolean {
   const link = String(entry.todoId || '');
+  if (link.startsWith('act:')) return !!list('act').find((row) => String(row.id) === link.slice(4))?.delegatable;
+  if (link.startsWith('sk:')) return !!list('sk').find((row) => String(row.id) === link.slice(3))?.delegatable;
   const match = /^(schi?|schisub|schsub|hab):([^:]+)(?::(.*))?$/.exec(link);
   if (match) {
     const kind = match[1], k = kind.startsWith('schi') ? 'schi' : kind.startsWith('sch') ? 'sch' : 'hab';

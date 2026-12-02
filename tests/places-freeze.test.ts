@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const one = (name: string) => [{ id: 1, name, title: name }];
-const data: Record<string, any[]> = { plc: [...one('Home'), { id: 2, name: 'Turf 24', title: 'Turf 24', ptype: 'Sports area' }], sect: [...one('Sector 24'), { id: 2, name: 'DLF Phase 3', parent: 1 }, { id: 3, name: 'U Block', parent: 2 }], bldg: one('Tower B'), road: one('MG Road'), soc: one('Belvedere'), hotel: one('Oberoi'), banq: one('Heritage Village'), pg: one('Stanza'), school: one('DPS'), mall: one('Ambience'), metro: one('MG Road'), chowk: one('IFFCO Chowk'), cowork: one('WeWork Cyber Hub'), room: one('1RK'), plog: [{ id: 1, date: '2026-11-24', place: 'Home' }] };
+const data: Record<string, any[]> = { plc: [...one('Home'), { id: 2, name: 'Turf 24', title: 'Turf 24', ptype: 'Sports area' }, { id: 3, title: 'City Library', ptype: 'Co-study place' }], sect: [...one('Sector 24'), { id: 2, name: 'DLF Phase 3', parent: 1 }, { id: 3, name: 'U Block', parent: 2 }], bldg: one('Tower B'), road: one('MG Road'), soc: one('Belvedere'), hotel: one('Oberoi'), banq: one('Heritage Village'), pg: one('Stanza'), school: one('DPS'), mall: one('Ambience'), metro: one('MG Road'), chowk: one('IFFCO Chowk'), cowork: one('WeWork Cyber Hub'), room: one('1RK'), plog: [{ id: 1, date: '2026-11-24', place: 'Home' }] };
 const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
@@ -17,12 +17,17 @@ it('every Places table keeps its name column (and tick box) fixed when scrolling
   await act(async () => { createRoot(el).render(h(Places)); });
   // 🗺️ Overview is cards, not a table
   const tabs = ([...el.querySelectorAll('[role="tab"]')] as HTMLButtonElement[]).filter((t) => t.textContent !== '🗺️ Overview');
-  expect(tabs.length).toBe(17); // 🏟️ Sports too
+  expect(tabs.find((tab) => tab.textContent?.includes('Co-study (Library)'))).toBeTruthy();
   for (const t of tabs) {
     await act(async () => { t.click(); });
     const table = el.querySelector('table');
     expect(table?.classList.contains('freeze'), t.textContent!).toBe(true);
     expect(table!.querySelector('td.tname'), t.textContent!).not.toBeNull();
+    if (t.textContent?.includes('Co-study (Library)')) {
+      expect(t.textContent).toContain('(1)');
+      expect(table!.textContent).toContain('City Library');
+      expect(table!.textContent).not.toContain('Turf 24');
+    }
   }
 });
 

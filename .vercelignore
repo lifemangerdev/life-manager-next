@@ -5,7 +5,9 @@ out/
 .env*
 android/
 *.zip
+!public/download/Life-Manager-App-Usage-macOS.zip
 *.apk
+!public/download/LifeManager.apk
 .claude/
 .codex/
 .agents/

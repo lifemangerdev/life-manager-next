@@ -1,12 +1,14 @@
 'use client';
 import { ComponentType, ReactNode, useEffect, useRef, useState } from 'react';
 import { DOC_LINKS, inBiz, onSide, Side, sideDefaults, tabBiz } from '@/lib/config';
-import { FullView, MaskCell, Popup, Tabbed } from '../ui';
+import { Card, Empty, FullView, MaskCell, Popup, Tabbed } from '../ui';
 import { useScope } from '@/lib/scope';
 import { attDB, useStore } from '@/lib/store';
 import { fmtDate, maskLast4 } from '@/lib/util';
-import { AttImg, AttQuickActs, copyAtt, Crud } from '../Crud';
+import { AttImg, AttQuickActs, copyAtt, Crud, RichText } from '../Crud';
 import { PassportPhotos } from './photos';
+import { BUSINESS_PLAN, businessPlanOwner, businessPlanOwners, withBusinessPlans } from '@/lib/businessPlans';
+import { BizPlan } from '../WorkPage';
 
 // `id`: when one collection has two sections (💼 work government docs are custom documents ticked 🏛️ Government)
 type DocSection = { k: string; id?: string; t: string; i: string; empty: string; page?: ComponentType; only?: (r: any) => boolean; defaults?: Record<string, any> };
@@ -17,6 +19,7 @@ const RENT_AGREEMENT_ID = 'wrent';
 export const WORK_DOC_TYPES: [string, string, string][] = [
   ['wgst', 'GST Certificate', '🧾'], ['wnoc', 'NOC', '📝'], [RENT_AGREEMENT_ID, RENT_AGREEMENT, '🏠'],
   ['welec', 'Electricity Bill', '💡'], ['wwifi', 'Wi-Fi Bill', '📶'], ['wreg', 'Company Registration Doc', '🏢'], ['wtm', 'Trademark Doc', '™️'], ['wpitch', 'Pitch Deck', '📊'], ['wproforma', 'Proforma Invoice', '📃'], ['wbrochure', 'One-page Brochure', '📰'],
+  ['wbplan', BUSINESS_PLAN, '📝'],
 ];
 const CANCELLED_CHEQUE = 'Cancelled Cheque';
 const sharedDocumentType = (r: any) => r.dtype === CANCELLED_CHEQUE || r.dtype === RENT_AGREEMENT;
@@ -241,6 +244,37 @@ function EditDocFolder({ folder, style, onClose, onSave }: {
   );
 }
 
+function BusinessPlanDocs({ plans, readOnly, save }: { plans: any[]; readOnly?: boolean; save: (id: number, notes: string) => void }) {
+  const [editId, setEditId] = useState<number | null>(null);
+  if (!plans.length) return <Empty>No business plans here yet.</Empty>;
+  return <>{plans.map((plan) => {
+    const { image, pdf } = docFiles(plan);
+    const owner = businessPlanOwner(plan);
+    return <Card key={plan.id}>
+      <details>
+        <summary><b>{plan.title}</b></summary>
+        {owner ? <BizPlan bizKey={owner} /> : null}
+        {editId === plan.id ? <form onSubmit={(event) => {
+          event.preventDefault();
+          save(plan.id, String(new FormData(event.currentTarget).get('notes') ?? ''));
+          setEditId(null);
+        }}>
+          <label className="fnotes">Plan<textarea name="notes" rows={14} defaultValue={plan.notes || ''} /></label>
+          <div className="modal-act">
+            <button type="button" className="fclear" onClick={() => setEditId(null)}>Cancel</button>
+            <button type="submit" className="btn">Save plan</button>
+          </div>
+        </form> : <>
+          {plan.notes ? <RichText text={plan.notes} /> : null}
+          {pdf || plan.att ? <AttQuickActs att={pdf || plan.att} name={plan.title} labeled /> : null}
+          {image && image !== plan.att ? <AttQuickActs att={image} name={`${plan.title} photo`} labeled /> : null}
+          {!readOnly && (plan.notes || !owner) ? <button type="button" className="fclear" onClick={() => setEditId(plan.id)}>✏️ Edit document notes</button> : null}
+        </>}
+      </details>
+    </Card>;
+  })}</>;
+}
+
 export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
   // 💼 Work, by tab or by the top switch, shows only what can be for work
   const scope = useScope();
@@ -249,6 +283,15 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
   const [open, setOpen] = useState<DocSection | null>(null);
   const [editingFolder, setEditingFolder] = useState(false);
   const { S, list, patch, add, del, setKey, readOnly } = useStore();
+  useEffect(() => {
+    if (!workOnly || readOnly) return;
+    const owners = businessPlanOwners(list);
+    const rows = list('cdoc');
+    const now = new Date();
+    if (withBusinessPlans(rows, owners, now) !== rows) {
+      setKey('cdoc', (current: any[] | undefined) => withBusinessPlans(current || [], owners, now));
+    }
+  }, [workOnly, readOnly, list, setKey]);
   const folderStyles: Record<string, FolderStyle> = S?.docFolderStyles || {};
   const folderStyle = (d: DocSection) => folderStyles[d.id || d.k];
   const folderName = (d: DocSection) => folderStyle(d)?.name || d.t;
@@ -325,7 +368,10 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
   };
   // opens ticked when it's in the budget, with what it costs there
   const prep = (k: string) => (r: any) => { const b = linkedBud(k, r)[0]; return { ...r, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '' }; };
-  const body = (d: DocSection) => (d.page ? <d.page /> : <Crud key={`${side}-${biz || ''}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && onlyOf(d)(r) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' || ((d.id === 'cancelled-cheque' || d.id === RENT_AGREEMENT_ID) && workOnly) || WORK_DOC_TYPES.some(([id]) => id === d.id && id !== RENT_AGREEMENT_ID) ? 'work' : side), ...(biz ? { biz: [biz] } : {}), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} ownView={{ label: 'Cards', ic: '🪪', only: true, render: (rows, act) => <DocCards k={d.k} rows={rows} act={act} inBudget={(r) => linkedBud(d.k, r).length > 0} /> }} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />);
+  const body = (d: DocSection) => d.id === 'wbplan'
+    ? <BusinessPlanDocs plans={rowsOf(d).filter((row) => matches(d, row))} readOnly={readOnly}
+      save={(id, notes) => patch('cdoc', id, { notes, edited: new Date().toISOString() })} />
+    : (d.page ? <d.page /> : <Crud key={`${side}-${biz || ''}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && onlyOf(d)(r) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' || ((d.id === 'cancelled-cheque' || d.id === RENT_AGREEMENT_ID) && workOnly) || WORK_DOC_TYPES.some(([id]) => id === d.id && id !== RENT_AGREEMENT_ID) ? 'work' : side), ...(biz ? { biz: [biz] } : {}), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} ownView={{ label: 'Cards', ic: '🪪', only: true, render: (rows, act) => <DocCards k={d.k} rows={rows} act={act} inBudget={(r) => linkedBud(d.k, r).length > 0} /> }} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />);
   return (
     <>
       <div className="lbar" role="search" aria-label="Search documents" style={{ gap: 8, marginBottom: 12 }}>

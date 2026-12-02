@@ -6,7 +6,7 @@ import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadTex
 import { photoToAlbum, useStore } from '@/lib/store';
 import { BIZ_CATS_KEY, bizIds, C, type Field, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz, delegIds } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, ld, money, today, ym } from '@/lib/util';
-import { Card, ChartModeToggle, Empty, FullView, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
+import { Card, ChartModeToggle, CopyBtn, Empty, FullView, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { GroupedCards, LinkText, AttImg, Avatar, Crud, Hint, isUrl, readFileField, setFieldValue, SearchPick, RichText, fieldVal, exportCell, fieldApplies } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
 import { syncBackLinks } from '@/lib/backlinks';
@@ -1096,7 +1096,19 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
 }
 
 /** 📤 Share a contact as text: the device's own share sheet (WhatsApp, SMS, DMs…), or a small menu where there isn't one. */
-export const contactText = (c: any) => `Name :- ${String(c.name || '').trim()}\nContact number :- ${c.phone ? `${c.cc && !String(c.phone).startsWith('+') ? `${c.cc} ` : ''}${c.phone}` : '—'}`;
+const contactShareNumber = (c: any) => c.phone
+  ? `${c.cc && !String(c.phone).startsWith('+') ? `${c.cc} ` : ''}${c.phone}` : '';
+export const contactText = (c: any) => `Name :- ${String(c.name || '').trim()}\nContact number :- ${contactShareNumber(c) || '—'}`;
+
+export function CopySelectedContacts({ contacts }: { contacts: any[] }) {
+  if (!contacts.length) return null;
+  const text = contacts.map((contact, index) =>
+    `#${index + 1} Name :- ${String(contact.name || '').trim()}\nContact number :- ${contactShareNumber(contact)}\nDesignation : ${desigsOf(contact).join(', ')}`,
+  ).join('\n\n');
+  return <CopyBtn key={contacts.map((contact) => contact.id).join(',')} text={text}
+    label={`Copy ${contacts.length} contact${contacts.length === 1 ? '' : 's'}`} showLabel />;
+}
+
 function ShareContact({ c }: { c: any }) {
   // the menu's spot on screen (fixed, so a scrolling table can't cut it off); null when closed
   const [menu, setMenu] = useState<{ top: number; left: number } | null>(null);
@@ -1482,6 +1494,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
         {...conPage.props}
         bulk={(rows, clear) => (
           <>
+            <CopySelectedContacts contacts={rows} />
             <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
               onClick={() => { rows.forEach((c) => patch('con', c.id, { arch: !archived, edited: new Date().toISOString() })); clear(); }}>
               {archived ? `📤 Unarchive ${rows.length}` : `🗄️ Archive ${rows.length}`}
@@ -1584,8 +1597,17 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
             ['👤 Vendor People', <ListOrAnalytics key="vendor-people" list={<><Hint>People who work at your vendor organizations. Link each person using the Organization field.</Hint>{conList(b.id, 'Vendor')}</>} analytics={conAnalytics(b.id, 'Vendor')} />],
           ] as [string, ReactNode][])}
         />
-      )] as [string, ReactNode]), ['🙏 Grateful', <GratefulContacts key="grateful" />]]}
+      )] as [string, ReactNode]),
+        ['🙏 Grateful', <GratefulContacts key="grateful" />],
+      ]}
     />
+  );
+}
+
+export function PeopleLogger() {
+  return (
+    <Crud k="peopleLog" editable dayBreak="date" confirmDelete="interaction"
+      addLabel="Log an interaction" empty="No interactions logged yet." tableOrder={['person', 'date', 'time', 'notes']} />
   );
 }
 
