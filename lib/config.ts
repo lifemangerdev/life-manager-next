@@ -9,7 +9,7 @@ import { GST_RATES } from './expenseGst';
 import { OTHER_EXPENSE_BANK } from './bankflow';
 import { activities, actLists } from './activityList';
 import { debtDeadlineStatus } from './debts';
-import { budgetEmi } from './budgetEmi';
+import { budgetEmi, budgetPayType } from './budgetEmi';
 
 export type Field = {
   n: string; // key stored on the row
@@ -67,7 +67,7 @@ export type Field = {
   unsureFirst?: boolean; // a new row starts with that tick box on
   unsure?: string; // label of a tick box next to a date / time box that saves no value instead (e.g. "Not sure")
   labelWhen?: [string, string[], string]; // another label in the form while another field has one of these values
-  hideWhen?: [string, string[]]; // hidden (and cleared) in the form while another field has one of these values
+  hideWhen?: [string, string[]] | [string, string[]][]; // hidden (and cleared) in the form while another field has one of these values (several: while any of them does)
   /** A tick box not asked once the first answer is filled in and differs from the second (a vendor other than the software itself); still shown when ticked, so it can be unticked. */
   notIfOther?: [string, string];
   profileWhen?: (prof: any) => boolean; // field is shown only when the user's profile matches
@@ -84,6 +84,7 @@ export type Field = {
   scan?: import('./docscan').ScanKind; // 'file': read this kind of document's number from the upload into the row's `no`
   noCol?: boolean; // left out of the table view (still in the form and on cards)
   derive?: (row: any, list?: (key: string) => any[]) => any; // worked out from the row (not asked, not stored), e.g. time of day from the start time
+  fallback?: (row: any) => any; // default display / filter value for older rows where the field wasn't stored yet
   fallbackIc?: (list: (k: string) => any[], row: any) => string; // photo field: icon shown when the row has no photo (e.g. its category's)
   maps?: boolean; // address: suggestions while typing, a Google Maps link and a map preview
   crop?: number; // 'file' photo: the shape the ⬚ Crop box starts as (width ÷ height, e.g. 1 for a square profile photo)
@@ -521,8 +522,12 @@ const RELATED_F = f('rel', 'Related to', '🔗', 'chips', {
 const DELEG_F = f('deleg', 'Delegate to', '🤝', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '— (me)', opt: true, search: true, many: true,
   refExtra: (l) => delegExtras(l) });
 export const ASSIGNED_TO: Field = {
-  ...DELEG_F, l: 'Assigned to', opt: false, refsFirst: true, ph: 'Search contacts, vendors, apps or devices',
-  refExtra: (list) => [['me', '👤 Myself'], ...delegExtras(list)],
+  ...DELEG_F, l: 'Assigned to', opt: false, refsFirst: true, ph: 'Search contacts, roles, vendors, apps or devices',
+  refExtra: (list) => [
+    ['me', '👤 Myself'],
+    ...list('role').filter((role) => role.name && !role.arch).map((role): [string, string] => [`role:${role.id}`, `🧑‍💼 ${role.name}`]),
+    ...delegExtras(list),
+  ],
 };
 /** Besides contacts, a task can go to 🏪 a vendor, 💻 an app or AI tool (Software), or 📦 a device you own (a budget item that's goods). */
 export const delegExtras = (l: (k: string) => any[]): [string, string][] => [
@@ -536,6 +541,10 @@ export function delegName(list: (k: string) => any[], v: any): string {
   if (!v) return '';
   const s = String(v);
   if (s === 'me') return 'Me';
+  if (s.startsWith('role:')) {
+    const role = list('role').find((row) => `role:${row.id}` === s);
+    return role?.name ? `🧑‍💼 ${role.name}` : '';
+  }
   if (s.startsWith('ven:')) { const x = list('ven').find((y: any) => `ven:${y.id}` === s); return x ? `🏪 ${x.name}` : ''; }
   // 🤖 an app or AI tool (Software), or a device you own (a budget item, e.g. a robot vacuum or a smart speaker)
   if (s.startsWith('sw:')) { const x = list('sw').find((y: any) => `sw:${y.id}` === s); return x ? `💻 ${x.name}` : ''; }
@@ -848,9 +857,10 @@ export const C: Record<string, Collection> = {
       f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not a software subscription' }),
       // also a habit (e.g. Beard trimming, ₹50 each time): the two share their repeat, days, life area and photo; Qty = times per period
       f('hab', 'Habit', '🎯', 'ref', { ref: 'hab', rl: (r) => r.name, none: '—', hide: true }),
+      f('payType', 'Payment type', '💳', 'select', { o: ['Cash', 'Free', 'EMI'], filter: true, fallback: budgetPayType }),
       // how often you pay (due dates, bills, totals) and how often you use it (cost per use, a linked habit): a recharge paid quarterly, used daily
-      f('rec', 'Payment recurring', '🔁', 'select', { o: RECUR, none: 'Select payment frequency…', must: true }),
-      f('due', 'Purchase due date', '📅', 'date', { blank: true, opt: true }),
+      f('rec', 'Payment recurring', '🔁', 'select', { o: RECUR, none: 'Select payment frequency…', must: true, hideWhen: ['payType', ['Free']] }),
+      f('due', 'Purchase due date', '📅', 'date', { blank: true, opt: true, hideWhen: ['payType', ['Free']] }),
       f('use', 'Usage recurring', '♻️', 'select', { o: [...RECUR.filter((x) => x !== 'One-time'), 'On demand'], none: 'Same as payment', opt: true, filter: true }),
       f('useDays', 'Used on', '📆', 'multi', { o: DAYS, opt: true, noCol: true, showWhen: ['use', ['Weekly']] }),
       // a weekly budget: which days of the week (Mon … Sun)
@@ -859,9 +869,9 @@ export const C: Record<string, Collection> = {
       f('ymon', 'Month', '🗓️', 'select', { o: MONTH_NAMES, none: '—', opt: true, showWhen: ['rec', ['Yearly']], noCol: true }),
       f('mday', 'Date', '📅', 'number', { opt: true, ph: 'Day of the month, 1–31', showWhen: ['rec', ['Monthly', 'Quarterly', 'Yearly']], noCol: true }),
       // fixed: the same each time (rent); variable: changes with use (electricity, groceries)
-      f('ctype', 'Cost type', '📐', 'select', { o: ['Fixed cost', 'Variable cost'], none: '—', opt: true, filter: true }),
+      f('ctype', 'Cost type', '📐', 'select', { o: ['Fixed cost', 'Variable cost'], none: '—', opt: true, filter: true, hideWhen: ['payType', ['Free']] }),
       // direct: goes into what you sell (ingredients); indirect: running the business (rent, internet). Only for what a business pays
-      f('cdir', 'Direct / Indirect', '🧭', 'select', { o: ['Direct cost', 'Indirect cost'], none: '—', opt: true, filter: true, showWhen: ['share', ['Work', 'Both']] }),
+      f('cdir', 'Direct / Indirect', '🧭', 'select', { o: ['Direct cost', 'Indirect cost'], none: '—', opt: true, filter: true, showWhen: ['share', ['Work', 'Both']], hideWhen: ['payType', ['Free']] }),
       f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'], hideWhen: ['share', ['Work']] }), f('important', 'Important?', '📌', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'),
       // related to both: a category for each side, personal here and work below
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]), labelWhen: ['share', ['Both'], 'Category for personal'] }),
@@ -912,17 +922,17 @@ export const C: Record<string, Collection> = {
       f('qtyWork', 'Qty for work', '💼', 'number', { opt: true, noCol: true, showWhen: ['share', ['Both']] }),
       f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }),
       // prices are per piece; the total is worked out from the ideal one
-      f('idealName', 'Ideal version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Sony WH-1000XM5' }), f('idealUrl', 'Ideal version link', '🔗', 'url', { opt: true, noCol: true, noShow: true, ph: 'https://… (a product page)' }), f('ideal', 'Ideal price (best product)', '🎯', 'number', { m: true, opt: true }), f('minName', 'Minimum version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Boat Rockerz 450' }), f('minUrl', 'Minimum version link', '🔗', 'url', { opt: true, noCol: true, noShow: true, ph: 'https://… (a product page)' }), f('min', 'Minimum price (need basis, cheapest)', '🔻', 'number', { m: true, opt: true }),
+      f('idealName', 'Ideal version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Sony WH-1000XM5', hideWhen: ['payType', ['Free']] }), f('idealUrl', 'Ideal version link', '🔗', 'url', { opt: true, noCol: true, noShow: true, ph: 'https://… (a product page)', hideWhen: ['payType', ['Free']] }), f('ideal', 'Ideal price (best product)', '🎯', 'number', { m: true, opt: true, hideWhen: ['payType', ['Free']] }), f('minName', 'Minimum version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Boat Rockerz 450', hideWhen: ['payType', ['Free']] }), f('minUrl', 'Minimum version link', '🔗', 'url', { opt: true, noCol: true, noShow: true, ph: 'https://… (a product page)', hideWhen: ['payType', ['Free']] }), f('min', 'Minimum price (need basis, cheapest)', '🔻', 'number', { m: true, opt: true, hideWhen: ['payType', ['Free']] }),
       // what you're buying it at now / ready to pay; the total is worked out from it (from the ideal price when it's blank)
       // 🏷️ each version's brands, as many as you like (the budget page gathers them into Brands, which the charts, filters and vendors go by)
-      f('minBrand', 'Minimum version brands', '🏷️', 'chips', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Boat', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'] }), f('curBrand', 'Current version brands', '🏷️', 'chips', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Sony', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'] }), f('idealBrand', 'Ideal version brands', '🏷️', 'chips', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Bose', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'] }),
-      f('curName', 'Current version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Sony WH-CH720N' }), f('curUrl', 'Current version link', '🔗', 'url', { opt: true, noCol: true, noShow: true, ph: 'https://… (a product page)' }), f('cur', 'Current price (buying at / ready to pay)', '🛒', 'number', { m: true, opt: true }),
+      f('minBrand', 'Minimum version brands', '🏷️', 'chips', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Boat', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'], hideWhen: ['payType', ['Free']] }), f('curBrand', 'Current version brands', '🏷️', 'chips', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Sony', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'], hideWhen: ['payType', ['Free']] }), f('idealBrand', 'Ideal version brands', '🏷️', 'chips', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Bose', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'], hideWhen: ['payType', ['Free']] }),
+      f('curName', 'Current version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Sony WH-CH720N', hideWhen: ['payType', ['Free']] }), f('curUrl', 'Current version link', '🔗', 'url', { opt: true, noCol: true, noShow: true, ph: 'https://… (a product page)', hideWhen: ['payType', ['Free']] }), f('cur', 'Current price (buying at / ready to pay)', '🛒', 'number', { m: true, opt: true, hideWhen: ['payType', ['Free']] }),
       f('lim', 'Total amount', '💵', 'number', { m: true, hide: true, mul: ['qty', 'cur'], mulAvg: ['min', 'ideal'] }),
       // 🧾 what one purchase unit costs: its value × the current price (e.g. a pack of 100 spoons at ₹1.65 each = ₹165)
-      f('buyPrice', 'Purchase price', '🧾', 'number', { m: true, opt: true, noCol: true, mul: ['buyQty', 'cur'], hideWhen: ['kind', ['Service']], ph: 'Purchase unit value × current price' }),
+      f('buyPrice', 'Purchase price', '🧾', 'number', { m: true, opt: true, noCol: true, mul: ['buyQty', 'cur'], hideWhen: [['kind', ['Service']], ['payType', ['Free']]], ph: 'Purchase unit value × current price' }),
       // 📦 how many you have; in stock only when it covers the qty (lib/budstock: the budget page works `stock` out from it)
-      f('emiTotal', 'Total EMI instalments', '💳', 'number', { opt: true, blank: true, noCol: true, ph: 'e.g. 12' }),
-      f('emiAmount', 'Amount per EMI', '💵', 'number', { m: true, opt: true, blank: true, noCol: true }),
+      f('emiTotal', 'Total EMI instalments', '💳', 'number', { opt: true, blank: true, noCol: true, ph: 'e.g. 12', showWhen: ['payType', ['EMI']], needWhen: (fd) => fd.get('payType') === 'EMI' }),
+      f('emiAmount', 'Amount per EMI', '💵', 'number', { m: true, opt: true, blank: true, noCol: true, showWhen: ['payType', ['EMI']], needWhen: (fd) => fd.get('payType') === 'EMI' }),
       f('emiLeft', 'EMIs left', '💳', 'text', { derive: (budget, list) => {
         const emi = budgetEmi(budget, list?.('exp') ?? []);
         return emi ? `${emi.left} of ${emi.total}` : '';
@@ -961,7 +971,7 @@ export const C: Record<string, Collection> = {
         '§ 🏷️ Categories', 'cat', 'catWork', 'pcatg', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
         '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'gross', 'tare', 'wt', 'wtU', 'vol', 'netVol', 'volU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', 'buyPrice', '§ 🥗 Nutrition', 'nPer', 'nCal', 'nPro', 'nCarb', 'nFat', 'nFib']],
-      ['💰 Pricing', ['ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork',
+      ['💰 Pricing', ['payType', 'ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork',
         '§ Minimum price', 'minName', 'minBrand', 'minUrl', 'min',
         '§ Current price', 'curName', 'curBrand', 'curUrl', 'cur',
         '§ Ideal version price', 'idealName', 'idealBrand', 'idealUrl', 'ideal', 'lim',

@@ -68,7 +68,7 @@ export function tableFromCSV(text: string, separator = ','): Table {
 // what a heading means: first match wins, so the specific ones come first
 const HEADINGS: [string, RegExp][] = [
   ['ideal', /\b(?:unit (?:price|cost)|(?:amount|price|cost) per (?:qty|piece|unit))\b/i], ['lim', /\b(total|amount)\b/i], ['ideal', /\b(cost|price|rate|per (qty|piece|unit))\b/i], ['qty', /\b(qty|quantity|units?)\b/i],
-  ['kind', /\b(goods|service)\b/i], ['rec', /\b(buying|recurr|frequency|repeat|billing|payment)\b/i], ['nw', /\b(priority|need|want)\b/i],
+  ['kind', /\b(goods|service)\b/i], ['payType', /\bpayment\s*(?:type|mode|method)\b/i], ['rec', /\b(buying|recurr|frequency|repeat|billing|payment)\b/i], ['nw', /\b(priority|need|want)\b/i],
   ['stock', /\bstock\b/i], ['merch', /\b(vendor|merchant|supplier|brand|store|shop)\b/i], ['pcatg', /\bproduct categor(?:y|ies)\b/i], ['cat', /\b(category|group)\b/i],
   ['tags', /\btags?\b/i], ['notes', /\b(notes?|description|remarks?)\b/i], ['name', /\b(name|item|title|resource|product)\b/i],
 ];
@@ -125,14 +125,17 @@ export function planImport(t: Table, existing: { name?: string }[], cats: { name
     seen.push(name);
     const qty = num(at(r, 'qty')), price = num(at(r, 'ideal')), total = num(at(r, 'lim'));
     const rec = RECURS.find((x) => norm(x) === norm(at(r, 'rec')));
+    const payRaw = at(r, 'payType');
+    const payType = /\bfree\b/i.test(payRaw) ? 'Free' : /\bemi\b/i.test(payRaw) ? 'EMI' : 'Cash';
     const kind = at(r, 'kind'), pr = at(r, 'nw'), st = at(r, 'stock'), v = at(r, 'merch'), merch = v && v !== '-' ? [v] : [];
     const values = (field: string) => [...new Set(at(r, field).split(/[,;|]/).map((value) => value.trim()).filter(Boolean))];
     const pcatg = values('pcatg');
     plan.rows.push({
       id: firstId + plan.rows.length, created: new Date().toISOString(), ...base, name, cat: catOf(at(r, 'cat')),
-      rec: rec || 'One-time', kind: /service/i.test(kind) ? (/goods/i.test(kind) ? 'Both' : 'Service') : 'Goods',
+      payType,
+      rec: payType === 'Free' ? '' : (rec || 'One-time'), kind: /service/i.test(kind) ? (/goods/i.test(kind) ? 'Both' : 'Service') : 'Goods',
       nw: /good to have|want|optional/i.test(pr) ? 'Want' : 'Need', stock: /^in\b/i.test(st),
-      qty: String(qty), ...(price ? { ideal: price } : {}), ...(total || (qty * price) ? { lim: total || qty * price } : {}),
+      qty: String(qty), ...(payType !== 'Free' && price ? { ideal: price } : {}), ...(payType === 'Free' ? { lim: 0 } : total || (qty * price) ? { lim: total || qty * price } : {}),
       merch, notes: at(r, 'notes'), tags: values('tags'), ...(pcatg.length ? { pcatg } : {}),
     });
   });

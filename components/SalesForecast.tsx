@@ -22,9 +22,10 @@ export function SalesForecast() {
   const set = (k: string, x: string) => setKey(KEY, { ...(S[KEY] || {}), [bizId]: { ...v, [k]: Math.max(0, +x || 0) } });
   // costs from this business's budget: variable ones shared over its active customers, one-time ones left out
   const items = list('bud').filter((b: any) => !b.arch && inBiz(b, bizId));
+  const exps = list('exp');
   const variable = items.filter((b: any) => b.ctype === 'Variable cost');
-  const fixed = items.filter((b: any) => b.ctype !== 'Variable cost').reduce((n: number, b: any) => n + monthlyCost(b), 0);
-  const perCustomer = +biz.customers ? variable.reduce((n: number, b: any) => n + monthlyCost(b), 0) / +biz.customers : 0;
+  const fixed = items.filter((b: any) => b.ctype !== 'Variable cost').reduce((n: number, b: any) => n + monthlyCost(b, exps), 0);
+  const perCustomer = +biz.customers ? variable.reduce((n: number, b: any) => n + monthlyCost(b, exps), 0) / +biz.customers : 0;
   const rows = forecast({ ...v, fixed, perCustomer });
   const last = rows[rows.length - 1], even = firstMonthAt(rows), goal = +S.earnGoal || 0, atGoal = goal ? firstMonthAt(rows, goal) : 0;
   const total = rows.reduce((n, r) => n + r.profit, 0);

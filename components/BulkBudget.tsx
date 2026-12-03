@@ -24,12 +24,21 @@ export function bulkChanges(v: Record<string, string>) {
   // a new repeat clears dates that belonged to the old one
   if (v.rec) { if (v.rec !== 'Weekly') out.days = []; if (!['Monthly', 'Quarterly', 'Yearly'].includes(v.rec)) out.mday = ''; if (v.rec !== 'Yearly') out.ymon = ''; }
   if (v.use && v.use !== 'Weekly') out.useDays = [];
+  if (v.payType === 'Free') {
+    Object.assign(out, {
+      min: '', cur: '', ideal: '', lim: 0, buyPrice: '',
+      minName: '', minUrl: '', minBrand: [], curName: '', curUrl: '', curBrand: [], idealName: '', idealUrl: '', idealBrand: [],
+      ctype: '', cdir: '', emiTotal: '', emiAmount: '', rec: '', days: [], mday: '', ymon: '', due: '',
+    });
+  } else if (v.payType === 'Cash') {
+    Object.assign(out, { emiTotal: '', emiAmount: '' });
+  }
   return out;
 }
 
 const opts = (n: string) => (C.bud.f.find((f) => f.n === n)?.o || []) as string[];
 const FIELDS: [string, string, string[]][] = [
-  ['ctype', '📐 Cost type', opts('ctype')], ['cdir', '🧭 Direct / Indirect', opts('cdir')], ['rec', '🔁 Payment recurring', opts('rec')], ['use', '♻️ Usage recurring', opts('use')],
+  ['payType', '💳 Payment type', opts('payType')], ['ctype', '📐 Cost type', opts('ctype')], ['cdir', '🧭 Direct / Indirect', opts('cdir')], ['rec', '🔁 Payment recurring', opts('rec')], ['use', '♻️ Usage recurring', opts('use')],
   ['nw', '⚖️ Need / Want', opts('nw')], ['kind', '📦 Service / Goods', opts('kind')], ['stock', '📦 Stock', ['In stock', 'Out of stock']], ['season', '🌦️ Season', opts('season')], ['gender', '🚻 For which gender', opts('gender')],
 ];
 
@@ -79,7 +88,7 @@ export function BulkBudget({ rows, onDone }: { rows: any[]; onDone: (pairs: [any
             {subs.length && v.cat !== CLEAR ? select('sub', '🗂️ Sub-category', subs, false) : null}
             {text('material', '🧵 Material types (comma-separated)', 'Don’t change, or e.g. Cotton, Steel')}
             {text('color', '🎨 Colours (comma-separated)', 'Don’t change, or e.g. Black, White')}
-            {FIELDS.map(([k, l, o]) => select(k, l, o, k !== 'rec' && k !== 'stock'))}
+            {FIELDS.map(([k, l, o]) => select(k, l, o, k !== 'rec' && k !== 'stock' && k !== 'payType'))}
           </div>
           <div className="modal-act">
             <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setOpen(false)}>Cancel</button>

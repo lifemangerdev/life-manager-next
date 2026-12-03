@@ -1,3 +1,5 @@
+import { budgetEmi, budgetEmiAmount, budgetPayType } from './budgetEmi';
+
 /*
  * "What needs me today?": tasks, bills, birthdays, renewals and follow-ups in one list, plus the weekly review.
  * Plain functions of the data, so they can be tested. Dates are ISO (yyyy-mm-dd); `today` comes from the caller.
@@ -56,7 +58,9 @@ export function renewals(list: List, today: string, keep: (k: string, r: any) =>
     if (days <= RENEW_DAYS) out.push({ key: `${k}-${r.id}`, kind: 'renewal', k, id: r.id, ic: '📄', title: name(r), detail: days < 0 ? `Expired ${inDays(days)}` : `Expires ${inDays(days)}`, date, days, go: ['docs', 'x'] });
   }));
   list('bud').forEach((b) => {
-    if (!b.sw || b.arch || !keep('bud', b)) return;
+    if (!b.sw || b.arch || budgetPayType(b) === 'Free' || !keep('bud', b)) return;
+    const emi = budgetEmi(b, list('exp'));
+    if (emi && emi.left === 0) return;
     const date = nextBudgetDate(b, today);
     if (!date) return;
     const days = daysBetween(today, date);
@@ -80,14 +84,17 @@ export function needsToday(list: List, today: string, keep: (k: string, r: any) 
     out.push({ key: `todo-${t.id}`, kind: 'task', k: 'todo', id: t.id, ic: days < 0 ? '⏰' : first ? '🚨' : '📋', title: t.text || 'Task', detail: [flag, when].filter(Boolean).join(' · '), date: t.due || today, days: first && days > 0 ? 0 : days, go: ['todo', 'x'] });
   });
   list('bud').forEach((b) => {
-    if (b.sw || b.arch || !keep('bud', b)) return;
+    if (b.sw || b.arch || budgetPayType(b) === 'Free' || !keep('bud', b)) return;
+    const emi = budgetEmi(b, list('exp'));
+    if (emi && emi.left === 0) return;
     const date = nextBudgetDate(b, today);
     if (!date) return;
     const days = daysBetween(today, date);
     if (days > BILL_DAYS) return;
     // already paid for this date: an expense linked to it in the days around
     if (list('exp').some((e) => String(e.bud) === String(b.id) && e.date && Math.abs(daysBetween(e.date, date)) <= 7)) return;
-    out.push({ key: `bill-${b.id}`, kind: 'bill', k: 'bud', id: b.id, ic: '💸', title: b.name || 'Bill', detail: `Due ${inDays(days)}${+b.lim ? ` · ₹${(+b.lim).toLocaleString('en-IN')}` : ''}`, date, days, go: ['fin', 'budget'] });
+    const billAmt = emi ? budgetEmiAmount(b) : (+b.lim || 0);
+    out.push({ key: `bill-${b.id}`, kind: 'bill', k: 'bud', id: b.id, ic: '💸', title: b.name || 'Bill', detail: `Due ${inDays(days)}${billAmt ? ` · ₹${Math.round(billAmt).toLocaleString('en-IN')}` : ''}`, date, days, go: ['fin', 'budget'] });
   });
   list('con').forEach((c) => {
     if (c.arch || c.died || !keep('con', c)) return;

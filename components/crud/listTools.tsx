@@ -74,12 +74,15 @@ export const mainDate = (fields: Field[]) => fields.find((f) => f.t === 'date' &
 /** Values a row has for a field; "Diet › Grocery" also counts as "Diet" so picking a main category matches its subs. */
 /** A total's heading: the field's name without its explanation or a repeated "Total". */
 export const totalLabel = (l: string) => { const t = l.replace(/\s*\(.*\)\s*$/, '').replace(/^total\s+/i, ''); return t[0].toUpperCase() + t.slice(1); };
-/** Whether answers hide a question: its hideWhen holds, or it has showWhen conditions and none of them does. */
+const condList = (v: [string, string[]] | [string, string[]][]): [string, string[]][] => (
+  Array.isArray(v[0]) ? (v as [string, string[]][]) : [v as [string, string[]]]
+);
+
+/** Whether answers hide a question: any hideWhen holds, or it has showWhen conditions and none of them does. */
 export function isHiddenBy(f: Pick<Field, 'hideWhen' | 'showWhen'>, holds: (c: [string, string[]]) => boolean) {
-  if (f.hideWhen && holds(f.hideWhen)) return true;
+  if (f.hideWhen && condList(f.hideWhen).some(holds)) return true;
   if (!f.showWhen) return false;
-  const conds: [string, string[]][] = Array.isArray(f.showWhen[0]) ? (f.showWhen as [string, string[]][]) : [f.showWhen as [string, string[]]];
-  return !conds.some(holds);
+  return !condList(f.showWhen).some(holds);
 }
 export const UNASSIGNED = 'Unassigned';
 export const isBlank = (v: any) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
@@ -92,11 +95,8 @@ export function fieldApplies(f: Field, r: any) {
     const got = ([] as any[]).concat(r[dep] ?? []).map(String).filter((x) => x && x !== 'false');
     return vals.includes('*') || vals.includes('on') ? got.length > 0 : got.some((x) => valIn(vals, x));
   };
-  if (f.hideWhen && holds(f.hideWhen)) return false;
-  if (f.showWhen) {
-    const conds: [string, string[]][] = Array.isArray(f.showWhen[0]) ? (f.showWhen as [string, string[]][]) : [f.showWhen as [string, string[]]];
-    if (!conds.some(holds)) return false;
-  }
+  if (f.hideWhen && condList(f.hideWhen).some(holds)) return false;
+  if (f.showWhen && !condList(f.showWhen).some(holds)) return false;
   return true;
 }
 /** A blank that's worth saying so: fields you fill in, not tick boxes, files or worked-out values. */

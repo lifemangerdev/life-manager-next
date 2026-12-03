@@ -16,7 +16,7 @@ import { useLocalPreference } from '@/lib/useLocalPreference';
 import { fromCommas, DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, moneyFine, today, weekDays, daysAgo } from '@/lib/util';
 import { OTHER_EXPENSE_BANK } from '@/lib/bankflow';
 import { expenseGstRate, gstAmounts, productCategoryGstRates } from '@/lib/expenseGst';
-import { emiCount } from '@/lib/budgetEmi';
+import { budgetPayType, emiCount } from '@/lib/budgetEmi';
 import { budgetRoleFields, linkedBudgetRole, roleBudgetFields } from '@/lib/roleBudget';
 import { placeManyIn, usePointerSort } from './PointerSort';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -2230,7 +2230,11 @@ export const waNumber = (typed: string) => {
 export const phoneKey = (v: any) => String(v ?? '').replace(/\D/g, '').slice(-10);
 
 /** A row's value for a field: stored, or worked out from the row for derived fields (e.g. time of day). */
-export const fieldVal = (f: Field, r: any, list?: (key: string) => any[]) => (f.derive ? f.derive(r, list) : r[f.n]);
+export const fieldVal = (f: Field, r: any, list?: (key: string) => any[]) => {
+  if (f.derive) return f.derive(r, list);
+  const v = r[f.n];
+  return (v !== undefined && v !== '' ? v : f.fallback ? f.fallback(r) : v);
+};
 export const safeText = (v: any): string => {
   if (typeof v === 'string' || typeof v === 'number') return String(v);
   if (Array.isArray(v)) return v.map(safeText).filter(Boolean).join(', ');
@@ -2850,14 +2854,30 @@ export function Crud({
   // without one it is typed in as before
   const autoCalc = (form: HTMLFormElement, name?: string) => {
     const el = form.elements as any;
-    c.f.filter((f) => f.mul && (!name || f.mul.includes(name) || !!f.mulAvg?.includes(name))).forEach((f) => {
-      const [q, p0, p1] = f.mul!.map((n) => (n ? el[n]?.value ?? '' : ''));
+    c.f.filter((f) => f.mul && (!name || f.mul.includes(name) || !!f.mulAvg?.includes(name) || (k === 'bud' && f.n === 'lim' && ['payType', 'emiTotal', 'emiAmount'].includes(name)))).forEach((f) => {
       const t = el[f.n];
       if (!t) return;
+      if (k === 'bud' && f.n === 'lim' && el.payType?.value === 'Free') {
+        t.value = '';
+        t.readOnly = true;
+        t.classList.toggle('calc', false);
+        t.title = 'Free budget item (no cost)';
+        return;
+      }
+      const [q, p0, p1] = f.mul!.map((n) => (n ? el[n]?.value ?? '' : ''));
       // no price: the average of `mulAvg`'s two (e.g. a budget's minimum and ideal), or whichever is set
       const avg = f.mulAvg ? f.mulAvg.map((n) => +(el[n]?.value ?? '') || 0).filter(Boolean) : [];
       const pAvg = avg.length ? String(Math.round((avg.reduce((a, b) => a + b, 0) / avg.length) * 100) / 100) : '';
       const pn = p0 !== '' ? f.mul![1] : f.mul![2] && p1 ? f.mul![2] : f.mulAvg && pAvg ? f.mulAvg.join('+') : f.mul![2], p = p0 !== '' ? p0 : p1 || pAvg;
+      if (k === 'bud' && f.n === 'lim' && p === '' && el.payType?.value === 'EMI') {
+        const emiTotal = emiCount(el.emiTotal?.value), emiAmount = Number(el.emiAmount?.value || 0);
+        const emiSum = emiTotal > 0 && emiAmount > 0 ? String(Math.round(emiTotal * emiAmount * 100) / 100) : '';
+        t.value = emiSum;
+        t.readOnly = !!emiSum;
+        t.classList.toggle('calc', !!emiSum);
+        t.title = emiSum ? 'Worked out from Total EMI instalments × Amount per EMI.' : '';
+        return;
+      }
       const locked = p !== '';
       if (locked) t.value = String(Math.round((q === '' ? 1 : +q) * +p * 100) / 100);
       else if (f.hide) t.value = '';
@@ -2969,6 +2989,14 @@ export function Crud({
       // a must-pick that's hidden (e.g. Need or want? on a Work expense) doesn't stop the save
       wrap.querySelectorAll('[data-must]').forEach((x: any) => { x.required = !hide; });
       if (hide) wrap.querySelectorAll('input, select, textarea').forEach((x: any) => { if (x.type !== 'checkbox' && x.value) { x.value = ''; if (x.type === 'hidden') x.dispatchEvent(new Event('input')); } });
+    });
+    // Hide section sub-headings (e.g. § EMI, § Minimum price) when all fields below them are hidden.
+    form.querySelectorAll<HTMLElement>('.fsect-sub').forEach((heading) => {
+      let hasVisible = false;
+      for (let el = heading.nextElementSibling as HTMLElement | null; el && !el.classList.contains('fsect-sub'); el = el.nextElementSibling as HTMLElement | null) {
+        if (el.matches('[data-f]') && !el.hidden) { hasVisible = true; break; }
+      }
+      heading.hidden = !hasVisible;
     });
   };
   const sorts = [
@@ -3379,7 +3407,7 @@ export function Crud({
     if (k === 'exp' && fd.get('emiPaid') && (changed('emiPaid') || changed('bud'))) {
       if (!emiCount(fd.get('emiPaid'))) return setErr('Enter a positive whole number for EMI instalments paid.');
       const plan = listNow.current('bud').find((item) => String(item.id) === fd.get('bud'));
-      if (!emiCount(plan?.emiTotal)) return setErr('Choose a Budget item with an EMI plan or clear the instalments paid field.');
+      if (budgetPayType(plan) !== 'EMI' || !emiCount(plan?.emiTotal)) return setErr('Choose a Budget item with an EMI plan or clear the instalments paid field.');
     }
     const gst = k === 'exp' && fd.has('gstRate') && ['gstRate', 'gstInclusive', 'amt', 'pcatg', 'cat', 'desc', 'merch', 'brand'].some(changed)
       ? formGst(fd) : null;
@@ -3508,7 +3536,8 @@ export function Crud({
         const dependent = pulled.has(key) || (gst?.rate != null
           && ((key === 'amt' && !gst.inclusive) || (key === 'gstRate' && (!gst.inclusive || gst.categoryRate !== null))))
           || (k === 'exp' && key === 'doc' && (changed('desc') || documentChoice !== undefined))
-          || (k === 'word' && key === 'status' && changed('tpl'));
+          || (k === 'word' && key === 'status' && changed('tpl'))
+          || (k === 'bud' && changed('payType') && (!!(form.querySelector(`[data-f="${key}"]`) as HTMLElement | null)?.hidden || key === 'lim'));
         if (!dependent && !changed(key) && !(file && [key + '__url', key + '__rm'].some(changed))) delete row[key];
       }
       if (Object.keys(row).every((name) => name === 'id' || JSON.stringify(row[name]) === JSON.stringify(latestEdit[name]))) {
@@ -3630,14 +3659,14 @@ export function Crud({
           el.dataset.calc = '1';
           el.addEventListener('chips:changed', (e) => {
             const name = (e as CustomEvent<string>).detail;
-            autoCalc(el, name);
             applyHideWhen(el);
+            autoCalc(el, name);
             applyPull(el, name);
             changeRef.current?.(el, name);
             updateGstPreview(el);
           });
-          autoCalc(el);
           applyHideWhen(el);
+          autoCalc(el);
           applyPull(el);
           applyFollow(el);
           applySame(el);
@@ -3656,12 +3685,12 @@ export function Crud({
         onChange={(e) => {
           const form = e.currentTarget;
           const name = e.target.name;
+          applyHideWhen(form);
           autoCalc(form, name);
           applyFollow(form, name);
           applySame(form);
           applyTod(form, name);
           applySetsName(form, name);
-          applyHideWhen(form);
           applyPull(form, name);
           onChange?.(form, name);
           updateGstPreview(form);

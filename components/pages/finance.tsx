@@ -1,6 +1,6 @@
 'use client';
 import { debtBalance, debtDeadlineStatus, debtName } from '@/lib/debts';
-import { budgetEmi, emiCount } from '@/lib/budgetEmi';
+import { budgetEmi, budgetEmiAmount, budgetEmiTotalAmount, budgetPayType, emiCount } from '@/lib/budgetEmi';
 import { expenseGstRate, gstAmounts } from '@/lib/expenseGst';
 import { expensePhoto } from '@/lib/expensePhoto';
 import { serviceMode } from '@/lib/serviceMode';
@@ -240,8 +240,20 @@ export function FinOverview() {
 /** What a budget item comes to in a month: as it is if monthly, weekly × 4, daily × 30, quarterly ÷ 3, yearly ÷ 12, 5-yearly ÷ 60. A one-time cost isn't monthly, so it's 0. */
 /** "1000 g", or just "g" with no amount. */
 export const unitText = (n: any, unit: any) => (+n ? `${+n} ${unit}` : String(unit));
-export const monthlyCost = (b: any) => {
+export const monthlyCost = (b: any, expenses?: any[]) => {
+  const payType = budgetPayType(b);
+  if (payType === 'Free') return 0;
   const per: Record<string, number> = { Daily: 30, Weekly: 4, Monthly: 1, Quarterly: 1 / 3, Yearly: 1 / 12, 'Every 5 years': 1 / 60 };
+  if (payType === 'EMI') {
+    if (expenses) {
+      const emi = budgetEmi(b, expenses);
+      if (emi && emi.left === 0) return 0;
+    }
+    const perEmi = budgetEmiAmount(b);
+    if (!perEmi) return 0;
+    const rate = b?.rec && b.rec !== 'One-time' ? (per[b.rec] ?? 1) : 1;
+    return perEmi * rate;
+  }
   return (+b.lim || 0) * (per[b.rec || 'Monthly'] ?? 0);
 };
 /** What follows a budget item's name, and its expenses': " (Steel) (Black)". */
@@ -351,19 +363,20 @@ export function BudgetItemPage({ b, onClose, onEdit }: { b: any; onClose: () => 
   const currentOwn = current.filter((r) => String(budgetOf(r, budgets)?.id) === String(b.id));
   const shown = (period === 'current' ? current : all).filter((r) =>
     [r.desc, r.merch, r.brand, r.notes, r.pay, r.date, budgetOf(r, budgets)?.name].some((v) => String(v || '').toLowerCase().includes(query.trim().toLowerCase())));
-  const limit = +b.lim || 0;
+  const payType = budgetPayType(b);
   const emi = budgetEmi(b, list('exp'));
+  const limit = payType === 'Free' ? 0 : (+b.lim || budgetEmiTotalAmount(b));
   const debts = list('debt').filter((debt) => debt.bud != null && String(debt.bud) === String(b.id));
   return (
     <FullView title={<span className="withpic">{b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : '🎯'} {b.name || b.cat || 'Budget item'}{own.length > 0 && previouslyBoughtBadge}</span>}
-      meta={<span className="mu">{[b.share || 'Personal', b.cat, b.rec || 'Monthly'].filter(Boolean).join(' · ')}</span>}
+      meta={<span className="mu">{[b.share || 'Personal', b.cat, payType, payType !== 'Free' ? b.rec || 'Monthly' : ''].filter(Boolean).join(' · ')}</span>}
       onClose={onClose} onEdit={onEdit}>
       <Stats>
         <Stat l="💸 Total spent" v={money(sum(all))} s={`${all.length} transactions · includes variations and child items`} />
         <Stat l="🎯 Spent on this item" v={money(sum(own))} s={`${own.length} transactions`} />
         <Stat l={`📅 Spent ${label}`} v={money(sum(currentOwn))} s="This item only" />
-        <Stat l="💰 Budget amount" v={limit ? money(limit) : 'Not set'} s={limit ? `${money(Math.abs(limit - sum(currentOwn)))} ${sum(currentOwn) > limit ? 'over budget' : 'remaining'} ${label}` : undefined} />
-        {emi ? <Stat l="💳 EMIs left" v={`${emi.left} of ${emi.total}`} s={+b.emiAmount > 0 ? `${moneyFine(b.emiAmount)} per EMI` : undefined} /> : null}
+        <Stat l="💰 Budget amount" v={payType === 'Free' ? 'Free' : limit ? money(limit) : 'Not set'} s={payType === 'Free' ? 'No payment required' : limit ? `${money(Math.abs(limit - sum(currentOwn)))} ${sum(currentOwn) > limit ? 'over budget' : 'remaining'} ${label}` : undefined} />
+        {emi ? <Stat l="💳 EMIs left" v={`${emi.left} of ${emi.total}`} s={+b.emiAmount > 0 ? `${moneyFine(b.emiAmount)} per EMI · ${moneyFine(emi.left * +b.emiAmount)} left` : undefined} /> : null}
       </Stats>
       <div className="card">
         <h3>📦 Item details</h3>
@@ -1054,8 +1067,12 @@ export function Expenses() {
       confirmDelete="expense"
       note={
         linked ? (
-          <p className="mu" style={{ marginTop: 0 }}>🎯 Counts towards budget <b>{linked.name}</b> · {catLabel(list(FIN_CATS_KEY), linked.cat)}
-            {emiCount(linked.emiTotal) && +linked.emiAmount > 0 ? ` · ${moneyFine(linked.emiAmount)} per EMI` : null}
+          <p className="mu" style={{ marginTop: 0 }}>🎯 Counts towards budget <b>{linked.name}</b>{linked.cat ? <> · {catLabel(list(FIN_CATS_KEY), linked.cat)}</> : null}
+            {budgetPayType(linked) === 'Free' ? ' · 🆓 Free (no payment needed)' : null}
+            {(() => {
+              const emi = budgetEmi(linked, list('exp'));
+              return emi ? ` · 💳 ${emi.left} of ${emi.total} EMIs left${+linked.emiAmount > 0 ? ` · ${moneyFine(linked.emiAmount)} per EMI` : ''}` : null;
+            })()}
           </p>
         ) : (
           <p className="mu" style={{ marginTop: 0 }}>⚠️ <b>Unbudgeted</b> <InfoTip text="Not in any budget yet. Start typing a budget’s name to link it (its category is filled in for you); otherwise it counts as unplanned in Analytics." /></p>
@@ -1083,7 +1100,7 @@ export function Expenses() {
         if (name === 'amt') delete el.amt.dataset.emiAmount;
         if (name === 'emiPaid') {
           const plan = list('bud').find((item) => String(item.id) === el.bud.value);
-          if (emiCount(plan?.emiTotal) && +plan.emiAmount > 0 && !el.unit.value
+          if (budgetPayType(plan) === 'EMI' && emiCount(plan?.emiTotal) && +plan.emiAmount > 0 && !el.unit.value
             && (!el.amt.value || el.amt.value === el.amt.dataset.emiAmount)) {
             const count = emiCount(el.emiPaid.value);
             setFieldValue(el.amt, count ? String(Math.round(count * +plan.emiAmount * 100) / 100) : '');
@@ -1141,7 +1158,7 @@ export function Expenses() {
         // and its price per piece (the budget's ideal price — or older budgets' price per piece — else its amount ÷ its qty), so Qty × price works out the total —
         // only while the expense's price and amount are still empty
         const unit = budPrice(b) || +b.unit || (+b.lim ? Math.round((+b.lim / (+b.qty || 1)) * 100) / 100 : 0);
-        if (!emiCount(b.emiTotal) && unit && !el.amt.value && !el.unit.value) setFieldValue(el.unit, String(unit));
+        if (budgetPayType(b) === 'Cash' && unit && !el.amt.value && !el.unit.value) setFieldValue(el.unit, String(unit));
         const ms = [].concat(b.merch || []);
         if (ms.length === 1 && !el.merch.value) setFieldValue(el.merch, ms[0]);
       }}
@@ -1648,25 +1665,28 @@ const COST_PERIODS: [string, string, number][] = [['quarter', 'Per quarter', 365
 const BUDGET_COST_COLUMNS = ['Per week', 'Per day', 'Per hour', 'Per minute', 'Per second'];
 /** [label, cost] for each shorter period, using the configured working week and day. */
 export function costBreakdown(b: any, amt = +b.lim || 0, workingHours?: number, workingDays?: number): [string, number][] {
+  if (budgetPayType(b) === 'Free') return [];
+  const rec = budgetPayType(b) === 'EMI' && (!b.rec || b.rec === 'One-time') ? 'Monthly' : (b.rec || 'Monthly');
   const hours = workingHours && workingHours > 0 && workingHours <= 24 ? workingHours : undefined;
-  const days = PERIOD_DAYS[b.rec || 'Monthly'] || (b.rec === 'Daily' && hours ? 1 : 0);
+  const days = PERIOD_DAYS[rec] || (rec === 'Daily' && hours ? 1 : 0);
   if (!days || !amt) return [];
   const daysPerWeek = workingDays && Number.isInteger(workingDays) && workingDays >= 1 && workingDays <= 7 ? workingDays : 7;
-  const dailyCost = amt / (b.rec === 'Daily' ? days : days * daysPerWeek / 7);
+  const dailyCost = amt / (rec === 'Daily' ? days : days * daysPerWeek / 7);
   const shorter = COST_PERIODS.filter(([, , d]) => d < days - 0.01)
     .map(([, l, d]) => [l, d <= 1 ? dailyCost * d * (hours && d < 1 ? 24 / hours : 1) : (amt / days) * d] as [string, number]);
   // a weekly cost also shows its month, counted as 4 weeks
-  return b.rec === 'Weekly' ? [['Per month', amt * 4], ...shorter] : shorter;
+  return rec === 'Weekly' ? [['Per month', amt * 4], ...shorter] : shorter;
 }
 // whole rupees for big amounts, paise below ₹100, and below ₹1 enough decimals to show 2–3 real digits (per-second costs)
 const fmAmt = (v: number) => (v <= 0 ? money(0) : v < 1 ? moneyFine(v, Math.max(3, 2 - Math.floor(Math.log10(v)))) : v < 100 ? moneyFine(v) : money(Math.round(v)));
 const CostBreakdown = ({ b }: { b: any }) => {
   const scope = useScope();
   const { S } = useStore();
-  const amount = +b.lim || 0;
+  const payType = budgetPayType(b);
+  const amount = payType === 'Free' ? 0 : payType === 'EMI' ? (budgetEmiAmount(b) || +b.lim || 0) : (+b.lim || 0);
   const rows = costBreakdown(b, amount, Number(S.budSplit?.workingHours?.[scope]), Number(S.budSplit?.workingDays?.[scope]));
   return rows.length ? (
-    <div className="cbd" title={`${money(amount)} ${String(b.rec || 'Monthly').toLowerCase()}, broken down`}>
+    <div className="cbd" title={`${money(amount)} ${String(payType === 'EMI' && (!b.rec || b.rec === 'One-time') ? 'monthly EMI' : b.rec || 'Monthly').toLowerCase()}, broken down`}>
       {rows.map(([l, v]) => <span key={l}><small>{l.replace('Per ', '')}</small>{fmAmt(v)}</span>)}
     </div>
   ) : null;
@@ -1674,7 +1694,8 @@ const CostBreakdown = ({ b }: { b: any }) => {
 
 // Budget › Analytics filters: [key, label, value of a budget]
 const BUD_FILTERS: [string, string, (b: any, list: (k: string) => any[]) => string][] = [
-  ['rec', '🔁 Buying frequency', (b) => b.rec || 'Monthly'],
+  ['payType', '💳 Payment type', (b) => budgetPayType(b)],
+  ['rec', '🔁 Buying frequency', (b) => (budgetPayType(b) === 'Free' ? 'Free' : b.rec || 'Monthly')],
   ['ctype', '📐 Fixed / variable', (b) => b.ctype || 'Not set'],
   ['cat', '🏷️ Category', (b, list) => (b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')],
   ['nw', '⚖️ Need / want', (b) => b.nw || 'Not set'],
@@ -1739,7 +1760,8 @@ function BudgetAnalytics({ budgets: every, biz }: { budgets: any[]; biz: string 
         <BudgetBreakdown title="🧭 Direct vs indirect" mode={chart} rows={budgetGroups(budgets, (b) => b.cdir || 'Not set')} total={total} />
         <BudgetBreakdown title="♻️ By usage recurring" mode={chart} rows={budgetGroups(budgets, (b) => b.use || 'Same as payment')} total={total} />
         <BudgetBreakdown title="📦 In stock vs out of stock" mode={chart} rows={budgetGroups(budgets, (b) => (b.stock ? 'In stock' : 'Out of stock'))} total={total} />
-        <BudgetBreakdown title="🔁 By payment recurring" mode={chart} rows={budgetGroups(budgets, (b) => b.rec || 'Monthly')} total={total} />
+        <BudgetBreakdown title="💳 By payment type" mode={chart} rows={budgetGroups(budgets, (b) => budgetPayType(b))} total={total} />
+        <BudgetBreakdown title="🔁 By payment recurring" mode={chart} rows={budgetGroups(budgets, (b) => (budgetPayType(b) === 'Free' ? 'Free' : b.rec || 'Monthly'))} total={total} />
         <BudgetBreakdown title="🏷️ By category" mode={chart} rows={budgetGroups(budgets, (b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} total={total} />
         <BudgetBreakdown title="🧩 By area" mode={chart} rows={budgetGroups(budgets, (b) => b.area || 'Not set')} total={total} />
         <BudgetBreakdown title="🔖 By tag" mode={chart} rows={budgetGroups(budgets, tagLabels, true)} total={total} />
@@ -1762,6 +1784,7 @@ function BudgetAnalytics({ budgets: every, biz }: { budgets: any[]; biz: string 
  * Quarterly (in Jan, Apr, Jul and Oct) and Yearly (in its month). A date past the month's end (e.g. 31 in June) falls on its last day.
  */
 export function buyToday(b: any, d = new Date()) {
+  if (budgetPayType(b) === 'Free') return false;
   const date = d.getDate(), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   const onDate = () => { const m = Math.round(+b.mday || 0); return m >= 1 && Math.min(m, last) === date; };
   switch (b.rec) {
@@ -1776,8 +1799,11 @@ export function buyToday(b: any, d = new Date()) {
 
 /** What a budget costs on one of its days: a weekly one's amount is spread over its days (3 × ₹50 on Mon, Tue, Thu → ₹50 a day). */
 export const amountPerDay = (b: any) => {
+  const payType = budgetPayType(b);
+  if (payType === 'Free') return 0;
+  const amt = payType === 'EMI' ? (budgetEmiAmount(b) || +b.lim || 0) : (+b.lim || 0);
   const n = b.rec === 'Weekly' ? [].concat(b.days || []).length : 0;
-  return (+b.lim || 0) / (n > 1 ? n : 1);
+  return amt / (n > 1 ? n : 1);
 };
 
 /** When a monthly / quarterly / yearly budget falls: " (on the 5th)", " (on 12 Mar)"; '' when not set. */
@@ -1825,7 +1851,7 @@ function MonthlyBudgetSheet({ rows, budgets, expenses, bought, edit }: {
   }
   const sheet = rows.map((budget) => ({
     budget,
-    planned: monthlyCost(budget),
+    planned: monthlyCost(budget, expenses),
     spent: spentByBudget.get(String(budget.id)) || 0,
   }));
   const planned = sheet.reduce((sum, row) => sum + row.planned, 0);
@@ -1835,21 +1861,25 @@ function MonthlyBudgetSheet({ rows, budgets, expenses, bought, edit }: {
       <div className="lbar">
         <label>Month <input aria-label="Budget month" type="month" value={month} onChange={(e) => { if (e.target.value) setMonth(e.target.value); }} /></label>
       </div>
-      <p className="mu">Monthly planned amounts are based on your current recurring budgets. Spending comes from expenses linked to those items in the selected month.</p>
+      <p className="mu">Monthly planned amounts are based on your current recurring and EMI budgets. Spending comes from expenses linked to those items in the selected month.</p>
       <div className="tw">
         <table aria-label="Monthly budget sheet">
           <thead><tr>{['Budget item', 'Payment recurring', 'Planned per month', 'Spent this month', 'Remaining'].map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
-          <tbody>{sheet.map(({ budget, planned, spent }) => (
-            <tr key={budget.id}>
-              <th scope="row">{edit ? (
-                <button type="button" className="lk" title="Edit budget item" onClick={() => edit(budget)}>{budget.name || 'Untitled budget item'}</button>
-              ) : budget.name || 'Untitled budget item'}{bought(budget)}</th>
-              <td>{budget.rec || 'Monthly'}</td>
-              <td>{moneyFine(planned)}</td>
-              <td>{moneyFine(spent)}</td>
-              <td>{moneyFine(planned - spent)}</td>
-            </tr>
-          ))}</tbody>
+          <tbody>{sheet.map(({ budget, planned, spent }) => {
+            const payType = budgetPayType(budget);
+            const recLabel = payType === 'Free' ? 'Free' : payType === 'EMI' ? `EMI (${budget.rec && budget.rec !== 'One-time' ? budget.rec : 'Monthly'})` : (budget.rec || 'Monthly');
+            return (
+              <tr key={budget.id}>
+                <th scope="row">{edit ? (
+                  <button type="button" className="lk" title="Edit budget item" onClick={() => edit(budget)}>{budget.name || 'Untitled budget item'}</button>
+                ) : budget.name || 'Untitled budget item'}{bought(budget)}</th>
+                <td>{recLabel}</td>
+                <td>{moneyFine(planned)}</td>
+                <td>{moneyFine(spent)}</td>
+                <td>{moneyFine(planned - spent)}</td>
+              </tr>
+            );
+          })}</tbody>
           <tfoot><tr><th scope="row" colSpan={2}>Total</th><td>{moneyFine(planned)}</td><td>{moneyFine(spent)}</td><td>{moneyFine(planned - spent)}</td></tr></tfoot>
         </table>
       </div>
@@ -1964,13 +1994,13 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
     patch('bud', r.id, { hab: id, ...(habBudgetPatch(r, { name: r.name, ...habitFromBudget(r, h) }) || {}) });
   };
   // 🔗 Same item as: a personal and a work budget for one thing (e.g. Phone recharge) share these details
-  const TWIN_KEYS = ['name', 'photo', 'sw', 'rec', 'use', 'useDays', 'days', 'ymon', 'mday', 'nw', 'kind', 'material', 'color', 'season', 'ideal', 'min', 'cur', 'merch'];
+  const TWIN_KEYS = ['name', 'photo', 'sw', 'payType', 'emiTotal', 'emiAmount', 'rec', 'use', 'useDays', 'days', 'ymon', 'mday', 'nw', 'kind', 'material', 'color', 'season', 'ideal', 'min', 'cur', 'merch'];
   // the minimum (cheapest) ~ ideal (best product) price, e.g. ₹349 ~ ₹429
   // the version picked at each price, where one is named
   // its name and 🔗 its link (a product page), either or both
-  const versions = (r: any): [string, string, any, string][] => ([['🎯 Ideal', r.idealName, r.ideal, r.idealUrl], ['🛒 Current', r.curName, r.cur, r.curUrl], ['🔻 Minimum', r.minName, r.min, r.minUrl]] as [string, string, any, string][]).filter(([, n, , u]) => String(n || '').trim() || String(u || '').trim());
+  const versions = (r: any): [string, string, any, string][] => (budgetPayType(r) === 'Free' ? [] : ([['🎯 Ideal', r.idealName, r.ideal, r.idealUrl], ['🛒 Current', r.curName, r.cur, r.curUrl], ['🔻 Minimum', r.minName, r.min, r.minUrl]] as [string, string, any, string][]).filter(([, n, , u]) => String(n || '').trim() || String(u || '').trim()));
   const versionText = (n: string, u: string) => <>{String(n || '').trim() ? <LinkText text={n} /> : null}{String(u || '').trim() ? <>{String(n || '').trim() ? ' ' : null}<a href={String(u).trim()} target="_blank" rel="noopener noreferrer" title={String(u).trim()} onClick={(e) => e.stopPropagation()}>{String(n || '').trim() ? '🔗' : '🔗 Link'}</a></> : null}</>;
-  const priceRange = (r: any) => [+r.min, +r.ideal].filter(Boolean).map(money).filter((v, i, a) => a.indexOf(v) === i).join(' ~ ');
+  const priceRange = (r: any) => (budgetPayType(r) === 'Free' ? '' : [+r.min, +r.ideal].filter(Boolean).map(money).filter((v, i, a) => a.indexOf(v) === i).join(' ~ '));
   const twinRoot = (r: any) => String(r.twin && String(r.twin) !== String(r.id) ? r.twin : r.id);
   const twinsOf = (r: any) => list('bud').filter((x: any) => x.id !== r.id && (twinRoot(x) === twinRoot(r) || String(x.id) === twinRoot(r)));
   const twinSync = async (before: any, r: any) => {
@@ -1979,7 +2009,12 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
     if (r.twin && src?.twin && String(src.twin) !== String(r.id)) { patch('bud', r.id, { twin: src.twin }); r = { ...r, twin: src.twin }; }
     if (!r.twin && !twinsOf(r).length) return;
     const shared = (from: any) => Object.fromEntries(TWIN_KEYS.map((k) => [k, from[k] ?? '']));
-    const total = (x: any, s: any) => (+x.qty && budPrice(s) ? { lim: String(+x.qty * budPrice(s)) } : {});
+    const total = (x: any, s: any) => {
+      if (budgetPayType(s) === 'Free') return { lim: 0 };
+      if (+x.qty && budPrice(s)) return { lim: String(+x.qty * budPrice(s)) };
+      const emiSum = budgetEmiTotalAmount(s);
+      return emiSum ? { lim: String(emiSum) } : {};
+    };
     // just linked (or moved to another item): it takes that item's details; otherwise its details go to the others
     const joined = r.twin && String(r.twin) !== String(before?.twin || '');
     const from = joined ? list('bud').find((x: any) => String(x.id) === twinRoot(r)) : r;
@@ -2000,15 +2035,23 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
     setKey('bud', list('bud').map((r: any) => { if (!inBiz(r, id)) return r; const lim = variableLim(r, count(r)); return lim === null || lim === +r.lim ? r : { ...r, lim }; }));
   };
   // what it comes to at the current price: for all its quantity, and customers on a variable cost
-  const totalCurrent = (r: any) => (budPrice(r) ? variableLim(r, customersOf(r)) ?? bothLim(r) ?? (+r.qty || 1) * budPrice(r) : 0);
+  const totalCurrent = (r: any) => {
+    const payType = budgetPayType(r);
+    if (payType === 'Free') return 0;
+    if (budPrice(r)) return variableLim(r, customersOf(r)) ?? bothLim(r) ?? (+r.qty || 1) * budPrice(r);
+    return payType === 'EMI' ? budgetEmiTotalAmount(r) : 0;
+  };
   const currentCostRates = new WeakMap<object, Map<string, number>>();
   const currentCostColumns = BUDGET_COST_COLUMNS.map((label) => ({
     l: label,
     cell: (b: any) => {
-      if (!+b.cur) return null;
+      const payType = budgetPayType(b);
+      if (payType === 'Free') return null;
+      const base = payType === 'EMI' ? budgetEmiAmount(b) : (+b.cur ? totalCurrent(b) : 0);
+      if (!base) return null;
       let rates = currentCostRates.get(b);
       if (!rates) {
-        rates = new Map(costBreakdown(b, totalCurrent(b), Number(S.budSplit?.workingHours?.[scope]), Number(S.budSplit?.workingDays?.[scope])));
+        rates = new Map(costBreakdown(b, base, Number(S.budSplit?.workingHours?.[scope]), Number(S.budSplit?.workingDays?.[scope])));
         currentCostRates.set(b, rates);
       }
       const amount = rates.get(label);
@@ -2019,12 +2062,15 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
     const lim = variableLim(r, customersOf(r)) ?? bothLim(r);
     if (lim !== null && lim !== +r.lim) patch('bud', r.id, { lim });
   };
-  // items saved with no current price had no total: it's now worked out from halfway between their minimum and ideal
+  // items saved with no current price had no total: it's now worked out from halfway between their minimum and ideal (or EMI plan)
   useEffect(() => {
     if (editorOnly) return;
     list('bud').forEach((r: any) => {
-      if (+r.cur || +r.lim || !budPrice(r)) return;
-      const lim = variableLim(r, customersOf(r)) ?? bothLim(r) ?? Math.round((+r.qty || 1) * budPrice(r) * 100) / 100;
+      if (budgetPayType(r) === 'Free') return;
+      if (+r.cur || +r.lim) return;
+      const lim = budPrice(r)
+        ? (variableLim(r, customersOf(r)) ?? bothLim(r) ?? Math.round((+r.qty || 1) * budPrice(r) * 100) / 100)
+        : budgetEmiTotalAmount(r);
       if (lim) patch('bud', r.id, { lim });
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2033,6 +2079,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
   // (and budgets marked for a business before "Related to" existed open as Work, so editing keeps their business)
   const prepBud = (r: any) => {
     let x = r.hab && r.isHab === undefined ? { ...r, isHab: true } : r;
+    if (!x.payType) x = { ...x, payType: budgetPayType(x) };
     if (bizIds(x).length && !x.share) x = { ...x, share: 'Work' };
     // Bags saved before Budget had a parent field already record membership in What's inside.
     if (!x.inBag) {
@@ -2103,7 +2150,9 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
   const venLogo = (m: string) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === String(m).trim().toLowerCase())?.logo;
   const card = (b: any) => {
     const u = usage(b);
+    const payType = budgetPayType(b);
     const emi = budgetEmi(b, exps);
+    const limit = payType === 'Free' ? 0 : (+b.lim || budgetEmiTotalAmount(b));
     // the budget's own photo, else the logo of the software it's linked to
     const sw = b.sw ? list('sw').find((x: any) => String(x.id) === String(b.sw)) : null;
     const pic = b.photo || sw?.photo;
@@ -2119,11 +2168,11 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
       ...(b.baseUnit ? [['📏 Base unit', unitText(b.baseQty, b.baseUnit)] as [string, ReactNode]] : []),
       ...(b.buyUnit ? [['🛒 Purchase unit', buyUnitText(b)] as [string, ReactNode]] : []),
       // 🧾 one purchase unit's price: purchase unit value × current price
-      ...(+b.buyQty && +b.cur ? [['🧾 Purchase price', <>{money(+b.buyQty * +b.cur)} <small className="mu">{+b.buyQty} × {money(+b.cur)}{b.buyUnit ? ` a ${b.buyUnit}` : ''}</small></>] as [string, ReactNode]] : []),
+      ...(payType !== 'Free' && +b.buyQty && +b.cur ? [['🧾 Purchase price', <>{money(+b.buyQty * +b.cur)} <small className="mu">{+b.buyQty} × {money(+b.cur)}{b.buyUnit ? ` a ${b.buyUnit}` : ''}</small></>] as [string, ReactNode]] : []),
       ...(+b.qty > 1 || (b.share === 'Both' && +b.qtyWork) ? [['🔢 Qty', b.share === 'Both' && +b.qtyWork ? `👤 ${+b.qty || 0} + 💼 ${+b.qtyWork}` : b.qty] as [string, ReactNode]] : []),
       ...(variableLim(b, customersOf(b)) !== null ? [['👥 Per customer', money(budPrice(b) * (b.share === 'Both' && +b.qtyWork ? +b.qtyWork : +b.qty || 1))] as [string, ReactNode], ['👥 Active customers', customersOf(b)] as [string, ReactNode]] : []),
       ...(costPerUse(b) ? [[`♻️ Per use (${String(b.use).toLowerCase()})`, fmAmt(costPerUse(b))] as [string, ReactNode]] : []),
-      ...(b.rec === 'Weekly' && [].concat(b.days || []).length > 1 && +b.lim ? [['🛒 Each day', money(amountPerDay(b))] as [string, ReactNode]] : []),
+      ...(payType !== 'Free' && b.rec === 'Weekly' && [].concat(b.days || []).length > 1 && +b.lim ? [['🛒 Each day', money(amountPerDay(b))] as [string, ReactNode]] : []),
     ];
     return (
       <>
@@ -2139,7 +2188,8 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
           {b.important ? <span className="tag" title="Important">📌 Important</span> : null}
           {b.urgent ? <span className="tag" title="Urgent">🚨 Urgent</span> : null}
           {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}
-          <span className="tag">{when}</span>
+          <span className="tag" data-pay-type={payType}>{payType === 'Free' ? '🆓 Free' : payType === 'EMI' ? '💳 EMI' : '💵 Cash'}</span>
+          {payType !== 'Free' ? <span className="tag">{when}</span> : null}
           {b.ctype ? <span className="tag" data-cost-type={b.ctype}>{b.ctype}</span> : null}
           {b.cdir ? <span className="tag">{b.cdir}</span> : null}
           {b.kind ? <span className="tag">{b.kind}</span> : null}
@@ -2147,7 +2197,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
           {b.use ? <span className="tag">Used {String(b.use).toLowerCase()}</span> : null}
         </div>
         <div className="bc-money">
-          {+b.lim ? <b>{money(b.lim)}</b> : <span className="mu">No amount set</span>}
+          {payType === 'Free' ? <b>Free</b> : limit ? <b>{money(limit)}</b> : <span className="mu">No amount set</span>}
           {u.s ? <small className="mu">{money(u.s)} spent {u.label}</small> : null}
         </div>
         {/* 👪 Car: what's ever been spent on it with its child items (Car washing, Dashcam…) */}
@@ -2211,7 +2261,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
   // 🛒 Buy today: today's budgets against the money in the bank (fixed and recurring deposits left out, as they can't be spent today)
   const spendable = list('bank').filter((x: any) => !/deposit/i.test(String(x.atype || ''))).reduce((a: number, x: any) => a + (+x.bal || 0), 0);
   const activeBiz = tabBiz(list);
-  const dueToday = buds.filter((b: any) => !b.arch && !bizIds(b).length && buyToday(b)).reduce((a: number, b: any) => a + amountPerDay(b), 0);
+  const dueToday = buds.filter((b: any) => !b.arch && !bizIds(b).length && buyToday(b) && (budgetEmi(b, exps)?.left ?? 1) > 0).reduce((a: number, b: any) => a + amountPerDay(b), 0);
   const gap = spendable - dueToday;
   const todayMoney = (
     <div className={'card buyt ' + (gap < 0 ? 'short' : 'ok')} role="status">
@@ -2319,13 +2369,27 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
         ] : []),
         // 🔁 in every tab (Personal and a business's): a card per how often it's paid — one-time, monthly, yearly…
         { label: 'By payment recurring', ic: '🔁', render: (rows: any[], act: any) => (
-          <GroupedCards k="bud" rows={rows} none="Not set"
-            groupOf={(r) => r.rec || 'Monthly'}
-            groupLabel={(g, items) => `${({ 'One-time': '1️⃣', Daily: '📆', Weekly: '🗓️', Monthly: '🌙', Quarterly: '🔂', Yearly: '🎂', 'Every 5 years': '⏳' } as Record<string, string>)[g] || '🔁'} ${g} (${money(items.reduce((total, item) => total + totalCurrent(item), 0))})`}
+          <GroupedCards k="bud" rows={rows} none="Free"
+            groupOf={(r) => (budgetPayType(r) === 'Free' ? '' : r.rec || 'Monthly')}
+            groupLabel={(g, items) => `${({ 'One-time': '1️⃣', Daily: '📆', Weekly: '🗓️', Monthly: '🌙', Quarterly: '🔂', Yearly: '🎂', 'Every 5 years': '⏳', Free: '🆓' } as Record<string, string>)[g] || '🔁'} ${g} (${money(items.reduce((total, item) => total + totalCurrent(item), 0))})`}
             extraGroups={RECUR} groupOrder={RECUR}
             onOpen={(r) => openBudget(r, act.edit)}
             // ✋ dragged into another card, an item is paid that often instead
-            onMove={(r, g) => patch('bud', r.id, { rec: g === 'Not set' ? 'Monthly' : g, edited: new Date().toISOString() })}
+            onMove={(r, g) => patch('bud', r.id, g === 'Free'
+              ? { payType: 'Free', rec: '', lim: 0, min: '', cur: '', ideal: '', emiTotal: '', emiAmount: '', edited: new Date().toISOString() }
+              : { ...(budgetPayType(r) === 'Free' ? { payType: 'Cash' } : {}), rec: g === 'Not set' ? 'Monthly' : g, edited: new Date().toISOString() })}
+            img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}{bought(r)}</>} onReorder={reorderBud} />
+        ) },
+        // 💳 by how it's paid: Cash, Free or EMI
+        { label: 'By payment type', ic: '💳', render: (rows: any[], act: any) => (
+          <GroupedCards k="bud" rows={rows} none="Cash"
+            groupOf={(r) => budgetPayType(r)}
+            groupLabel={(g, items) => `${({ Cash: '💵', Free: '🆓', EMI: '💳' } as Record<string, string>)[g] || '💳'} ${g} (${money(items.reduce((total, item) => total + totalCurrent(item), 0))})`}
+            extraGroups={['Cash', 'Free', 'EMI']} groupOrder={['Cash', 'Free', 'EMI']}
+            onOpen={(r) => openBudget(r, act.edit)}
+            onMove={(r, g) => patch('bud', r.id, g === 'Free'
+              ? { payType: 'Free', min: '', cur: '', ideal: '', lim: 0, buyPrice: '', minName: '', minUrl: '', minBrand: [], curName: '', curUrl: '', curBrand: [], idealName: '', idealUrl: '', idealBrand: [], ctype: '', cdir: '', emiTotal: '', emiAmount: '', rec: '', days: [], mday: '', ymon: '', due: '', edited: new Date().toISOString() }
+              : { payType: g, ...(g === 'Cash' ? { emiTotal: '', emiAmount: '' } : {}), ...(!r.rec ? { rec: 'Monthly' } : {}), edited: new Date().toISOString() })}
             img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}{bought(r)}</>} onReorder={reorderBud} />
         ) },
       ]}
@@ -2336,14 +2400,14 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
       noAdd={editorOnly || archived}
-      filter={(r) => !editorOnly && !!r.arch === archived && inBudTab(r, biz) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
+      filter={(r) => !editorOnly && !!r.arch === archived && inBudTab(r, biz) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || (buyToday(r) && (budgetEmi(r, exps)?.left ?? 1) > 0))}
       editable
       duplicable
       reorderable={asap && 'asapOrder'}
       dupReset={{ asapOrder: null, twin: '', hab: '', isHab: false, log: {} }}
       photoInTitle
       confirmDelete="budget"
-      defaults={{ rec: mode === 'today' ? 'Daily' : 'Monthly', qty: '1', ...(asap ? { important: 'on', urgent: 'on' } : {}), ...(biz && biz !== '*' ? { biz, share: 'Work' } : {}) }}
+      defaults={{ payType: 'Cash', rec: mode === 'today' ? 'Daily' : 'Monthly', qty: '1', ...(asap ? { important: 'on', urgent: 'on' } : {}), ...(biz && biz !== '*' ? { biz, share: 'Work' } : {}) }}
       card={card}
       fieldTotals={{
         // how many items are listed (filters included), under the Name heading
@@ -2357,7 +2421,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
         ['Showing', `${rows.length} item${rows.length === 1 ? '' : 's'}`],
         ['Price range', priceRange({ min: rows.reduce((a: number, r: any) => a + (+r.min || 0), 0), ideal: rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0) }) || '—'],
         ['Total current price', money(rows.reduce((a: number, r: any) => a + totalCurrent(r), 0))],
-        ['Total amount', <>{money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0))}<small className="ftile-sub">{money(Math.round(rows.reduce((a: number, r: any) => a + monthlyCost(r), 0)))} per month</small></>],
+        ['Total amount', <>{money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0))}<small className="ftile-sub">{money(Math.round(rows.reduce((a: number, r: any) => a + monthlyCost(r, exps), 0)))} per month</small></>],
       ]}
       tableHide={[
         'important', 'urgent', 'merch', 'buyQty', 'buyQtyWork', 'baseQty',
@@ -2366,7 +2430,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
         ...(scope === 'work' ? ['nw', 'gender', 'inBag'] : []),
       ]}
       tableHideExtras={['Book value', 'Size', 'Versions', 'When', ...(scope === 'work' ? ['In bag'] : [])]}
-      tableOrder={['name', 'brands', 'merch', 'rec', 'use', 'qty', 'buyQty', 'buyQtyWork', 'buyUnit', 'Purchase price', 'baseQty', 'baseUnit', 'Qty for work', 'Price range', 'min', 'cur', 'ideal', 'Cost per use', 'lim', ...BUDGET_COST_COLUMNS, 'emiLeft', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
+      tableOrder={['name', 'brands', 'merch', 'payType', 'rec', 'use', 'qty', 'buyQty', 'buyQtyWork', 'buyUnit', 'Purchase price', 'baseQty', 'baseUnit', 'Qty for work', 'Price range', 'min', 'cur', 'ideal', 'Cost per use', 'lim', ...BUDGET_COST_COLUMNS, 'emiLeft', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
       extra={[
         // 🏭 a fixed asset's worth now (cost less depreciation so far)
         ...(list('bud').some(isAsset) ? [{ l: 'Book value', ic: '🏭', cell: (r: any) => { if (!isAsset(r)) return null; const d = depreciation(r); return <span title={`Cost ${money(d.cost)} · ${d.pct}% depreciated${d.perMonth ? ` · ${money(d.perMonth)} a month` : ''}`}><b>{money(d.book)}</b> <span className="mu">· {d.pct}% down</span></span>; } }] : []),
@@ -2378,7 +2442,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
         { l: 'Versions', ic: '🏷️', after: 'cur', cell: (r) => (versions(r).length ? versions(r).map(([l, n, , u]) => <div key={l}>{l.split(' ')[0]} {versionText(n, u)}</div>) : null) },
         { l: 'Price range', ic: '💰', after: 'qty', cell: (r) => priceRange(r) || null, total: (rows) => priceRange({ min: rows.reduce((a: number, r: any) => a + (+r.min || 0), 0), ideal: rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0) }) },
         // when a weekly / monthly / quarterly / yearly budget falls
-        { l: 'When', ic: '📅', after: 'rec', cell: (r) => (r.rec === 'Weekly' && [].concat(r.days || []).length ? [].concat(r.days).map((d: string) => d.slice(0, 3)).join(', ') : budgetWhen(r).replace(/^ \(|\)$/g, '') || null) },
+        { l: 'When', ic: '📅', after: 'rec', cell: (r) => (budgetPayType(r) === 'Free' ? null : r.rec === 'Weekly' && [].concat(r.days || []).length ? [].concat(r.days).map((d: string) => d.slice(0, 3)).join(', ') : budgetWhen(r).replace(/^ \(|\)$/g, '') || null) },
         // Important / Urgent as small badges in the table, like Todo
         { l: 'Flags', ic: '🚩', after: 'nw', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">📌</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
         // the bags (Lists › Bags) this item is kept in
@@ -2390,6 +2454,25 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
       ]}
       onChange={(form, name) => {
         const el = form.elements as any;
+        if (name === 'payType') {
+          if (el.payType?.value !== 'Free' && el.rec && !el.rec.value) {
+            el.rec.value = 'Monthly';
+            el.rec.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          if (el.payType?.value !== 'EMI' && el.emiAmount) delete el.emiAmount.dataset.auto;
+        }
+        if (name === 'emiAmount' && el.emiAmount) delete el.emiAmount.dataset.auto;
+        if (el.payType?.value === 'EMI' && ['payType', 'emiTotal', 'cur', 'min', 'ideal', 'qty'].includes(name || '')) {
+          const totalInstalments = emiCount(el.emiTotal?.value);
+          const price = budPrice({ cur: el.cur?.value, min: el.min?.value, ideal: el.ideal?.value });
+          const qty = Number(el.qty?.value) || 1;
+          const totalAmount = price > 0 ? qty * price : 0;
+          if (totalInstalments > 0 && totalAmount > 0 && el.emiAmount && (!el.emiAmount.value || el.emiAmount.value === el.emiAmount.dataset.auto)) {
+            const perEmi = String(Math.round((totalAmount / totalInstalments) * 100) / 100);
+            el.emiAmount.dataset.auto = perEmi;
+            setFieldValue(el.emiAmount, perEmi);
+          }
+        }
         // ⚖️ net weight = gross − tare (unless you typed a net weight yourself)
         if ((name === 'gross' || name === 'tare') && el.wt && el.gross && el.tare) {
           const g = +el.gross.value, t = +el.tare.value, box = el.wt as HTMLInputElement;
@@ -2515,7 +2598,8 @@ function BudgetSettings() {
   const income = +v.income || 0;
   // what personal budget items already come to in a month, by Need / Want
   const mine = list('bud').filter((b: any) => !b.arch && b.share !== 'Work' && !bizIds(b).length);
-  const budgeted: Record<string, number> = { needs: sumOf(mine.filter((b: any) => b.nw === 'Need').map((b: any) => ({ a: monthlyCost(b) })), 'a'), wants: sumOf(mine.filter((b: any) => b.nw === 'Want').map((b: any) => ({ a: monthlyCost(b) })), 'a') };
+  const exps = list('exp');
+  const budgeted: Record<string, number> = { needs: sumOf(mine.filter((b: any) => b.nw === 'Need').map((b: any) => ({ a: monthlyCost(b, exps) })), 'a'), wants: sumOf(mine.filter((b: any) => b.nw === 'Want').map((b: any) => ({ a: monthlyCost(b, exps) })), 'a') };
   const save = () => {
     setKey('budSplit', {
       ...Object.fromEntries(BUD_SPLIT.map(([k]) => [k, +v[k] || 0])),
