@@ -1,4 +1,6 @@
 import { Capacitor } from '@capacitor/core';
+import { breathSession } from './breath';
+import { isSilentMedRun, medDndOn } from './medDnd';
 
 export const DND_KEYS = { mobile: 'dndMobile', web: 'dndWeb' } as const;
 type DndPlatform = keyof typeof DND_KEYS;
@@ -6,6 +8,12 @@ type DndPlatform = keyof typeof DND_KEYS;
 /** Installed mobile app and browser each use their own setting, falling back to the old shared setting. */
 export function dndOn(prof: any, platform: DndPlatform = Capacitor.isNativePlatform() ? 'mobile' : 'web') {
   return (prof?.[DND_KEYS[platform]] ?? prof?.dnd) === 'on';
+}
+
+/** Effective reminder state, including temporary quiet during Silent Meditation on the web. */
+export function remindersQuiet(prof: any, run: { start?: string; task?: string } | null | undefined) {
+  return dndOn(prof) || (!Capacitor.isNativePlatform() && medDndOn(prof)
+    && (breathSession.silent || (!!run?.start && isSilentMedRun(run))));
 }
 
 export function dndPatch(target: DndPlatform | 'all', on: boolean) {

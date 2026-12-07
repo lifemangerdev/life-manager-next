@@ -64,3 +64,57 @@ it('👤 clicking a contact opens its page: details, notes, and 💬 comments yo
   await act(async () => { (sec.querySelector('form') as HTMLFormElement).requestSubmit(); });
   expect(patches.at(-1)[2].comments.map((c: any) => c.text)).toEqual(['Wants a bulk discount']);
 });
+
+it('writes a contact notes sheet from a named template while keeping existing notes', async () => {
+  const { ContactPage } = await import('@/components/pages/people');
+  data.contactNoteTemplates = [{ id: 51, name: 'Meeting notes', def: true, html: '<h3>Name</h3><p><br></p><h3>Next steps</h3><p><br></p>' }];
+  const person = data.con[0];
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(ContactPage, { contact: person, onClose: () => {} })));
+    const sheet = host.querySelector('.person-notes')!;
+    const click = async (text: string) => act(async () => [...sheet.querySelectorAll('button')].find((button) => button.textContent?.includes(text))!.click());
+    await click('Add notes sheet');
+    const editor = sheet.querySelector<HTMLElement>('[aria-label="Notes sheet"]')!;
+    expect(editor.querySelector('p')?.textContent).toBe('Ms Customer');
+    expect(editor.textContent).toContain('Next steps');
+    editor.insertAdjacentHTML('beforeend', '<p>Send the proposal</p>');
+    await click('Save notes');
+    expect(patches.at(-1)).toEqual(['con', person.id, expect.objectContaining({
+      notesTemplate: '51', notesHtml: expect.stringContaining('<p>Send the proposal</p>'),
+    })]);
+    expect(sheet.textContent).toContain('Send the proposal');
+    expect(host.textContent).toContain('Orders every Friday');
+  } finally {
+    delete data.contactNoteTemplates;
+    delete person.notesTemplate;
+    delete person.notesHtml;
+    delete person.edited;
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it('opens notes from a Figure and uses the separate Figure templates', async () => {
+  const { NotMet } = await import('@/components/pages/people');
+  data.nm = [{ id: 61, name: 'Asha Rao' }];
+  data.figureNoteTemplates = [{ id: 62, name: 'Biography', def: true, html: '<h3>Name</h3><p></p><h3>What I learned</h3><p></p>' }];
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(NotMet)));
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Notes for Asha Rao"]')!.click());
+    const editor = host.querySelector<HTMLElement>('[aria-label="Notes sheet"]')!;
+    expect(editor.textContent).toContain('Asha Rao');
+    expect(editor.textContent).toContain('What I learned');
+    editor.insertAdjacentHTML('beforeend', '<p>Read her first book</p>');
+    await act(async () => [...host.querySelectorAll('button')].find((button) => button.textContent === 'Save notes')!.click());
+    expect(patches.at(-1)).toEqual(['nm', 61, expect.objectContaining({ notesTemplate: '62', notesHtml: expect.stringContaining('Read her first book') })]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    delete data.nm;
+    delete data.figureNoteTemplates;
+  }
+});

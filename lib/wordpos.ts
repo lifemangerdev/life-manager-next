@@ -25,9 +25,15 @@ export function guessPos(text: string): string {
 /** Parts of speech for rows that have none, a batch at a time so the page stays usable: id → part of speech. */
 export async function posFor(rows: { id: any; word?: string }[], stopped: () => boolean = () => false) {
   const out = new Map<any, string>();
-  for (let i = 0; i < rows.length && !stopped(); i += 300) {
-    rows.slice(i, i + 300).forEach((r) => out.set(r.id, guessPos(String(r.word || ''))));
-    await new Promise((res) => setTimeout(res, 0));
+  let next = 0;
+  while (next < rows.length && !stopped()) {
+    // Yield before the first batch as well, so the browser can paint the list.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const deadline = performance.now() + 8;
+    while (next < rows.length && !stopped() && performance.now() < deadline) {
+      const row = rows[next++];
+      out.set(row.id, guessPos(String(row.word || '')));
+    }
   }
   return out;
 }

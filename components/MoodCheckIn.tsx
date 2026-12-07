@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { releasePopup, takePopup } from '@/lib/popupTurn';
 import { MOODS } from '@/lib/config';
-import { dndOn } from '@/lib/dnd';
+import { remindersQuiet } from '@/lib/dnd';
 import { useStore } from '@/lib/store';
 import { today } from '@/lib/util';
 
@@ -30,14 +30,14 @@ export function MoodCheckIn() {
   const [note, setNote] = useState('');
   const rows = list('mood');
   // the latest data, read by the timer without restarting it on every change
-  const live = useRef({ rows, prof: S.prof });
-  live.current = { rows, prof: S.prof };
+  const live = useRef({ rows, prof: S.prof, run: S.ttRun });
+  live.current = { rows, prof: S.prof, run: S.ttRun };
   useEffect(() => {
     if (!every) return;
     const check = () => {
-      const now = new Date(), { rows, prof } = live.current;
+      const now = new Date(), { rows, prof, run } = live.current;
       const lastLogged = rows.reduce((a: number, r: any) => Math.max(a, Date.parse(r.created || `${r.date}T${r.time || '12:00'}`) || 0), 0);
-      if (!dndOn(prof) && moodDue(now, every, lastLogged, +read(ASKED) || 0, +read(SNOOZE) || 0) && takePopup('mood')) { write(ASKED, String(now.getTime())); setOpen(true); }
+      if (!remindersQuiet(prof, run) && moodDue(now, every, lastLogged, +read(ASKED) || 0, +read(SNOOZE) || 0) && takePopup('mood')) { write(ASKED, String(now.getTime())); setOpen(true); }
     };
     const first = setTimeout(check, 20000);
     const t = setInterval(check, 60000);

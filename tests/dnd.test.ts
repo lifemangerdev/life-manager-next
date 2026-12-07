@@ -62,3 +62,18 @@ it('the timer rings with its own sound, leaving the others alone', async () => {
   expect(ringSound([{ sound: 'chime' }], prof)).toBe('chime');
   expect(ringSound([{ up: true }], { alarmSound: 'pop' })).toBe('pop');
 });
+
+it('temporarily quiets web reminders during a Silent Meditation timer', async () => {
+  const { remindersQuiet } = await import('@/lib/dnd');
+  const run = { start: at('09:55').toISOString(), plan: 5, task: '🤫 Silent meditation' };
+  const prof = { dndWeb: 'off' };
+  expect(remindersQuiet(prof, run)).toBe(true);
+  expect(dndOn(prof, 'web')).toBe(false);
+  expect(remindersQuiet(prof, null)).toBe(false);
+  expect(remindersQuiet({ dndWeb: 'on' }, null)).toBe(true);
+  expect(remindersQuiet({ ...prof, medDnd: 'off' }, run)).toBe(false);
+  expect(remindersQuiet(prof, { ...run, task: 'Om meditation' })).toBe(false);
+  const quiet = await show(prof, run);
+  expect(quiet.textContent).not.toContain('Call bank');
+  expect(quiet.textContent).toContain('Silent meditation');
+});

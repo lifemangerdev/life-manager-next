@@ -2,13 +2,12 @@
 import { isSchRun, isSchSubRun, schPlanMins } from '@/lib/timerCore';
 import { holdMic } from '@/lib/speech';
 import { breathSession } from '@/lib/breath';
-import { dndOn } from '@/lib/dnd';
+import { remindersQuiet } from '@/lib/dnd';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { fmtTime, ld } from '@/lib/util';
 import { NavCtx } from '@/lib/navigation';
-import { activeSched, eventOccursOn, habArchived, habDueOn, occursOn, remOn } from './pages/planner';
-import { onDay, skippedOn } from '@/lib/schedDay';
+import { eventOccursOn, habArchived, habDueOn, remOn, scheduleReminderOn, scheduleReminderRows } from './pages/planner';
 import { ALARM_SOUND_NAMES, C, rowScope } from '@/lib/config';
 import { schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer } from './pages/timer';
 import { firstName, setCloudVoice, speak, spokenFor, stopSpeaking, unlockSpeech, withName, setVoicePrefs } from '@/lib/speak';
@@ -19,6 +18,8 @@ const RUN_KEY = 'ttRun'; // the running timer (Time Tracker)
 
 // `up`: the timer's planned duration is over (rather than something starting soon)
 // `tt`: a time entry (added with a start and a duration) whose duration is over, rather than the running timer
+const scheduleReminderSources = new Set(['sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'workScheduleActivity']);
+
 type Pop = { key: string; name: string; from: string; to?: string; tab: string; sub: string; up?: boolean; tt?: number; sound?: string; work?: boolean; src?: [string, any] }; // work: rings with the 💼 work sound; src: [list, row] it's for, to time it
 // an activity's "Reminder sound" (its label) → the sound's id
 const soundId = (label?: string) => ALARM_SOUND_NAMES.find(([, l]) => l === label)?.[0];
@@ -159,7 +160,7 @@ export function Reminders() {
   const profRef = useRef<any>(prof);
   profRef.current = prof;
   const on = (S.prof || {}).reminders !== 'off';
-  const quietNow = dndOn(prof);
+  const quietNow = remindersQuiet(prof, S[RUN_KEY]);
   const rawLead = (S.prof || {}).remLead;
   const lead = rawLead === undefined || rawLead === '' || Number.isNaN(+rawLead) ? LEAD : Math.max(0, Math.min(120, Math.round(+rawLead)));
   const runRef = useRef<any>(null);
@@ -181,8 +182,15 @@ export function Reminders() {
     const check = () => {
       const now = new Date(), day = ld(now), nowM = now.getHours() * 60 + now.getMinutes();
       // 🔕 do not disturb: reminders stay silent and any open one closes; the timer still rings
-      const quiet = dndOn(profRef.current);
-      if (quiet) setPops((cur) => (cur.some((p) => !p.up) ? cur.filter((p) => p.up) : cur));
+      const quiet = remindersQuiet(profRef.current, runRef.current);
+      const keep = (pop: Pop) => {
+        if (pop.up) return true;
+        if (quiet || !on) return false;
+        const [key, row] = pop.src || [];
+        return !key || !row || !scheduleReminderSources.has(key)
+          || scheduleReminderOn(profRef.current, row, key === 'workScheduleActivity');
+      };
+      setPops((cur) => cur.every(keep) ? cur : cur.filter(keep));
       const due = new Map<string, Pop>();
       const soon = (from: string, name: string, to: string | undefined, tab: string, sub: string, sound?: string, work?: boolean, src?: [string, any]) => {
         const [h, m] = String(from).split(':').map(Number);
@@ -191,16 +199,13 @@ export function Reminders() {
         const key = `${from}|${String(name).trim().toLowerCase()}`;
         if (!due.has(key)) due.set(key, { key, name, from, to, tab, sub, sound, work, src });
       };
-      // 📅 today's schedule (the ideal activities on today, at today's own times, without the ones removed for today), and habits
-      // each one on or off in Settings › Reminders
-      // 🗓️ the ideal schedule that's on (✨ early morning or 🦉 night owl, ⚙️ Schedule › Settings)
-      ([['sch', 'title', 'sched', 'week'], [activeSched(profRef.current), 'title', 'sched', 'ideal'], ['hab', 'name', 'habits', 'x']] as ['sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'hab', string, string, string][]).filter(([k]) => remOn(profRef.current, k)).forEach(([k, nf, tab, sub]) =>
-        listRef.current(k).filter((x: any) => !((k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs' || k === 'schos') && skippedOn(x, day))).map((x: any) => (k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs' || k === 'schos' ? onDay(x, day) : x)).forEach((x: any) => {
-          if (!x.from || !x[nf] || !(k === 'hab' ? habDueOn(x, day, listRef.current('hab')) : occursOn(x, day))) return;
-          if (k === 'hab' && habArchived(x, listRef.current('hab'))) return; // paused
-          soon(x.from, x[nf], x.to, tab, sub, k === 'hab' ? profRef.current.alarmSoundHab || undefined : soundId(x.sound), rowScope(C[k], x) === 'work', [k, x]); // 🎯 habits: one sound for all (Settings)
-        })
-      );
+      scheduleReminderRows(listRef.current, profRef.current, day).forEach(({ k, row }) => {
+        soon(row.from, row.title, row.to, 'sched', k === 'workScheduleActivity' ? 'both' : 'ideal', soundId(row.sound), k === 'workScheduleActivity' || rowScope(C[k], row) === 'work', [k, row]);
+      });
+      if (remOn(profRef.current, 'hab')) listRef.current('hab').forEach((x: any) => {
+        if (!x.from || !x.name || !habDueOn(x, day, listRef.current('hab')) || habArchived(x, listRef.current('hab'))) return;
+        soon(x.from, x.name, x.to, 'habits', 'x', profRef.current.alarmSoundHab || undefined, rowScope(C.hab, x) === 'work', ['hab', x]);
+      });
       // tasks due today that aren't done, at their start time (else their due time)
       if (remOn(profRef.current, 'todo')) listRef.current('todo').forEach((x: any) => {
         const at = x.from || x.dueT;
@@ -250,7 +255,7 @@ export function Reminders() {
     check();
     const i = setInterval(check, 15000);
     return () => clearInterval(i);
-  }, [on, lead, quietNow]);
+  }, [on, lead, quietNow, prof.remSchi, prof.remSchedulePersonal, prof.remScheduleWork]);
 
   // the alarm sounds while any reminder is open, until its pop-up is clicked
   const ringing = pops.length > 0, timeUp = pops.some((p) => p.up);
@@ -310,7 +315,7 @@ export function Reminders() {
     const [k, x] = p.src || ['', null];
     if (k === 'hab' && x) return startTimerForHabit(x, run, add, setKey);
     if (k === 'todo' && x) return startTimerForTodo(x, run, add, setKey);
-    if ((k === 'sch' || k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs' || k === 'schos') && x) return startTimerFor(p.name, x.cat || 'Other', schLink(k, x), run, add, setKey, schPlanMins(x));
+    if ((k === 'sch' || k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs' || k === 'schos' || k === 'workScheduleActivity') && x) return startTimerFor(p.name, x.cat || 'Other', schLink(k, x), run, add, setKey, schPlanMins(x));
     startTimerFor(p.name, x?.cat || 'Other', '', run, add, setKey);
   };
   // a time entry ends where it was planned to (its duration is already logged); extending moves its end and rings again then

@@ -68,11 +68,12 @@ export function MeditationDndCard() {
     <>
       <label className="row" style={{ gap: 8, alignItems: 'center' }}>
         <input type="checkbox" checked={medDndOn(p)} onChange={(e) => setKey('prof', { ...p, medDnd: e.target.checked ? 'on' : 'off' })} />
-        Turn on Do Not Disturb while I meditate (Android app)
+        Turn on Do Not Disturb while I meditate
       </label>
       <p className="mu" style={{ marginBottom: 0, fontSize: 13 }}>
-        While a 🧘 meditation is open (Breath, Om or Silent) or the ⏱️ timer runs a meditation, the phone goes to Do Not Disturb (your own DND exceptions apply); when it ends, the phone goes back to how it was.
-        {access === false ? null : access === null ? ' Works in the Android app.' : ' ✓ Allowed.'}
+        On the web, Silent Meditation pauses Life Manager reminders until the session or timer ends. The timer bell still plays.
+        On Android, meditation temporarily turns on the phone’s Do Not Disturb mode.
+        {access === true ? ' ✓ Android access allowed.' : null}
       </p>
       {access === false && medDndOn(p) ? (
         <p style={{ margin: '8px 0 0' }}>⚠️ Android needs your OK first: <button type="button" className="btn" onClick={dndRequest}>🔕 Allow Do Not Disturb access</button> <span className="mu" style={{ fontSize: 13 }}>then turn on Life Manager in the list.</span></p>

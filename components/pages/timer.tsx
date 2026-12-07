@@ -10,6 +10,8 @@ import { daysAgo, fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { Chips, Crud, Hint, SearchPick, setFieldValue } from '../Crud';
 import { MeditationDndNudge } from '../MeditationDnd';
+import { chime } from '@/lib/countdown';
+import { isSilentMedRun } from '@/lib/medDnd';
 import { BELL, breathAt, BREATH, breathSession, medLeft, MedStep, OM, roundSecs, SILENT } from '@/lib/breath';
 import { useUsage } from '@/lib/usage';
 import { MacAppUsage } from '../MacAppUsage';
@@ -241,13 +243,21 @@ function BreathView({ kind, endAt, onEnd, onClose }: { kind: MedKind; endAt: num
   live.current = { endAt, onEnd, onClose };
   useEffect(() => {
     breathSession.on = true;
+    breathSession.silent = silent;
     let bell: AudioBuffer | null = null, breaths: GainNode | null = null, finished = false, shut: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
       finished = true;
       setEnded(true);
       live.current.onEnd();
       if (ac && breaths) { breaths.gain.setValueAtTime(1, ac.currentTime); breaths.gain.linearRampToValueAtTime(0, ac.currentTime + 1); }
-      if (ac && bell) { const src = ac.createBufferSource(); src.buffer = bell; src.connect(ac.destination); src.start(); }
+      if (ac && bell) {
+        const src = ac.createBufferSource();
+        src.buffer = bell;
+        src.connect(ac.destination);
+        src.start();
+      } else if (ac && silent) {
+        chime(ac);
+      }
       shut = setTimeout(() => live.current.onClose(), ((bell?.duration || 0) + 1) * 1000);
     };
     const Ctx = window.AudioContext || (window as any).webkitAudioContext;
@@ -292,7 +302,7 @@ function BreathView({ kind, endAt, onEnd, onClose }: { kind: MedKind; endAt: num
       queue();
       timer = setInterval(queue, 3000);
     })().catch(() => setMuted(true));
-    return () => { gone = true; breathSession.on = false; clearInterval(clock); clearInterval(timer); clearTimeout(shut); ac?.close().catch(() => {}); };
+    return () => { gone = true; breathSession.on = false; breathSession.silent = false; clearInterval(clock); clearInterval(timer); clearTimeout(shut); ac?.close().catch(() => {}); };
   }, []);
   return createPortal(
     <div className={'tt-focus tt-breath' + (om ? ' tt-om' : '')} role="dialog" aria-modal="true" aria-label={title}>
@@ -327,32 +337,36 @@ function Meditations() {
   const run = S[RUN_KEY];
   const latest = useRef(run);
   latest.current = run;
-  // a timer already past its end has rung; it doesn't end a new session
-  const endOf = (r: any) => { const end = r && +r.plan > 0 ? new Date(r.start).getTime() + r.plan * 60000 : 0; return end > Date.now() ? end : null; };
-  // the timer this session goes with: leaving the screen, or its end, stops and saves it. A timer with no set length just keeps running
-  const tied = useRef(false);
+  const deadline = run && +run.plan > 0 ? Date.parse(run.start) + run.plan * 60_000 : 0;
+  const upcomingEnd = deadline > Date.now() ? deadline : null;
+  // Keep the same timer tied to the session even after its deadline has passed.
+  const tied = useRef<string | null>(null);
   const open = (kind: MedKind) => {
     document.documentElement.requestFullscreen?.().catch(() => {});
-    tied.current = !!endOf(run) || (!run && +mins > 0);
+    tied.current = upcomingEnd ? run.start : null;
     if (!run && +mins > 0) {
       const spirit = prodCatNames(list(PROD_CATS_KEY)).find((c: string) => /spirit/i.test(c));
       const start = new Date().toISOString();
+      tied.current = start;
       try { localStorage.setItem(MED_HERE, start); } catch {}
       setKey(RUN_KEY, { task: `${MEDS[kind].ic} ${MEDS[kind].title}`, todoId: '', cat: spirit || 'Other', work: '', plan: +mins, med: true, start });
     }
     setOn(kind);
   };
-  const endOwn = () => { if (tied.current && latest.current) stopTimer(latest.current, add, setKey); tied.current = false; };
+  const endOwn = () => {
+    if (tied.current && latest.current?.start === tied.current) stopTimer(latest.current, add, setKey);
+    tied.current = null;
+  };
   // a reload or crash left this device's session timer going, with no screen to end it
   useEffect(() => {
-    try { if (run?.med && localStorage.getItem(MED_HERE) === run.start) stopTimer(run, add, setKey); } catch {}
+    try { if (run?.med && !isSilentMedRun(run) && localStorage.getItem(MED_HERE) === run.start) stopTimer(run, add, setKey); } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
     <div className="tt-med">
       {run ? null : <label>⏱️ For how long? (min)<input type="number" min="1" inputMode="numeric" placeholder="Optional" value={mins} onChange={(e) => setMins(e.target.value)} /></label>}
-      {(Object.keys(MEDS) as MedKind[]).map((k) => <button key={k} type="button" className="fclear" title={MEDS[k].tip} onClick={() => open(k)}>{MEDS[k].ic} {MEDS[k].title}{endOf(run) ? ' until the timer ends' : ''}</button>)}
-      {on ? <BreathView kind={on} endAt={endOf(run)} onEnd={endOwn} onClose={() => { endOwn(); setOn(null); }} /> : null}
+      {(Object.keys(MEDS) as MedKind[]).map((k) => <button key={k} type="button" className="fclear" title={MEDS[k].tip} onClick={() => open(k)}>{MEDS[k].ic} {MEDS[k].title}{upcomingEnd ? ' until the timer ends' : ''}</button>)}
+      {on ? <BreathView kind={on} endAt={tied.current && tied.current === run?.start ? deadline : null} onEnd={endOwn} onClose={() => { endOwn(); setOn(null); }} /> : null}
     </div>
     <MeditationDndNudge />
     </>
@@ -441,7 +455,7 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
     return (
       <div className={'card tt-run on' + (compact ? ' compact' : '')}>
         <div>
-          <div className="mu" style={{ fontSize: 13 }}>⏺ {compact ? 'Time tracker running' : 'Tracking'} {inWork ? (run.wcat ? ` · ${wcatIcon(every, run.wcat) || '🧩'} ${run.wcat}` : '') : ` · ${prodLabel(every(PROD_CATS_KEY), run.cat)}`} · since {fmtTime(hhmm(new Date(run.start)))}{+run.plan > 0 ? (secs >= run.plan * 60 ? ` · ⏰ ${run.plan} min are up` : ` · ⏱️ ${fmtDur(Math.ceil((run.plan * 60 - secs) / 60))} left of ${run.plan} min`) : ''}</div>
+          <div className="mu" style={{ fontSize: 13 }}>⏺ {compact ? 'Time Logger running' : 'Tracking'} {inWork ? (run.wcat ? ` · ${wcatIcon(every, run.wcat) || '🧩'} ${run.wcat}` : '') : ` · ${prodLabel(every(PROD_CATS_KEY), run.cat)}`} · since {fmtTime(hhmm(new Date(run.start)))}{+run.plan > 0 ? (secs >= run.plan * 60 ? ` · ⏰ ${run.plan} min are up` : ` · ⏱️ ${fmtDur(Math.ceil((run.plan * 60 - secs) / 60))} left of ${run.plan} min`) : ''}</div>
           <div className="tt-task">{run.task}</div>
         </div>
         <div className="tt-clock" aria-live="off">{clock}</div>
@@ -667,7 +681,7 @@ export function TimeTracker() {
   const todayMins = list('tt').filter((r: any) => r.date === today()).reduce((a: number, r: any) => a + minsOf(r), 0);
   return (
     <Tabbed
-      label="Time Tracker"
+      label="Time Logger"
       analytics={<TimeAnalytics />}
       more={[['📅 Today', <TimeDay key="t" day={today()} />], ['⏪ Yesterday', <TimeDay key="y" day={daysAgo(1)} />], ['📱 App usage', <AppUsage key="app" />]]}
       main={
@@ -770,7 +784,7 @@ export function TimeDay({ day, inJournal }: { day: string; inJournal?: boolean }
   const label = (b: { r: any }) => String(b.r.task || 'Untitled');
   const tagOf = (r: any) => (inWork ? r.wcat || r.cat || '' : r.cat || '');
   const tracked = blocks.reduce((a, b) => a + (b.e - b.s), 0) + untimed.reduce((a: number, r: any) => a + minsOf(r), 0);
-  if (!blocks.length && !untimed.length) return inJournal ? null : <Empty>Nothing tracked {isToday ? 'today yet — start the timer on the Time Tracker tab' : day === daysAgo(1) ? 'yesterday' : `on ${fmtDate(day)}`}.</Empty>;
+  if (!blocks.length && !untimed.length) return inJournal ? null : <Empty>Nothing tracked {isToday ? 'today yet — start the timer on the Time Logger tab' : day === daysAgo(1) ? 'yesterday' : `on ${fmtDate(day)}`}.</Empty>;
   const first = blocks.length ? Math.min(...blocks.map((b) => b.s)) : 0, last = blocks.length ? Math.max(...blocks.map((b) => b.e)) : 0;
   // the gaps nobody tracked, between the first start and the last end
   const gaps: [number, number][] = [];

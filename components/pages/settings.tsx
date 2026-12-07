@@ -1,11 +1,12 @@
 'use client';
+import { DAY_HORIZON, DEFAULT_HORIZON_STARTS, dayHorizonStarts, horizonLabel, validHorizon } from '@/lib/dayHorizon';
 import { locStatus } from '../LocationTracker';
 import { HealthConnectCard } from '../HealthConnectTab';
 import { MeditationDndCard } from '../MeditationDnd';
 import { Recovery } from '../Recovery';
 import { ChangeEvent, FormEvent, Fragment, useContext, useEffect, useRef, useState } from 'react';
 import { SUB_SEP } from '@/lib/categories';
-import { COUNTRY_CODES, CURRENCIES, Field, FONTS, LANGUAGES, MONTH_NAMES, REL_CATS_KEY, relPath, relSideOf, THEMES } from '@/lib/config';
+import { COUNTRY_CODES, CURRENCIES, Field, FONTS, LANGUAGES, MONTH_NAMES, NAV, REL_CATS_KEY, relPath, relSideOf, THEMES } from '@/lib/config';
 import { backupDB, useStore } from '@/lib/store';
 import { seasonGaps, seasonList, seasonOf } from '@/lib/seasons';
 import { phoneEmail, supabase } from '@/lib/supabase';
@@ -31,6 +32,7 @@ import { BusinessProfiles } from '../BusinessProfile';
 import { useScope } from '@/lib/scope';
 import { activeSched, remOn, REM_KEYS, type RemKind } from './planner';
 import { APP_LANGS } from '@/lib/i18n';
+import { startupTabRoute } from '@/lib/slug';
 
 const TIME_ZONES = (() => {
   const intl = Intl as typeof Intl & { supportedValuesOf?: (key: 'timeZone') => string[] };
@@ -657,6 +659,48 @@ function DefaultLocation() {
   );
 }
 
+function DayHorizonSettings() {
+  const { S, patchProfile, readOnly } = useStore();
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [message, setMessage] = useState('');
+  const starts = draft ?? dayHorizonStarts(S.prof?.dayHorizon);
+  const change = (index: number, value: string) => {
+    setDraft(starts.map((time, i) => i === index ? value : time));
+    setMessage('');
+  };
+  const save = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!validHorizon(starts)) {
+      setMessage('Set six distinct times in the order shown, covering one full day.');
+      return;
+    }
+    patchProfile({ dayHorizon: starts });
+    setDraft(null);
+    setMessage('Day horizon saved.');
+  };
+  return <Card title="Day horizon">
+    <p className="mu">These ranges are shared by Habit Tracker, Schedule, and Meal time type. Each period ends when the next one starts.</p>
+    <form onSubmit={save}>
+      <div className="tw"><table>
+        <thead><tr><th scope="col">Period</th><th scope="col">From</th><th scope="col">To</th></tr></thead>
+        <tbody>{DAY_HORIZON.map((period, i) => {
+          const next = (i + 1) % DAY_HORIZON.length;
+          return <tr key={period.key}>
+            <th scope="row">{horizonLabel(period)}</th>
+            <td><input type="time" aria-label={`${period.label} from`} value={starts[i]} required disabled={readOnly} onChange={(event) => change(i, event.target.value)} /></td>
+            <td><input type="time" aria-label={`${period.label} to`} value={starts[next]} required disabled={readOnly} onChange={(event) => change(next, event.target.value)} /></td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+      <div className="lbar">
+        <button type="submit" className="btn" disabled={readOnly || !draft}>Save day horizon</button>
+        <button type="button" className="fclear" disabled={readOnly} onClick={() => { setDraft([...DEFAULT_HORIZON_STARTS]); setMessage(''); }}>Restore defaults</button>
+      </div>
+      {message ? <p role="status">{message}</p> : null}
+    </form>
+  </Card>;
+}
+
 export function Settings() {
   const [modePick, setModePick] = useState<string | null>(null);
   const { S, setKey, patchProfile, replaceAll, logout, syncedAt } = useStore();
@@ -731,6 +775,21 @@ export function Settings() {
           <Card title="Optional tools">
             <p className="mu">Choose which tools appear in the app. Turning one off keeps your data and sharing links.</p>
             {([['ask', 'Ask AI'], ['cast', 'Cast to another screen']] as const).map(([key, label]) => <label className="fcheck" key={key}><input type="checkbox" role="switch" checked={p.tools?.[key] !== false} onChange={(e) => setKey('prof', { ...p, tools: { ...(p.tools || {}), [key]: e.target.checked } })} /><span>{label}</span></label>)}
+          </Card>
+          <DayHorizonSettings />
+          <Card title="Startup">
+            <label>
+              Open this tab on startup
+              <select value={startupTabRoute(p.startupTab) ? p.startupTab : 'home:x'}
+                onChange={(event) => patchProfile({ startupTab: event.target.value })}>
+                {NAV.map((section) => section.subs.length === 1
+                  ? <option key={section.k} value={`${section.k}:${section.subs[0].k}`}>{section.t}</option>
+                  : <optgroup key={section.k} label={section.t}>
+                    {section.subs.map((page) => <option key={page.k} value={`${section.k}:${page.k}`}>{page.t}</option>)}
+                  </optgroup>)}
+              </select>
+            </label>
+            <p className="mu">Used when you open the app in a new session.</p>
           </Card>
           <Card title="Appearance">
             <form onSubmit={saveLook}>
@@ -882,7 +941,7 @@ export function Settings() {
               </label>
               <button className="btn">Save</button>
             </form>
-            <p className="mu" style={{ marginBottom: 0 }}>Date and time formats apply throughout the app. The selected time zone is used for Journal auto-creation at 4:01 AM; other dates and times continue to use your device’s local time. Date boxes in forms follow your browser’s own format.</p>
+            <p className="mu" style={{ marginBottom: 0 }}>Date and time formats apply throughout the app. The selected time zone is used for Journal auto-creation at 3:30 a.m.; other dates and times continue to use your device’s local time. Date boxes in forms follow your browser’s own format.</p>
           </Card>
           <Card title="🌦️ Weather">
             <WeatherLocation />

@@ -15,7 +15,7 @@ it('a task’s time horizon follows its due date', () => {
   expect(horizonFor('2031-06-01', t)).toBe('5 years');
   expect(horizonFor('2035-01-01', t)).toBe('10 years');
   expect(horizonFor('2050-01-01', t)).toBe('Lifetime');
-  for (const h of ['1 day', '1 week', '1 month', '1 quarter', '1 year', '3 years', '5 years', '10 years', 'Lifetime']) expect(C.todo.f.find((f) => f.n === 'horizon')!.o).toContain(h);
+  for (const h of ['1 hour', '1 day', '1 week', '1 month', '1 quarter', '1 year', '3 years', '5 years', '10 years', 'Lifetime']) expect(C.todo.f.find((f) => f.n === 'horizon')!.o).toContain(h);
 });
 it('💭 Reason, why? is asked in Main', () => {
   expect(C.todo.sections![0][1]).toContain('why');

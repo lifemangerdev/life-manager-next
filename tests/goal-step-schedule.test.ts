@@ -20,6 +20,7 @@ it('saves and edits a subtask schedule from a goal and shows it in Calendar', as
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as any;
   const { Crud } = await import('@/components/Crud');
   const { Calendar } = await import('@/components/pages/planner');
+  const { GoalsOverview } = await import('@/components/pages/goals');
   const el = document.createElement('div');
   document.body.append(el);
   const root = createRoot(el);
@@ -63,6 +64,15 @@ it('saves and edits a subtask schedule from a goal and shows it in Calendar', as
 
     await act(async () => root.render(h(Calendar)));
     expect(el.querySelector('.cal')?.textContent).toMatch(/3:30\s*pm Write brief/i);
+
+    await act(async () => root.render(h(GoalsOverview, { open() {} })));
+    const todaySection = el.querySelector('section[aria-label="Today"]')!;
+    expect(todaySection.textContent).toContain('Goals (1)');
+    expect(todaySection.textContent).toContain('Write brief');
+    expect(todaySection.textContent).toContain('↳ Launch');
+    const done = todaySection.querySelector<HTMLInputElement>('input[aria-label="Mark “Write brief” completed"]')!;
+    await act(async () => { done.click(); });
+    expect(goal.steps[0]).toMatchObject({ d: true, kind: 'Goal', date: '2026-11-28' });
   } finally {
     await act(async () => root.unmount());
     el.remove();

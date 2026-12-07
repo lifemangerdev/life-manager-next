@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { RUN_KEY } from '@/lib/timerCore';
 import { chime } from '@/lib/countdown';
-import { dndOn } from '@/lib/dnd';
+import { remindersQuiet } from '@/lib/dnd';
 import { releasePopup, takePopup } from '@/lib/popupTurn';
 import { toMin } from '@/lib/water';
 
@@ -33,9 +33,9 @@ export function TimerNudge({ go }: { go?: (tab: string, sub: string) => void }) 
   const timeOf = (re: RegExp) => sched.map((r: any) => (re.test(String(r.title || '')) ? toMin(r.from) : null)).find((m: any) => m !== null) ?? null;
   const wake = timeOf(/\bwake/i) ?? toMin(S.prof?.wakeAt || '07:00')!;
   const sleep = timeOf(/\b(sleep|bed ?time|go to bed)\b/i) ?? toMin(S.prof?.sleepAt || '23:00')!;
-  const live = useRef({ wake, sleep, prof: S.prof });
-  live.current = { wake, sleep, prof: S.prof };
-  const quiet = (d: Date) => !awakeAt(minsNow(d), live.current.wake, live.current.sleep) || dndOn(live.current.prof);
+  const live = useRef({ wake, sleep, prof: S.prof, run });
+  live.current = { wake, sleep, prof: S.prof, run };
+  const quiet = (d: Date) => !awakeAt(minsNow(d), live.current.wake, live.current.sleep) || remindersQuiet(live.current.prof, live.current.run);
   // 📱 the phone's own notifications: every 5 minutes from the idle mark, for an hour (cancelled when a timer starts)
   const schedulePhone = () => {
     if (!native()) return;

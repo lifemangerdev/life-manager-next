@@ -9,13 +9,16 @@ const add = vi.fn((k: string, r: any) => rows[k].push(r));
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('what a variation shares: everything but its photo, colour and material', async () => {
+it('shares item details while keeping sizing independent', async () => {
   const { BUD_VAR_LOCK } = await import('@/lib/config');
   for (const n of ['name', 'cat', 'brands', 'ideal', 'rec']) expect(BUD_VAR_LOCK).toContain(n);
   for (const n of ['photo', 'color', 'material', 'varOf']) expect(BUD_VAR_LOCK).not.toContain(n);
+  for (const n of ['dimL', 'dimW', 'dimH', 'dimU', 'gross', 'tare', 'wt', 'wtU', 'vol', 'netVol', 'volU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork']) {
+    expect(BUD_VAR_LOCK).not.toContain(n);
+  }
 });
 
-it('↳＋ Variation asks only the photo and colour, and saves the rest from its item', async () => {
+it('↳＋ Variation saves its own sizing and shares item details', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Crud } = await import('@/components/Crud');
   const el = document.createElement('div'); document.body.append(el);
@@ -29,10 +32,15 @@ it('↳＋ Variation asks only the photo and colour, and saves the rest from its
   expect(shown).toContain('photo');
   expect(shown).toContain('color');
   expect(shown).toContain('material');
+  expect(shown).toContain('dimL');
   expect(shown).not.toContain('name');
   expect(shown).not.toContain('ideal');
-  await act(async () => { form.requestSubmit(); await new Promise((r) => setTimeout(r, 50)); });
+  await act(async () => {
+    (form.elements.namedItem('dimL') as HTMLInputElement).value = '42';
+    form.requestSubmit();
+    await new Promise((r) => setTimeout(r, 50));
+  });
   const v = add.mock.calls.map((c) => c[1]).find((r: any) => String(r.varOf) === '1')!;
   expect(v).toBeTruthy();
-  expect(v).toMatchObject({ name: 'Plain T-shirt', cat: 'Clothing', ideal: 799, rec: 'Yearly' });
+  expect(v).toMatchObject({ name: 'Plain T-shirt', cat: 'Clothing', ideal: 799, rec: 'Yearly', dimL: 42 });
 });

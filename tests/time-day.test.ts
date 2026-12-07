@@ -98,14 +98,15 @@ it('📓 sections written as bold lines or plain questions (not headings) are fi
   expect(hasSection(html, /how i felt/i)).toBe(true);
 });
 
-it('⏱️ Time Tracker is one page in the sidebar; 📱 App usage is a tab in it', async () => {
+it('⏱️ Time Logger is one page in the sidebar; 📱 App usage is a tab in it', async () => {
   const { NAV } = await import('@/lib/config');
-  expect(NAV.find((n) => n.k === 'timer')!.subs).toEqual([{ k: 'x', t: 'Time Tracker' }]);
+  expect(NAV.find((n) => n.k === 'timer')!.subs).toEqual([{ k: 'x', t: 'Time Logger' }]);
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { TimeTracker } = await import('@/components/pages/timer');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(TimeTracker)); });
-  expect([...el.querySelectorAll('.sub button')].map((b) => b.textContent)).toContain('📱 App usage');
+  const tabs = [...el.querySelectorAll('.sub button')].map((b) => b.textContent);
+  expect(tabs).toEqual(expect.arrayContaining(['Time Logger', '📱 App usage']));
 });
 
 it('🫂 Whom I met today: "Name (designation) ~ met in person / online"', async () => {

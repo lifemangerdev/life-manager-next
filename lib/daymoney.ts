@@ -9,7 +9,7 @@ const dayOf = (r: any) => String(r.date || r.created || '').slice(0, 10);
 
 export function dayMoney(date: string, l: Lists, needOrWant: (r: any) => string) {
   const inc = l.inc.filter((r) => r.date === date), exp = l.exp.filter((r) => r.date === date);
-  const taken = inc.filter((r) => r.owe || r.type === 'Bank loan');
+  const taken = inc.filter((r) => r.owe || r.type === 'Bank loan' || r.type === 'Debt');
   const earning = inc.filter((r) => r.type === 'Earning' && !taken.includes(r));
   const got = inc.filter((r) => !taken.includes(r) && !earning.includes(r));
   const cleared = exp.filter((r) => r.debt || /\b(emi|loan|debt|repay\w*)\b/i.test(about(r)));

@@ -112,6 +112,7 @@ export const valuesOf = (f: Field, r: any, list?: (key: string) => any[]): strin
   // 'links': each picked item ("ven:12"), without an amount kept after an @
   if (f.t === 'links' && f.legacyLinkNames && list) return linkedItems(f, v, list).map((item) => item.key);
   if (f.t === 'links') return ([] as any[]).concat(v).map((x) => String(x).split('@')[0]);
+  if (f.refIds && list) return f.refIds(list, v);
   if (Array.isArray(v)) return v.map(String);
   const s = String(v);
   return s.includes(' › ') ? [s, s.split(' › ')[0]] : [s];
@@ -129,7 +130,7 @@ export const exportCell = (f: Field, r: any, list: (k: string) => any[]): string
   const v = fieldVal(f, r);
   if (f.t === 'checkbox') return f.yn ? f.yn[v ? 0 : 1] : v ? 'Yes' : 'No';
   if (v === undefined || v === null || v === '') return '';
-  if (f.t === 'ref') return ([] as any[]).concat(v).map((x) => refLabel(f, list, x)).filter(Boolean).join(', ');
+  if (f.t === 'ref') return (f.refIds?.(list, v) ?? ([] as any[]).concat(v)).map((x) => refLabel(f, list, x)).filter(Boolean).join(', ');
   if (f.t === 'links' && f.legacyLinkNames) return linkedItems(f, v, list).map((item) => item.name).join(', ');
   if (f.t === 'number') return +v || 0;
   // a checklist (e.g. sub-activities): one per line, ticked ✓ / missed ✕, a sub-item indented
@@ -158,8 +159,34 @@ export function applyFilters(fields: Field[], rows: any[], flt: Record<string, s
   const q = (flt.__q || '').trim().toLowerCase();
   const nameText = nameF ? (flt.__name || '').trim() : '';
   const d = mainDate(fields);
+  const activePicks = pickFields(fields).filter((f) => flt[f.n] || (f.split && flt[f.n + SUBK]));
+  const searchFields = q ? fields.filter((f) => !SEARCH_SKIP.includes(f.t || 'text') && !f.mask) : [];
+  const stampFilters = ['__c', '__e'].filter((key) => flt[key + 'f'] || flt[key + 't']);
+  const references = new Map<Field, Map<string, any>>();
+  const extras = new Map<Field, Map<string, string>>();
+  const searchRefLabel = (f: Field, value: any) => {
+    const id = String(value);
+    if (!id) return '';
+    let extra = extras.get(f);
+    if (!extra) {
+      extra = new Map(refExtras(f, list).map(([id, label]) => [id, String(label)]));
+      extras.set(f, extra);
+    }
+    if (extra.has(id)) return extra.get(id)!;
+    let index = references.get(f);
+    if (!index) {
+      index = new Map();
+      for (const row of list(f.ref!)) {
+        if (!index.has(String(row.id))) index.set(String(row.id), row);
+      }
+      references.set(f, index);
+    }
+    const row = index.get(id);
+    return row ? String(f.rl ? f.rl(row) : row.id) : '';
+  };
+  if (!q && !nameText && !activePicks.length && !stampFilters.length && !(d && (flt.__from || flt.__to)) && !(done && flt.__done)) return rows.slice();
   return rows.filter((r) => {
-    for (const f of pickFields(fields)) {
+    for (const f of activePicks) {
       if (f.t === 'phone' && flt[f.n]) {
         const query = flt[f.n].replace(/\D/g, '');
         const number = String(fieldVal(f, r) || '');
@@ -170,9 +197,9 @@ export function applyFilters(fields: Field[], rows: any[], flt: Record<string, s
       if (f.split && flt[f.n + SUBK] && !passesPick(valuesOf(f, r, list), flt[f.n + SUBK], !!flt[NOT + f.n + SUBK])) return false;
     }
     // 🆕 added on / ✏️ edited on (from – to), on lists that offer them
-    for (const [key, at] of [['__c', stampDay(createdIso(r))], ['__e', stampDay(r.edited || createdIso(r))]] as const) {
+    for (const key of stampFilters) {
       const from = flt[key + 'f'], to = flt[key + 't'];
-      if (!from && !to) continue;
+      const at = stampDay(key === '__e' && r.edited ? r.edited : createdIso(r));
       const inside = !!at && (!from || at >= from) && (!to || at <= to);
       if (inside === !!flt[NOT + key]) return false;
     }
@@ -184,10 +211,9 @@ export function applyFilters(fields: Field[], rows: any[], flt: Record<string, s
     if (done && flt.__done) if (((flt.__done === 'done') === !!r.done) === !!flt[NOT + '__done']) return false;
     if (nameText && !nameMatches(String(fieldVal(nameF!, r) ?? ''), nameText, flt[NAME_HOW])) return false;
     if (q) {
-      const hay = fields
-        .filter((f) => !SEARCH_SKIP.includes(f.t || 'text') && !f.mask)
+      const hay = searchFields
         .map((f) => {
-          if (f.t === 'ref') return ([] as any[]).concat(r[f.n] ?? []).map((v) => refLabel(f, list, v)).join(' ');
+          if (f.t === 'ref') return ([] as any[]).concat(r[f.n] ?? []).map((v) => searchRefLabel(f, v)).join(' ');
           if (f.t === 'checklist') return checkItems(r[f.n]).map((x) => x.t).join(' ');
           if (f.t === 'links') return linkedItems(f, r[f.n], list).map((x) => x.name).join(' ');
           return [].concat(fieldVal(f, r) ?? '').join(' ');

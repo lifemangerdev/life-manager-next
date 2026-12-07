@@ -1,10 +1,11 @@
 'use client';
+import { cleanHtml } from '@/lib/cleanHtml';
 import { DEFAULT_PHOTO } from '@/lib/photoFallback';
 import { createPortal } from 'react-dom';
 import { scheduleTimerMatches, stopTimer, RUN_KEY } from '@/lib/timerCore';
 import { scheduleDayMinute } from '@/lib/shiftSchedule';
-import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ACTIVITY_USING, ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, placeTitle, PRODCAT_KEY, timeOfDay, workDefaults } from '@/lib/config';
+import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ACTIVITY_USING, ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, jobLabel, inScope, LEARNING_RESOURCES, monthlyLabel, placeTitle, PRODCAT_KEY, type RefCreateTarget, timeOfDay, workDefaults } from '@/lib/config';
 import { shortUrl, splitLinks } from '@/lib/links';
 import { goalToTodo, todoToGoal } from '@/lib/convertTask';
 import { MEAL_SLOTS } from '@/lib/meals';
@@ -17,18 +18,20 @@ import { fromCommas, DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, mone
 import { OTHER_EXPENSE_BANK } from '@/lib/bankflow';
 import { expenseGstRate, gstAmounts, productCategoryGstRates } from '@/lib/expenseGst';
 import { budgetPayType, emiCount } from '@/lib/budgetEmi';
+import { budgetAreaChanges } from '@/lib/budgetAreaSync';
 import { budgetRoleFields, linkedBudgetRole, roleBudgetFields } from '@/lib/roleBudget';
 import { placeManyIn, usePointerSort } from './PointerSort';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { isMapsLink, parseMapsLink } from '@/lib/geo';
-import { nameKey, PROD_CATS_KEY, prodCatNames, prodIcon, uniqByName } from '@/lib/categories';
+import { nameKey, PROD_CATS_KEY, prodCatNames, prodIcon, prodLabel, uniqByName } from '@/lib/categories';
 import { Cropper } from './Cropper';
 import { appLang, t } from '@/lib/i18n';
 import { registerSheet, Sheet } from '@/lib/export';
-import { CopyBtn, Empty, LinkOut, MaskCell, SelAll, SelBar, useSelection, YNToggle } from './ui';
+import { ActivityDetailView, Card, CopyBtn, Empty, LinkOut, MaskCell, Popup, SelAll, SelBar, useSelection, YNToggle } from './ui';
 import { GroupByView, groupsBy } from './crud/GroupedCards';
-import { activities, actLists, norm as actKey, SCHED_KEYS } from '@/lib/activityList';
-import { ScheduleSentence } from './ScheduleSentence';
+import { activities, activityNamed, activityRepeat, activityRepeatTargets, ACTIVITY_SCHEDULE_KEYS, actLists, budgetActivityDetails, norm as actKey, REMOVED_ACTIVITY_KEYS, SCHED_KEYS, subActivitySources, type Activity } from '@/lib/activityList';
+import { matchingSoftware, softwareNameKey, softwareVendorName } from '@/lib/software';
+import { scheduleSentencePlaces, ScheduleSentence } from './ScheduleSentence';
 import { FilterBar, type OwnView, UNASSIGNED, applyFilters, exportCell, filterCount, isHiddenBy, isUnassigned, orderColumns, valIn, refLabel, sortRows, totalLabel } from './crud/listTools';
 
 export * from './crud/GroupedCards';
@@ -107,7 +110,7 @@ const readDataUrl = (file: File) =>
 let ignorePopUntil = 0;
 
 // an item the sidebar search asked to show; the list it belongs to picks it up when it appears (or is already open)
-let pendingFind: { k: string; text: string; id?: any } | null = null;
+let pendingFind: { k: string; text: string; id?: any; intent?: 'edit' } | null = null;
 // another page asked to add to a list, e.g. Clothing › "Add clothing budget": its add form opens with these values
 let pendingAdd: { k: string; defaults: Record<string, string> } | null = null;
 export function addInList(k: string, defaults: Record<string, string>) {
@@ -118,8 +121,8 @@ export function addInList(k: string, defaults: Record<string, string>) {
 /** Whether the sidebar search is about to show an item of list `k` (a page can then open on All instead of a filter tab). */
 export const takeFindInList = (k: string) => { if (pendingFind?.k !== k) return null; const target = pendingFind; pendingFind = null; return target; };
 export const findingIn = (k: string) => pendingFind?.k === k;
-export function findInList(k: string, text: string, id?: any) {
-  pendingFind = { k, text, id };
+export function findInList(k: string, text: string, id?: any, intent?: 'edit') {
+  pendingFind = { k, text, id, intent };
   setTimeout(() => window.dispatchEvent(new Event('lm-find')), 50);
 }
 
@@ -418,7 +421,7 @@ function useSuggestions(f: Field, k: string): Sug[] {
         const name = nameKey(v);
         const docId = k === 'exp' && f.n === 'desc' && c === 'cdoc' ? String(r.id) : undefined;
         const key = docId === undefined ? name : `cdoc:${docId}`;
-        if (name && !out.has(key)) out.set(key, { v, docId, hint: f.sl ? f.sl(r, c) : label, rank: i, after: after?.(r) || undefined });
+        if (name && !out.has(key)) out.set(key, { v, docId, hint: f.sl ? f.sl(r, c) : label, rank: i, after: after?.(r, list) || undefined });
       })
     )
   );
@@ -693,7 +696,8 @@ export function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: s
     el?.addEventListener('chips:set', on);
     return () => el?.removeEventListener('chips:set', on);
   }, []);
-  const items = useSuggestions(f, k).filter((s) => !vals.some((x) => x.toLowerCase() === s.v.toLowerCase()));
+  const suggestions = useSuggestions(f, k);
+  const items = suggestions.filter((s) => !vals.some((x) => x.toLowerCase() === s.v.toLowerCase()));
   // tells the form, which can't see these as it does a box being typed in
   const first = useRef(true);
   useEffect(() => { if (first.current) { first.current = false; return; } box.current?.dispatchEvent(new CustomEvent('chips:changed', { bubbles: true, detail: f.n })); }, [vals, f.n]);
@@ -730,15 +734,17 @@ export function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: s
   const dd = useDropdown(items, q, addVal, canCreate ? (v) => !vals.some((x) => x.toLowerCase() === v.replace(hash ? /^#+/ : /^$/, '').toLowerCase()) : undefined, f.create || '', !!f.swatch, f.noCreate ? f.createAs : undefined, f.keepSuggestionsOpen);
   return (
     <div className="chips sug" ref={box} data-chips={f.n}>
-      {vals.map((v) => (
-        <span key={v} className="tag">
-          {f.swatch ? <Swatch c={v} /> : null}{hash ? '#' : ''}{v}
+      {vals.map((v) => {
+        const suggestion = suggestions.find((item) => nameKey(item.v) === nameKey(v));
+        return <span key={v} className={suggestion?.img ? 'tag withpic' : 'tag'}>
+          {suggestion?.img ? <AttImg att={suggestion.img} alt="" className="logo" /> : null}
+          {f.swatch ? <Swatch c={v} /> : null}{hash ? '#' : ''}{v}{suggestion?.after ? ` ${suggestion.after}` : ''}
           {f.qtyIn ? <label className="chip-qty" title="How many">×<input type="number" min="0.25" step="0.25" inputMode="decimal" value={qty[v] || '1'} aria-label={`How many ${v}`} onChange={(e) => setQty(v, e.target.value)} /></label> : null}
           <button type="button" aria-label={`Edit ${v}`} title={`Edit ${v}`} onClick={() => { setVals(vals.filter((x) => x !== v)); setQ(v); requestAnimationFrame(() => box.current?.querySelector<HTMLInputElement>('input:not([type="hidden"])')?.focus()); }}>✎</button>
           <button type="button" aria-label={`Remove ${v}`} title={`Remove ${v}`} onClick={() => setVals(vals.filter((x) => x !== v))}>×</button>
           <input type="hidden" name={f.n} value={v} />
-        </span>
-      ))}
+        </span>;
+      })}
       <input
         value={q}
         placeholder={f.ph}
@@ -1091,9 +1097,10 @@ function SelectBox({ f, cur }: { f: Field; cur?: any }) {
   const known = !cur || opts.some((o: any) => (typeof o === 'string' ? o === cur : o.g === cur || o.o.some((x: string) => `${o.g} › ${x}` === cur)));
   if (f.split) return <SplitSelect f={f} cur={cur} opts={opts} ic={ic} selRef={ref} key={alt ? `alt-${dep}` : 'main'} />;
   const flat = flatOptions(opts);
-  if (flat.length > LONG_LIST) {
+  const label = f.optionLabel ?? ((value: string) => value);
+  if (!f.nativeSelect && flat.length > LONG_LIST) {
     const first = f.none ? '' : flat[0]?.v ?? '';
-    const pickOpts = [...(known || !cur ? [] : [{ v: String(cur), l: String(cur) }]), ...flat.map((o) => ({ v: o.v, l: `${ic(o.v)}${o.l}` }))];
+    const pickOpts = [...(known || !cur ? [] : [{ v: String(cur), l: String(cur) }]), ...flat.map((o) => ({ v: o.v, l: `${ic(o.v)}${label(o.l)}` }))];
     return <PickField key={alt ? `alt-${dep}` : 'main'} boxRef={ref} name={f.n} label={f.l} none={f.none || 'Select…'} opts={pickOpts} initial={String(cur ?? f.default ?? first)} />;
   }
   return (
@@ -1102,7 +1109,7 @@ function SelectBox({ f, cur }: { f: Field; cur?: any }) {
       {known ? null : <option value={cur}>{cur}</option>}
       {opts.map((o: any) =>
         typeof o === 'string' ? (
-          <option key={o} value={o}>{ic(o)}{o}</option>
+          <option key={o} value={o}>{ic(o)}{label(o)}</option>
         ) : (
           <optgroup key={o.g} label={ic(o.g) + o.g}>
             {o.self ? <option value={o.g}>{ic(o.g)}{o.g} — main category</option> : null}
@@ -1169,7 +1176,8 @@ function PhoneInput({ f, initial, code: start }: { f: Field; initial: string; co
 /** A 'ref' that takes several (`many`): a tick box per row (and extra choice), e.g. the businesses a vendor serves. */
 export function RefMany({ f, initial }: { f: Field; initial: string[] }) {
   const { list } = useStore();
-  const [sel, setSel] = useState<string[]>(initial);
+  const [selection, setSel] = useState<string[]>(initial);
+  const sel = f.refIds?.(list, selection) ?? selection;
   // 👤 Me (your own contact) first, so it's always there to pick
   const own = (r: any) => f.ref === 'con' && !!r?.self;
   const rows = list(f.ref!);
@@ -1177,12 +1185,14 @@ export function RefMany({ f, initial }: { f: Field; initial: string[] }) {
     String(r.id), <span key={r.id} className="withpic">{f.rimg && r[f.rimg] ? <AttImg att={r[f.rimg]} alt="" className="logo" /> : null}{f.rl ? f.rl(r) : r.id}</span>,
   ]);
   const extras = refExtras(f, list);
-  const opts: [string, ReactNode][] = [
+  const choices: [string, ReactNode][] = [
     ...rows.filter(own).map((r: any): [string, ReactNode] => [String(r.id), `👤 ${r.name || 'Me'}`]),
     ...(f.refsFirst ? [...refs, ...extras] : [...extras, ...refs]),
   ];
+  const validIds = f.refIds ? new Set(f.refIds(list, choices.map(([id]) => id))) : null;
+  const opts = validIds ? choices.filter(([id]) => validIds.delete(id)) : choices;
   // nothing to pick yet: a search box that can ＋ create one (`addNew`), else a note
-  if (!opts.length && !(f.search && f.addNew)) return <span className="mu">{f.none || 'Nothing to pick yet'}</span>;
+  if (!opts.length && !(f.search && (f.addNew || f.addNewOptions?.length))) return <span className="mu">{f.none || 'Nothing to pick yet'}</span>;
   if (f.search) return <RefManySearch f={f} opts={opts} sel={sel} setSel={setSel} />;
   return (
     <div className="ms">
@@ -1202,29 +1212,40 @@ function MultiSearch({ f, initial, choices }: { f: Field; initial: string[]; cho
 }
 
 function RefManySearch({ f, opts, sel, setSel }: { f: Field; opts: [string, ReactNode][]; sel: string[]; setSel: (v: string[]) => void }) {
-  const { list, add } = useStore();
-  // ＋ Create (when it can add new ones): what's typed (or a name asked for) added to its list and picked
-  const nameF = (C[f.ref!]?.f || []).find((x) => !x.t || x.t === 'text' || x.t === 'combo')?.n || 'name';
-  const create = (raw: string) => {
-    const n = raw.trim();
-    if (!n || !f.addNew) return;
-    const have = list(f.ref!).find((r: any) => String(r[nameF] || '').trim().toLowerCase() === n.toLowerCase());
-    const id = have ? String(have.id) : String(Date.now());
-    if (!have) add(f.ref!, { id: +id, ...f.addNewWith, [nameF]: n, created: new Date().toISOString() });
-    if (!sel.includes(id)) setSel([...sel, id]);
-    setQ('');
-  };
+  const { list, add, readOnly } = useStore();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
-  // ＋ offered in the list only when what's typed isn't a choice already
-  const exists = (t: string) => opts.some(([, l]) => text(l).trim().toLowerCase() === t.trim().toLowerCase());
+  const createTargets = readOnly ? [] : f.addNewOptions ?? (f.addNew && f.ref
+    ? [{ ref: f.ref, noun: f.addNew, defaults: f.addNewWith }]
+    : []);
+  const nameField = (ref: string) => C[ref]?.f.find((field) => !field.t || field.t === 'text' || field.t === 'combo')?.n || 'name';
+  const existing = (ref: string, name: string) => {
+    const field = nameField(ref);
+    return list(ref).find((row) => nameKey(row[field]) === nameKey(name));
+  };
+  const create = ({ ref, defaults }: RefCreateTarget) => {
+    const name = q.trim();
+    if (!name || readOnly) return;
+    const have = existing(ref, name);
+    let id = have?.id ?? Date.now();
+    if (!have) {
+      const ids = new Set(list(ref).map((row) => String(row.id)));
+      while (ids.has(String(id))) id++;
+      add(ref, { ...defaults, id, [nameField(ref)]: name, created: new Date().toISOString() });
+    }
+    const value = ref === f.ref ? String(id) : `${ref}:${id}`;
+    if (!sel.includes(value)) pick(value);
+    else { setQ(''); setHi(0); }
+  };
   const text = (n: ReactNode): string => (typeof n === 'string' ? n : (n as any)?.props?.children ? ([] as any[]).concat((n as any).props.children).map(text).join('') : '');
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   // what's typed exactly first, then names starting with it, then the rest (in their order)
   const qq = q.trim().toLowerCase();
   const rank = (l: ReactNode) => { const t = text(l).toLowerCase().replace(/^[^\p{L}\p{N}]+/u, '').trim(); return !qq ? 0 : t === qq ? 0 : t.startsWith(qq) ? 1 : 2; };
   const found = opts.filter(([v, l]) => !sel.includes(v) && words.every((w) => text(l).toLowerCase().includes(w))).map((o, i) => [o, rank(o[1]), i] as const).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([o]) => o).slice(0, 30);
+  const createOptions = q.trim() ? createTargets.filter((target) => !existing(target.ref, q)) : [];
+  const optionCount = found.length + createOptions.length;
   const pick = (v: string) => { setSel([...sel, v]); setQ(''); setHi(0); };
   return (
     <div className="refms">
@@ -1236,18 +1257,25 @@ function RefManySearch({ f, opts, sel, setSel }: { f: Field; opts: [string, Reac
         <input type="search" value={q} placeholder={f.ph || `🔎 Search ${f.l.toLowerCase()} to add`} aria-label={`Search ${f.l}`} autoComplete="off"
           onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
           onKeyDown={(e) => {
-            if (e.key === 'ArrowDown') { e.preventDefault(); setHi(Math.min(hi + 1, found.length - 1)); }
+            if (e.key === 'ArrowDown') { e.preventDefault(); setHi(Math.max(0, Math.min(hi + 1, optionCount - 1))); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(Math.max(hi - 1, 0)); }
-            else if (e.key === 'Enter') { e.preventDefault(); if (found[hi]) pick(found[hi][0]); else if (f.addNew && q.trim()) create(q); }
+            else if (e.key === 'Enter') { e.preventDefault(); if (found[hi]) pick(found[hi][0]); else if (createOptions[hi - found.length]) create(createOptions[hi - found.length]); }
             else if (e.key === 'Escape') setOpen(false);
             else if (e.key === 'Backspace' && !q && sel.length) setSel(sel.slice(0, -1));
           }} />
-        {open && found.length ? (
+        {open && (optionCount > 0 || q) ? (
           <ul className="sug-list" role="listbox">
             {found.map(([v, l], i) => <li key={v} role="option" aria-selected={i === hi} data-season={f.n === 'season' ? v : undefined} className={i === hi ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); pick(v); }}>{l}</li>)}
-            {f.addNew && q.trim() && !exists(q) ? <li role="option" aria-selected={false} className="sug-create" onMouseDown={(e) => { e.preventDefault(); create(q); }}>＋ Create “{q.trim()}” as a new {f.addNew}</li> : null}
+            {createOptions.map((target, i) => (
+              <li key={target.ref} role="option" aria-selected={hi === found.length + i}
+                className={'sug-create' + (hi === found.length + i ? ' on' : '')}
+                onMouseDown={(e) => { e.preventDefault(); create(target); }}>
+                ＋ Create “{q.trim()}” as a new {target.noun}
+              </li>
+            ))}
+            {!optionCount ? <li className="mu">No match</li> : null}
           </ul>
-        ) : open && q && !found.length ? <ul className="sug-list">{f.addNew && !exists(q) ? <li role="option" aria-selected={false} className="sug-create" onMouseDown={(e) => { e.preventDefault(); create(q); }}>＋ Create “{q.trim()}” as a new {f.addNew}</li> : <li className="mu">No match</li>}</ul> : null}
+        ) : null}
       </div>
     </div>
   );
@@ -1300,7 +1328,10 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   // editing a row saved as "not sure" opens with the box ticked
   if (f.unsure) return <UnsureInput f={f} t={t} def={String(def)} startUnsure={defaults && f.n in defaults ? defaults[f.n] === '' : !!f.unsureFirst} />;
   if (t === 'password') return <PasswordInput name={f.n} defaultValue={def} required={isRequired(f)} placeholder={f.ph} autoComplete="new-password" generate />;
-  if (t === 'checklist') return <ChecklistInput name={f.n} initial={defaults?.[f.n]} budLink={f.budLink} subCat={f.subCat} subWhy={f.subWhy} stepSchedule={f.stepSchedule} independent={f.n === 'sub' && SCHED_KEYS.some((key) => key === k)} />;
+  if (t === 'checklist') {
+    const schedule = f.n === 'sub' && SCHED_KEYS.some((key) => key === k);
+    return <ChecklistInput name={f.n} initial={defaults?.[f.n]} budLink={f.budLink} subCat={f.subCat} subWhy={f.subWhy} stepSchedule={f.stepSchedule} independent={schedule} scheduleLayout={schedule || (f.n === 'sub' && k === 'workScheduleActivity')} />;
+  }
   if (f.n === 'notes' || f.para) return <NotesInput name={f.n} def={String(def)} ph={f.ph} />;
   const deadlineTime = ['byT', 'dueT'].includes(f.n);
   if (t === 'time' && f.opt && (deadlineTime || f.clearTime)) return (
@@ -1521,12 +1552,86 @@ export function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
 
 /* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's Sub ---------- */
 
-type CheckItem = { t: string; delegatable?: boolean; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string; n?: string; why?: string; share?: string; biz?: string[]; plc?: string[]; uses?: string[]; date?: string; time?: string; kind?: 'Goal' | 'Todo' }; // n: its notes (Lists › Activity list) // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
+type CheckItem = { t: string; delegatable?: boolean; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string; n?: string; notesHtml?: string; notesTemplate?: string; deleg?: string[]; why?: string; share?: string; biz?: string[]; plc?: string[]; room?: string; from?: string; to?: string; uses?: string[]; date?: string; time?: string; kind?: 'Goal' | 'Todo' }; // n: its notes (Lists › Activity list) // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
 /** A stored checklist; notes saved as plain text before become one unticked item per line. */
 export const checkItems = (v: any): CheckItem[] =>
   Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string')
   : typeof v === 'string' ? v.split('\n').map((t) => t.trim()).filter(Boolean).map((t) => ({ t }))
   : [];
+
+type ArchivedSubActivity = { id: string; index: number; parent?: string; date: string; items: CheckItem[] };
+
+export const scheduleSubArchive = (row: { archivedSubs?: ArchivedSubActivity[] } | undefined): ArchivedSubActivity[] =>
+  Array.isArray(row?.archivedSubs) ? row.archivedSubs : [];
+
+function subGroupEnd(items: CheckItem[], start: number) {
+  let end = start + 1;
+  while (items[end]?.s) end++;
+  return end;
+}
+
+/** Copying linked steps keeps an activity's own archived steps out of its active checklist. */
+export function scheduleStepsFor(row: any, source: unknown) {
+  const archived = new Set(scheduleSubArchive(row).flatMap((entry) => entry.items.map((item) => actKey(item.t))));
+  const items = checkItems(source);
+  if (!archived.size) return items;
+  let archivedParent = false;
+  return items.filter((item) => {
+    const isArchived = archived.has(actKey(item.t));
+    if (!item.s) archivedParent = isArchived;
+    return !archivedParent && !isArchived;
+  });
+}
+
+export function useScheduleSubArchive(k: string) {
+  const { setKey, readOnly } = useStore();
+  const change = (id: number, update: (row: any) => object | undefined) => {
+    if (readOnly || !ACTIVITY_SCHEDULE_KEYS.some((key) => key === k)) return;
+    setKey(k, (rows: any[] = []) => {
+      const at = rows.findIndex((row) => row.id === id);
+      const changes = at >= 0 ? update(rows[at]) : undefined;
+      if (!changes) return rows;
+      return rows.map((row, i) => i === at ? { ...row, ...changes, edited: new Date().toISOString() } : row);
+    });
+  };
+  const archive = (rowId: number, index: number, name: string) => {
+    const id = crypto.randomUUID();
+    const date = today();
+    change(rowId, (row) => {
+      const sub = checkItems(row.sub);
+      const item = sub[index];
+      if (item?.t !== name) return;
+      const parent = item.s ? sub.slice(0, index).reverse().find((step) => !step.s)?.t : undefined;
+      const items = sub.splice(index, item.s ? 1 : subGroupEnd(sub, index) - index);
+      return { sub, archivedSubs: [...scheduleSubArchive(row), { id, index, parent, date, items }] };
+    });
+  };
+  const restore = (rowId: number, id: string) => change(rowId, (row) => {
+    const archived = scheduleSubArchive(row);
+    const entry = archived.find((item) => item.id === id);
+    if (!entry) return;
+    const sub = checkItems(row.sub);
+    const items = entry.date === today() || row.rec === 'Once' ? entry.items : untick(entry.items);
+    const parent = entry.parent ? sub.findIndex((step) => !step.s && step.t === entry.parent) : -1;
+    let at = Math.min(entry.index, sub.length);
+    if (parent >= 0) {
+      at = Math.max(parent + 1, Math.min(at, subGroupEnd(sub, parent)));
+    } else {
+      while (sub[at]?.s) at++;
+    }
+    const restored = items.map(({ s, ...item }) => s && (parent >= 0 || items.length > 1) ? { ...item, s } : item);
+    sub.splice(at, 0, ...restored);
+    return { sub, archivedSubs: archived.filter((item) => item.id !== id) };
+  });
+  return { archive, restore };
+}
+
+export function ScheduleDepthMarker({ nested }: { nested?: boolean }) {
+  return <span className="schedule-depth-marker" aria-hidden="true">{nested ? '- -' : '-'}</span>;
+}
+
+export const checklistMinutes = (items: CheckItem[]) => items.reduce((total, item) => total + (Number(item.m) || 0), 0);
+
 /**
  * ♻️ A sub-activity typed again: the sub-steps it has elsewhere (this checklist first, then the others given), so they
  * needn't be typed twice. Matched by name, ignoring case and spaces; ticks and ✕ marks aren't copied. Empty if none.
@@ -1592,6 +1697,25 @@ export const fromBudget = (x: CheckItem, buds: any[]): CheckItem => {
   // one link: its photo; several: your own photo if you gave one, else the first of them that has a photo
   return { ...x, t, p: one ? one.photo : x.p || rs.find((r: any) => r.photo)?.photo };
 };
+function withSubActivityDetails(item: CheckItem, activity?: Activity): CheckItem {
+  if (!activity) return item;
+  return {
+    ...item,
+    p: activity.photo || item.p,
+    c: activity.cat || item.c,
+    m: item.m ?? activity.mins ?? undefined,
+    n: activity.notes || item.n,
+    notesHtml: activity.notesHtml ?? item.notesHtml,
+    notesTemplate: activity.notesTemplate ?? item.notesTemplate,
+    why: activity.why || item.why,
+    share: activity.share || item.share,
+    biz: activity.biz ?? item.biz,
+    plc: activity.plc ?? item.plc,
+    deleg: activity.deleg ?? item.deleg,
+    delegatable: activity.delegatable,
+    uses: activity.using ?? item.uses,
+  };
+}
 /** Tick or untick item i: a main item takes its sub-items with it; ticking a parent's last sub-item ticks the parent. */
 const tick = (items: CheckItem[], i: number, d: boolean, independent = false) => {
   const n = items.map((x) => ({ ...x }));
@@ -1794,8 +1918,8 @@ function DelegPick({ v, label, onSet }: { v?: string; label: string; onSet: (g: 
 const trimMins = (m: number) => String(Math.round(m * 100) / 100);
 export const fmtMinsShort = (m: number) => (m < 60 ? `${trimMins(m)}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${trimMins(m % 60)}m` : ''}`);
 
-function ChecklistInput({ name, initial, budLink, subCat, subWhy, stepSchedule, independent }: { name: string; initial: any; budLink?: boolean; subCat?: boolean; subWhy?: boolean; stepSchedule?: boolean; independent?: boolean }) {
-  const { list } = useStore();
+function ChecklistInput({ name, initial, budLink, subCat, subWhy, stepSchedule, independent, scheduleLayout }: { name: string; initial: any; budLink?: boolean; subCat?: boolean; subWhy?: boolean; stepSchedule?: boolean; independent?: boolean; scheduleLayout?: boolean }) {
+  const { S, list } = useStore();
   // 🧩 each item's own category, from the same list as its activity's (blank: the activity's)
   const cats = subCat ? prodCatNames(list(PROD_CATS_KEY)) : [];
   const buds = budLink ? linkables(list) : [];
@@ -1812,17 +1936,14 @@ function ChecklistInput({ name, initial, budLink, subCat, subWhy, stepSchedule, 
   const insert = (i: number, sub: boolean) => { const n = [...items]; n.splice(i + 1, 0, blank(sub)); setItems(n); setFocus(i + 1); };
   const [filled, setFilled] = useState('');
   // 🧩 Activity list (schedules and habits): what a sub-activity or sub-sub-activity can be linked to
-  const acts = subCat ? activities(actLists(list)) : [];
+  const removed = S[REMOVED_ACTIVITY_KEYS] || [];
+  const acts = subCat ? activities(actLists(list)).filter((activity) => !removed.includes(activity.key)) : [];
+  const sources = subCat ? subActivitySources(list, items.map((item) => item.t), removed) : new Map<string, Activity>();
   const linkAct = (i: number, key: string) => {
-    const a = acts.find((y) => y.key === key), x = items[i];
-    if (!a || !x) return;
-    const y: CheckItem = { ...x, t: a.name, own: undefined };
-    if (!y.p && a.photo) y.p = a.photo;
-    if (y.m == null && a.mins != null) y.m = a.mins;
-    if (!y.n && a.notes) y.n = a.notes;
-    if (!y.share && a.share) { y.share = a.share; y.biz = a.biz; }
-    if (!y.plc?.length && a.plc?.length) y.plc = a.plc;
-    if (!y.uses?.length && a.using?.length) y.uses = a.using;
+    const found = acts.find((activity) => activity.key === key), x = items[i];
+    if (!found || !x) return;
+    const a = subActivitySources(list, [found.name], removed).get(key) ?? found;
+    const y = withSubActivityDetails({ ...x, t: a.name, own: undefined }, a);
     const n = [...items]; n[i] = y;
     // a sub-activity (not a sub-sub one) brings that activity's steps, unless it has its own already
     const kids = !x.s && !items[i + 1]?.s ? activitySteps(a.name, [...list('schi'), ...list('sch')], items, i) : [];
@@ -1904,7 +2025,7 @@ function ChecklistInput({ name, initial, budLink, subCat, subWhy, stepSchedule, 
             </span>
           ) : null);
   return (
-    <div className="chk-ed">
+    <div className={scheduleLayout ? "chk-ed chk-schedule-editor" : "chk-ed"}>
       <input type="hidden" name={name} value={saved.length ? JSON.stringify(saved) : ''} />
       {filled ? <p className="mu chk-filled" role="status" style={{ fontSize: 12, margin: '0 0 6px' }}>{filled} <button type="button" className="fclear" onClick={() => setFilled("")} aria-label="Dismiss">✕</button></p> : null}
       {askDel !== null && items[askDel] ? createPortal(
@@ -1918,7 +2039,10 @@ function ChecklistInput({ name, initial, budLink, subCat, subWhy, stepSchedule, 
             </div>
           </div>
         </div>, document.body) : null}
-      {items.map((x, i) => (
+      {items.map((x, i) => {
+        const source = sources.get(actKey(x.t));
+        const shown = withSubActivityDetails(fromBudget(x, buds), source);
+        return (
         <div
           key={i}
           className={'chk-row' + (x.s ? ' sub' : '') + (dragI === i ? ' dragging' : '') + (overI === i && dragI !== i ? ' dragover' : '')}
@@ -1928,6 +2052,7 @@ function ChecklistInput({ name, initial, budLink, subCat, subWhy, stepSchedule, 
           <span className="draghd" draggable title="Drag to move" aria-hidden="true"
             onDragStart={(e) => { setDragI(i); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); }}
             onDragEnd={() => { setDragI(null); setOverI(null); }}>⠿</span>
+          {scheduleLayout ? <ScheduleDepthMarker nested={!!x.s} /> : null}
           <input type="checkbox" checked={!!x.d} onChange={(e) => setItems(tick(items, i, e.target.checked, independent))} aria-label={`Done: ${x.t || 'item'}`} />
           <textarea
             className="chk-txt"
@@ -1952,8 +2077,8 @@ function ChecklistInput({ name, initial, budLink, subCat, subWhy, stepSchedule, 
           {/* the item's tools: on the same line when there's room, else wrapped under its name */}
           <span className="chk-tl">
           {/* ⏱️ how long it takes, in minutes */}
-          <input type="text" inputMode="decimal" className="chk-min" value={x.m ?? ''} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value)) set(i, { m: e.target.value === '' ? undefined : (e.target.value as any) }); }} placeholder="min" title="Duration (minutes)" aria-label={`Minutes for ${x.t || 'item'}`} />
-          {budIdsOf(x).length === 1 ? (fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null) : <CheckPhoto p={x.p} onSet={(p) => set(i, { p })} />}
+          <input type="text" inputMode="decimal" className="chk-min" value={shown.m ?? ''} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value)) set(i, { m: e.target.value === '' ? undefined : (e.target.value as any) }); }} placeholder="min" title="Duration (minutes)" aria-label={`Minutes for ${x.t || 'item'}`} />
+          {source?.photo || budIdsOf(x).length === 1 ? (shown.p ? <AttImg att={shown.p} alt="" className="logo" /> : null) : <CheckPhoto p={x.p} onSet={(p) => set(i, { p })} />}
           {/* 💰 budget items it uses: one (e.g. Socks) gives it that item's name and photo; several (e.g. Toothbrush, Toothpaste) keep its own name */}
           {budIdsOf(x).length > 1 ? null : buds_(x, i)}
           {subCat && acts.length ? (
@@ -1963,9 +2088,9 @@ function ChecklistInput({ name, initial, budLink, subCat, subWhy, stepSchedule, 
               onPick={(k) => { if (k) linkAct(i, k); }} />
           ) : null}
           {subCat ? (
-            <select className={'chk-cat' + (x.c ? ' set' : '')} value={x.c || ''} title="Category (blank: the activity's)" aria-label={`Category of ${x.t || 'item'}`} onChange={(e) => set(i, { c: e.target.value || undefined })}>
+            <select className={'chk-cat' + (shown.c ? ' set' : '')} value={shown.c || ''} disabled={!!source?.cat} title="Category (blank: the activity's)" aria-label={`Category of ${x.t || 'item'}`} onChange={(e) => set(i, { c: e.target.value || undefined })}>
               <option value="">🧩 Activity's category</option>
-              {[...new Set([...cats, ...(x.c ? [x.c] : [])])].map((cv) => <option key={cv} value={cv}>{prodIcon(list(PROD_CATS_KEY), cv) || '🧩'} {cv}</option>)}
+              {[...new Set([...cats, ...(shown.c ? [shown.c] : [])])].map((cv) => <option key={cv} value={cv}>{prodIcon(list(PROD_CATS_KEY), cv) || '🧩'} {cv}</option>)}
             </select>
           ) : null}
           {/* 🤝 delegated to a contact or a vendor, like a task */}
@@ -1998,7 +2123,8 @@ function ChecklistInput({ name, initial, budLink, subCat, subWhy, stepSchedule, 
           ) : null}
           {budIdsOf(x).length > 1 ? buds_(x, i, true) : null}
         </div>
-      ))}
+        );
+      })}
       <div className="chk-add">
         <button type="button" className="fclear" onClick={() => insert(items.length - 1, false)}>＋ Add item</button>
         <span className="mu">Enter: next item · Shift + Enter: new line · Tab: sub-item · Shift + Tab: back out · drag ⠿ or Alt + ↑ / ↓: move</span>
@@ -2116,6 +2242,46 @@ export const foldAll = (keys: string[], fold: boolean) => {
   const all = readFolded().filter((x) => !keys.some((k) => x === k || x.startsWith(k + ':')));
   writeFolded(fold ? [...all, ...keys] : all);
 };
+type ScheduleFoldDefault = 'collapse' | 'expand';
+const ScheduleFoldContext = createContext<{
+  is: (key: string) => boolean;
+  set: (keys: string[], folded: boolean, includeChildren?: boolean) => void;
+} | null>(null);
+
+export function ScheduleFoldProvider({ preference, children }: { preference: unknown; children: ReactNode }) {
+  const mode: ScheduleFoldDefault | undefined = preference === 'collapse' || preference === 'expand' ? preference : undefined;
+  const [state, setState] = useState<{ mode?: ScheduleFoldDefault; overrides: Record<string, boolean> }>({ mode, overrides: {} });
+  if (state.mode !== mode) setState({ mode, overrides: {} });
+  const folding = mode ? {
+    is: (key: string) => state.overrides[key] ?? (mode === 'collapse' && !key.includes(':')),
+    set: (keys: string[], folded: boolean, includeChildren = false) => setState((current) => {
+      const overrides = { ...current.overrides };
+      if (includeChildren) {
+        for (const key of Object.keys(overrides)) {
+          if (keys.some((parent) => key.startsWith(parent + ':'))) delete overrides[key];
+        }
+      }
+      for (const key of keys) overrides[key] = folded;
+      return { ...current, overrides };
+    }),
+  } : null;
+  return <ScheduleFoldContext.Provider value={folding}>{children}</ScheduleFoldContext.Provider>;
+}
+
+export const useScheduleFoldPreference = () => useContext(ScheduleFoldContext);
+
+export function useScheduleFolded(key?: string | boolean, schedule = true) {
+  const preference = useScheduleFoldPreference();
+  const selected = schedule ? preference : null;
+  const legacy = useFolded(selected ? undefined : key);
+  const is = (value: string) => selected ? !!key && selected.is(value) : legacy.is(value);
+  return {
+    is,
+    flip: (value: string) => selected ? selected.set([value], !is(value)) : legacy.flip(value),
+    all: (keys: string[], folded: boolean) => selected ? selected.set(keys, folded, true) : foldAll(keys, folded),
+  };
+}
+
 /** ⊟ Collapse all / ⊞ Expand all for a view's group cards (these fold keys). */
 export function FoldAllBar({ keys }: { keys: string[] }) {
   if (keys.length < 2) return null;
@@ -2146,27 +2312,147 @@ function SubTimer({ r, x }: { r: any; x: { t: string; c?: string } }) {
   );
 }
 
+const ActivityListEditPopup = lazy(() => import('./pages/activities').then((module) => ({ default: module.ActivityListEditPopup })));
+
+function ScheduleSubActivityEditPopup({ name, onClose }: { name: string; onClose: () => void }) {
+  return createPortal(
+    <div className="schedule-sub-editor" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === 'Escape') onClose();
+      }}>
+      <Suspense fallback={<Popup title="Edit activity" onClose={onClose}><p>Loading…</p></Popup>}>
+        <ActivityListEditPopup name={name} onClose={onClose} />
+      </Suspense>
+    </div>, document.body);
+}
+
+export function ScheduleSubActivityEditButton({ name }: { name: string }) {
+  const { readOnly } = useStore();
+  const [editing, setEditing] = useState(false);
+  return name.trim() && !readOnly ? <>
+    <button type="button" className="x schedule-sub-edit" title="Edit in Activity List" aria-label={`Edit ${name} in Activity List`}
+      onClick={(event) => { event.stopPropagation(); setEditing(true); }}
+      onKeyDown={(event) => event.stopPropagation()}>✏️</button>
+    {editing ? <ScheduleSubActivityEditPopup name={name} onClose={() => setEditing(false)} /> : null}
+  </> : null;
+}
+
+export function ScheduleSubActivityPage({ item, parent, onClose, onArchive }: { item: CheckItem; parent?: string; onClose: () => void; onArchive?: () => void }) {
+  const { S, list, readOnly } = useStore();
+  const [editing, setEditing] = useState(false);
+  const budget = budIdsOf(item).length ? linkables(list) : [];
+  const key = actKey(item.t);
+  const removed: string[] = S[REMOVED_ACTIVITY_KEYS] || [];
+  const source = subActivitySources(list, [item.t], removed).get(key);
+  const details = withSubActivityDetails(fromBudget(item, budget), source);
+  const { t, p } = details;
+  const place = placeTitle(list, details.plc);
+  const assignee = delegName(list, details.g || details.deleg);
+  const using = linkedItems(ACTIVITY_USING, details.uses, list).map((entry) => entry.name);
+  const businesses = details.biz?.map((id) => {
+    if (id === '*') return 'All businesses & jobs';
+    if (id.startsWith('wk:')) {
+      const job = list('wk').find((entry) => String(entry.id) === id.slice(3));
+      return job ? jobLabel(job) : '';
+    }
+    return list('biz').find((entry) => String(entry.id) === id.replace(/^biz:/, ''))?.name;
+  }).filter(Boolean).join(', ');
+  const linkedBudget = budIdsOf(item).map((id) => budget.find((entry) => String(entry.id) === id)?.name).filter(Boolean);
+  const activityNotes = !removed.includes(key) && (!details.n || details.notesHtml === undefined)
+    ? activityNamed(actLists(list), key) : undefined;
+  const budgetIds = budIdsOf(item);
+  const budgetNotes = budgetIds.length === 1
+    ? list('bud').find((entry) => String(entry.id) === budgetIds[0])?.notes
+    : '';
+  const descriptions = [...new Set([item.n, details.n || activityNotes?.notes || budgetNotes]
+    .map((note) => String(note ?? '').trim()).filter(Boolean))];
+  const rebirthNotes = cleanHtml(details.notesHtml ?? activityNotes?.notesHtml ?? '').trim();
+  const facts: [string, ReactNode][] = [
+    ['Duration', Number(details.m) > 0 ? fmtMinsShort(Number(details.m)) : null],
+    ['Category', details.c ? prodLabel(list(PROD_CATS_KEY), details.c) : ''],
+    ['Assigned to', assignee],
+    ['Related to', details.share],
+    ['Business or job', businesses],
+    ['Delegatable', source ? (details.delegatable ? 'Yes' : 'No') : ''],
+    ['When', [item.date ? fmtDate(item.date) : '', item.time ? fmtTime(item.time) : ''].filter(Boolean).join(' · ')],
+    ['Place', place],
+    ['Using', using.join(', ')],
+    ['Budget items', linkedBudget.join(', ')],
+    ['Purpose', details.why],
+  ];
+  return createPortal(
+    <div onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+      <ActivityDetailView title={t} meta={parent} onClose={() => { if (!editing) onClose(); }} facts={facts}
+        cover={p ? <AttImg att={p} alt={t} className="prj-cover" /> : null}
+        onEdit={readOnly ? undefined : () => setEditing(true)}>
+        {onArchive && !readOnly ? <button type="button" className="fclear" onClick={onArchive}>🗄️ Archive sub-activity</button> : null}
+        {descriptions.length ? <Card title="📝 Description / notes">
+          {descriptions.map((description) => <div key={description}><RichText text={description} /></div>)}
+        </Card> : null}
+        {rebirthNotes ? <Card title="📄 Rebirth Notes">
+          <div className="rt" dangerouslySetInnerHTML={{ __html: rebirthNotes }} />
+        </Card> : null}
+      </ActivityDetailView>
+      {editing ? <ScheduleSubActivityEditPopup name={item.t} onClose={() => setEditing(false)} /> : null}
+    </div>,
+    document.body,
+  );
+}
+
+export function resolveScheduleSubActivities(items: CheckItem[], list: (k: string) => any[], removed?: string[]) {
+  const sources = subActivitySources(list, items.map((item) => item.t), removed);
+  const links = items.some((item) => budIdsOf(item).length) ? linkables(list) : [];
+  return items.map((item) => withSubActivityDetails(fromBudget(item, links), sources.get(actKey(item.t))));
+}
+
+export function ScheduleSubActivitySentence({ item, name, list }: { item: CheckItem; name: ReactNode; list: (k: string) => any[] }) {
+  return <ScheduleSentence name={name} from={item.from} to={item.to} {...scheduleSentencePlaces(list, item.plc, item.room)}
+    using={linkedItems(ACTIVITY_USING, item.uses, list).map((link) => link.name)}
+    minutes={Math.max(0, Number(item.m) || 0)} why={item.why} assignedTo={delegName(list, item.deleg?.length ? item.deleg : item.g)} />;
+}
+
 /** `fold` (e.g. a schedule activity's id): the list, and each item's sub-items, can be collapsed (▸) and opened again (▾), remembered in this browser. */
 export function ChecklistView({ v, onSet: setIt, reset, miss, fold, row, independent }: { v: any; onSet?: (items: CheckItem[]) => void; reset?: boolean; miss?: boolean; fold?: string; row?: any; independent?: boolean }) {
   const locked = useContext(LockTicksCtx);
   const { k, scheduleSummary } = useContext(ListCtx);
-  const independentTicks = independent || SCHED_KEYS.some((key) => key === k);
+  const isSchedule = SCHED_KEYS.some((key) => key === k);
+  const scheduleLines = isSchedule || k === 'workScheduleActivity';
+  const independentTicks = independent || isSchedule;
   const onSet = locked ? undefined : setIt;
-  const { list } = useStore();
+  const { S, list, readOnly } = useStore();
+  const { archive, restore } = useScheduleSubArchive(k);
   const items = checkItems(v);
-  const folds = useFolded(fold);
-  if (!items.length) return null;
+  const archived = scheduleLines ? scheduleSubArchive(row) : [];
+  const archiveSection = archived.length ? (
+    <details className="schedule-sub-archive" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
+      <summary>🗄️ Archived sub-activities ({archived.reduce((count, entry) => count + entry.items.length, 0)})</summary>
+      <ul>{archived.map((entry) => (
+        <li key={entry.id}>
+          {entry.items.map((item) => item.t).join(' · ')}
+          {!readOnly ? <button type="button" className="fclear" aria-label={`Restore ${entry.items[0]?.t}`}
+            onClick={() => restore(row.id, entry.id)}>Restore</button> : null}
+        </li>
+      ))}</ul>
+    </details>
+  ) : null;
+  const folds = useScheduleFolded(fold, scheduleLines);
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const ItemLine = scheduleLines ? 'div' : 'label';
+  const showHierarchy = scheduleLines && items.some((item) => item.s);
+  if (!items.length) return archiveSection;
   const buds = items.some((x) => budIdsOf(x).length) ? linkables(list) : [];
+  const shownItems = scheduleLines ? resolveScheduleSubActivities(items, list, S[REMOVED_ACTIVITY_KEYS]) : items.map((item) => fromBudget(item, buds));
   const itemLabel = (name: ReactNode, item: CheckItem) => {
     const minutes = Number(item.m);
-    return scheduleSummary ? (
-      <span className="chk-t"><ScheduleSentence name={name} minutes={minutes > 0 ? minutes : 0} place={placeTitle(list, item.plc)} using={linkedItems(ACTIVITY_USING, item.uses, list).map((x) => x.name)} why={item.why} /></span>
+    return scheduleLines ? (
+      <span className="chk-t"><ScheduleSubActivitySentence name={name} item={item} list={list} /></span>
     ) : (
       <><span className="chk-t">{name}</span>{minutes > 0 ? <span className="mu chk-dur"> ⏱️ {fmtMinsShort(minutes)}</span> : null}</>
     );
   };
   const done = items.filter((x) => x.d).length, missedN = items.filter((x) => x.x).length;
-  const mins = items.reduce((a, x) => a + (+x.m! || 0), 0);
+  const mins = checklistMinutes(shownItems);
   const summary = `${done} of ${items.length} done${missedN ? `, ${missedN} missed` : ''}${mins ? ` · ${fmtMinsShort(mins)} in all` : ''}`;
   // a main item's sub-items follow it; folding it hides them
   const ownerOf = (i: number) => { let j = i; while (j > 0 && items[j].s) j--; return j; };
@@ -2181,29 +2467,33 @@ export function ChecklistView({ v, onSet: setIt, reset, miss, fold, row, indepen
   const anyFolded = !!fold && (folds.is(fold) || items.some((_, i) => hidden(i)));
   const forPrint = anyFolded ? (
     <ul className="chk-view chk-print" hidden>
-      {items.map((x, i) => <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '') + (x.x ? ' missed' : '')}><span className="chk-mark">{x.d ? '✓' : x.x ? '✕' : '☐'}</span> {itemLabel(fromBudget(x, buds).t, x)}</li>)}
+      {items.map((x, i) => <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '') + (x.x ? ' missed' : '')}><span className="chk-mark">{x.d ? '✓' : x.x ? '✕' : '☐'}</span> {itemLabel(shownItems[i].t, shownItems[i])}</li>)}
     </ul>
   ) : null;
-  if (fold && folds.is(fold)) return <div className="chk-wrap"><div className="chk-view chk-folded" title={summary}>{foldBtn}</div>{forPrint}</div>;
+  if (fold && folds.is(fold)) return <div className="chk-wrap"><div className="chk-view chk-folded" title={summary}>{foldBtn}</div>{forPrint}{archiveSection}</div>;
   const view = (
-    <ul className={scheduleSummary ? 'chk-view schedule-checklist' : 'chk-view'} title={summary}>
+    <ul className={scheduleLines ? 'chk-view chk-schedule-list' : 'chk-view'} title={summary}>
       {foldBtn ? <li className="chk-fold-row">{foldBtn}</li> : null}
-      {items.map((x, i) => hidden(i) ? null : (
-        <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '') + (x.x ? ' missed' : '')}>
-          {fold && hasSubs(i) ? <button type="button" className="chk-fold chk-fold-i" aria-expanded={!folds.is(`${fold}:${i}`)} aria-label={`${folds.is(`${fold}:${i}`) ? 'Show' : 'Hide'} the sub-items of ${x.t}`} onClick={() => folds.flip(`${fold}:${i}`)}>{folds.is(`${fold}:${i}`) ? '▸' : '▾'}</button> : null}
-          <label>{miss && onSet ? (
+      {shownItems.map((x, i) => hidden(i) ? null : (
+        <li key={i} className={(x.s ? (scheduleLines ? 'chk-nested' : 'sub') : '') + (x.d ? ' done' : '') + (x.x ? ' missed' : '')}>
+          {fold && hasSubs(i) ? <button type="button" className="chk-fold chk-fold-i" aria-expanded={!folds.is(`${fold}:${i}`)} aria-label={`${folds.is(`${fold}:${i}`) ? 'Show' : 'Hide'} the sub-items of ${x.t}`} onClick={() => folds.flip(`${fold}:${i}`)}>{folds.is(`${fold}:${i}`) ? '▸' : '▾'}</button> : showHierarchy ? <span className="chk-fold-i chk-depth-mark" aria-hidden="true">{x.s ? '↳' : ''}</span> : null}
+          {scheduleLines ? <ScheduleDepthMarker nested={!!x.s} /> : null}
+          <ItemLine className={scheduleLines ? "chk-item-line" : undefined}>{miss && onSet ? (
             // like a habit's tick box, each click: blank → ✓ done → ✕ missed → blank
-            <button type="button" className={'chk-cyc' + (x.d ? ' on' : x.x ? ' miss' : '')} title={x.d ? 'Done, click to mark missed' : x.x ? 'Missed, click to clear' : 'Click to mark done'} aria-label={`${x.t}: ${x.d ? 'done' : x.x ? 'missed' : 'not done'}`} onClick={(e) => { e.preventDefault(); onSet(x.d ? missItem(items, i, true, independentTicks) : x.x ? missItem(items, i, false, independentTicks) : tick(items, i, true, independentTicks)); }}>{x.d ? '✓' : x.x ? '✕' : ''}</button>
-          ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked, independentTicks))} />}
-          {fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null}
-          {itemLabel(<LinkText text={fromBudget(x, buds).t} />, x)}
+            <button type="button" className={'chk-cyc' + (x.d ? ' on' : x.x ? ' miss' : '')} title={x.d ? 'Done, click to mark missed' : x.x ? 'Missed, click to clear' : 'Click to mark done'} aria-label={`${x.t}: ${x.d ? 'done' : x.x ? 'missed' : 'not done'}`} onClick={(e) => { e.preventDefault(); if (scheduleLines) e.stopPropagation(); onSet(x.d ? missItem(items, i, true, independentTicks) : x.x ? missItem(items, i, false, independentTicks) : tick(items, i, true, independentTicks)); }}>{x.d ? '✓' : x.x ? '✕' : ''}</button>
+          ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} aria-label={scheduleLines ? `Mark ${x.t} done` : undefined} onClick={scheduleLines ? (e) => e.stopPropagation() : undefined} onChange={(e) => onSet?.(tick(items, i, e.target.checked, independentTicks))} />}
+          {x.p ? <AttImg att={x.p} alt="" className="logo" /> : null}
+          {scheduleLines ? <ScheduleSubActivityEditButton name={items[i].t} /> : null}
+          {itemLabel(scheduleLines
+            ? <button type="button" className="lk chk-item-open" onClick={(e) => { e.stopPropagation(); setOpenIndex(i); }} onDoubleClick={(e) => e.stopPropagation()}>{x.t}</button>
+            : <LinkText text={x.t} />, x)}
           {scheduleSummary && x.share ? <span className="tag" title="Related to">👥 {x.share}</span> : null}
           {x.date ? <span className="mu chk-dur">📅 {fmtDate(x.date)}{x.time ? ` · ${fmtTime(x.time)}` : ''}</span> : null}
           {x.n ? <span className="mu chk-note" title={x.n} tabIndex={0} aria-label={`Notes: ${x.n}`}>🗒️</span> : null}
           {x.c && x.c !== row?.cat ? <span className="tag chk-cat-t" title="Category">{prodIcon(list(PROD_CATS_KEY), x.c) || '🧩'} {x.c}</span> : null}
-          {x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
-          {/* right on the list only ticking and ▶ timing: its photo, who it's delegated to and the rest change in its activity's edit pop-up */}
-          {(onSet || (locked && setIt)) && row && x.t ? <span className="chk-tools"><SubTimer r={row} x={fromBudget(x, buds)} /></span> : null}
+          {(x.g || x.deleg?.length) && delegName(list, x.g || x.deleg) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g || x.deleg)}</span> : null}</ItemLine>
+          {/* Keep the timer separate from completion and the details button. */}
+          {(onSet || (locked && setIt)) && row && x.t ? <span className="chk-tools"><SubTimer r={row} x={x} /></span> : null}
           {/* 🔗 several linked items (e.g. Hair oil: the oil, a comb, a towel…) on a line of their own under the name */}
           {budIdsOf(x).length > 1 && x.own ? <span className="chk-links">{budIdsOf(x).map((id) => { const r = buds.find((y: any) => String(y.id) === id); return r ? <span key={id} className="tag withpic chk-bud" title="Budget item">{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : '💰 '}{r.name}</span> : null; })}</span> : null}
         </li>
@@ -2212,7 +2502,16 @@ export function ChecklistView({ v, onSet: setIt, reset, miss, fold, row, indepen
       {reset && onSet && (done || missedN) ? <li><button type="button" className="fclear chk-reset" title="Untick all of these" onClick={() => onSet(untick(items))}>↺ Reset</button></li> : null}
     </ul>
   );
-  return forPrint ? <div className="chk-wrap">{view}{forPrint}</div> : view;
+  const picked = openIndex == null ? undefined : items[openIndex];
+  return <>
+    {forPrint ? <div className="chk-wrap">{view}{forPrint}</div> : view}
+    {archiveSection}
+    {picked ? <ScheduleSubActivityPage item={picked} parent={row?.title} onClose={() => setOpenIndex(null)}
+      onArchive={scheduleLines && row?.id != null ? () => {
+        if (openIndex !== null) archive(row.id, openIndex, picked.t);
+        setOpenIndex(null);
+      } : undefined} /> : null}
+  </>;
 }
 
 /** A 'ref' field's extra choices besides its referenced rows: fixed (e.g. Cash) or read from the store (e.g. businesses). */
@@ -2252,7 +2551,10 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   // a schedule activity's sub-activities can be folded away
   if (f.t === 'checklist') return <ChecklistView v={v} onSet={onSet} reset={f.reset} miss={f.miss} fold={f.miss && r?.id != null ? `${f.n}-${r.id}` : undefined} row={f.miss ? r : undefined} />;
   // several picked (Which business: Owala's Kitchen, Wayane)
-  if (f.t === 'ref' && Array.isArray(v)) return v.length ? <>{v.map((x) => refLabel(f, list, x)).filter(Boolean).join(', ') || '—'}</> : <>—</>;
+  if (f.t === 'ref' && (Array.isArray(v) || f.refIds)) {
+    const ids = f.refIds?.(list, v) ?? v;
+    return <>{ids.map((x: string) => refLabel(f, list, x)).filter(Boolean).join(', ') || '—'}</>;
+  }
   if (f.t === 'ref') {
     const extra = refExtras(f, list).find(([e]) => e === String(v));
     if (extra) return <>{extra[1]}</>;
@@ -2273,10 +2575,15 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   if (f.t === 'chips' && f.logoFrom) {
     // each name with its logo (e.g. a budget's merchants from Vendors), when there is one
     const [c, n, pf] = f.logoFrom;
-    const picOf = (t: string) => list(c).find((x: any) => String(x[n] || '').trim().toLowerCase() === String(t).trim().toLowerCase())?.[pf];
+    const after = f.from?.find(([source, field]) => source === c && field === n)?.[3];
     // 🔢 with how many of each (×), when it was more than one
     const times = (t: string) => { if (!f.qtyIn || !r) return ''; try { const q = JSON.parse(r[f.qtyIn] || '{}'); const x = Object.entries(q).find(([n]) => n.trim().toLowerCase() === String(t).trim().toLowerCase())?.[1]; return x && +x !== 1 ? ` ×${x}` : ''; } catch { return ''; } };
-    return <>{[].concat(v || []).map((t: string) => { const pic = picOf(t); return <span key={t} className="tag withpic">{pic ? <AttImg att={pic} alt="" className="logo" /> : '🏪 '}{t}{times(t)}</span>; })}</>;
+    return <>{[].concat(v || []).map((t: string) => {
+      const match = list(c).find((x: any) => String(x[n] || '').trim().toLowerCase() === String(t).trim().toLowerCase());
+      const pic = match?.[pf];
+      const detail = match && after?.(match, list);
+      return <span key={t} className="tag withpic">{pic ? <AttImg att={pic} alt="" className="logo" /> : after ? null : '🏪 '}{t}{detail ? ` ${detail}` : ''}{times(t)}</span>;
+    })}</>;
   }
   if (f.t === 'chips') return <>{[].concat(v || []).map((t: string) => { const i = f.vic?.(list, t); return <span key={t} className="tag">{f.swatch ? <Swatch c={t} /> : null}{i ? `${i} ` : ''}{t}</span>; })}</>;
   if (f.t === 'links') return <>{linkedItems(f, v, list).map((x) => <span key={x.key} className="tag withpic">{x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}{x.name}{x.amt ? ` · ${x.amt}${x.unit ? ' ' + x.unit : ''}` : ''}</span>)}</>;
@@ -2339,17 +2646,17 @@ const NOUNS: Record<string, string> = {
 };
 
 // lists that open in the List view until another view is picked
-const LIST_FIRST = ['word', 'sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'todo', 'idea', 'plog'];
+const LIST_FIRST = ['word', 'sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'todo', 'idea', 'plog', 'activityAchievementLog'];
 // 🦉 the night-owl ideal schedule looks and is set up as the early-morning one: its view, ℹ️ info and sort are the same
 const PREFS_OF: Record<string, string> = { scho: 'schi', scha: 'schi', schs: 'schi', schos: 'schi' };
 // 📱 on a phone / in the app these open as a ¶ List rather than ▦ Gallery (e.g. ⏱️ time entries)
-const MOBILE_LIST_FIRST = ['tt', 'plog'];
+const MOBILE_LIST_FIRST = ['tt', 'plog', 'activityAchievementLog'];
 // lists that open as cards (photos / covers / posters) unless you've picked the table
 // lists whose gallery starts with ℹ️ Info off (just photo and name) until you switch it
 const NOINFO_FIRST = ['val'];
 const EMPTY_FILTERS: Record<string, string> = {};
 // Reset earlier view preferences once when a list changes its default.
-const VIEW_RESET: Record<string, string> = { feat: 'gallery-1', prob: 'gallery-1', plog: 'list-1' };
+const VIEW_RESET: Record<string, string> = { feat: 'gallery-1', prob: 'gallery-1', plog: 'list-1', activityAchievementLog: 'list-1' };
 const GALLERY_FIRST = ['goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val', 'bank', 'feat', 'prob'];
 
 /* ---------- Sorting ---------- */
@@ -2455,6 +2762,7 @@ export function Crud({
   exportable,
   nowLine,
   timeMarks,
+  timeSection,
   timeOrder,
   reorderable,
   lockTicks,
@@ -2467,6 +2775,7 @@ export function Crud({
   openInTable,
   filtersExtra,
   childLabel,
+  collapsibleChildren,
   childIcon,
   tableHide,
   filterPreferenceKey,
@@ -2546,6 +2855,8 @@ export function Crud({
   timeOrder?: { field: string; start: string };
   /** more lines like Now, between the rows at their times (e.g. 🌅 Sunrise, 🌇 Sunset): `field` is the rows' time field */
   timeMarks?: { field: string; marks: { key: string; at: string; label: string; cls?: string }[] };
+  /** Adds a divider when the displayed time section changes in default order. */
+  timeSection?: (row: any) => { label: string; cls: string } | undefined;
   /** Enable dragging in Default order. A field name overrides the default `ord` field. */
   reorderable?: boolean | string;
   lockTicks?: boolean; // 🔒 sub-items show but can't be ticked (e.g. a schedule's ideal list outside Yesterday / Today)
@@ -2565,6 +2876,7 @@ export function Crud({
   filtersExtra?: ReactNode;
   /** what a child is called on the add button, e.g. "sub-task" */
   childLabel?: string;
+  collapsibleChildren?: boolean;
   childIcon?: string; // the add-a-child button shows this instead of ↳＋ (e.g. 🎨 for a budget variation), and the Duplicate pop-up offers it too
   /** Print the rows in the current filtered view. */
   printRows?: (rows: any[]) => void;
@@ -2625,10 +2937,14 @@ export function Crud({
   useEffect(() => () => clearTimeout(tableOpenTimer.current), []);
   const closeCell = () => { setCellEdit(null); setErr(''); onFormReset?.(); };
   const collectionBase = C[k];
+  const withProfile = (f: Field): Field => {
+    const derive = f.profileDerive;
+    return derive ? { ...f, derive: (row) => derive(row, S.prof) } : f;
+  };
   // fieldPatch: this page's own take on a field (e.g. Weaknesses: the Word box called Weakness, room for a paragraph)
   // 💼 bookkeeping fields (workOnly, e.g. the accounting head) aren't asked or shown in 👤 Personal mode
   const personal = useScope() === 'life';
-  const c = collectionBase ? { ...collectionBase, f: collectionBase.f.filter((f) => !f.profileWhen || f.profileWhen(S.prof)).map((f) => (fieldPatch?.[f.n] ? { ...f, ...fieldPatch[f.n] } : f)).map((f) => (personal && f.workOnly ? { ...f, hide: true, noCol: true, noShow: true, filter: false } : f)) } : collectionBase;
+  const c = collectionBase ? { ...collectionBase, f: collectionBase.f.filter((f) => !f.profileWhen || f.profileWhen(S.prof)).map((f) => (fieldPatch?.[f.n] ? { ...f, ...fieldPatch[f.n] } : f)).map(withProfile).map((f) => (personal && f.workOnly ? { ...f, hide: true, noCol: true, noShow: true, filter: false } : f)) } : collectionBase;
   const [pendingDel, setPendingDelState] = useState<any>(null);
   const setPendingDel = (r: any) => { if (r && delAs) delAs.run([r]); else setPendingDelState(r); };
   // ⧉ asks first, like delete
@@ -2739,7 +3055,7 @@ export function Crud({
     const copy: any = { ...r, ...dupReset, id, created: new Date().toISOString() };
     delete copy.edited;
     if (k === 'role') { delete copy.bud; delete copy.isBud; }
-    if (k === 'bud') delete copy.role;
+    if (k === 'bud') { delete copy.role; delete copy.activityKey; delete copy.activitySync; delete copy.activityFromBudget; }
     if (!dupSameName && nameF && typeof r[nameF.n] === 'string' && r[nameF.n]) copy[nameF.n] = `${r[nameF.n]} (copy)`;
     for (const f of c.f) {
       const a = r[f.n];
@@ -2922,7 +3238,7 @@ export function Crud({
   const applyTod = (form: HTMLFormElement, name?: string) => {
     c.f.filter((f) => f.todOf && name && f.todOf.includes(name)).forEach((f) => {
       const v = f.todOf!.map((n) => String((form.elements.namedItem(n) as HTMLInputElement | null)?.value || '')).find(Boolean) || '';
-      const tod = timeOfDay(v);
+      const tod = timeOfDay(v, S.prof?.dayHorizon);
       if (tod) setChipValues(form, f.n, [tod]);
     });
   };
@@ -3226,9 +3542,13 @@ export function Crud({
     return out;
   })();
   // filters, ticks and export still work on every row; only the drawing is in pages
-  const [drawn, setDrawn] = useState(PAGE_ROWS);
-  const paged = rows.length > PAGE_FROM ? rows.slice(0, drawn) : rows;
+  const pageSize = k === 'word' ? 50 : PAGE_ROWS;
+  const [drawn, setDrawn] = useState(pageSize);
   const ind = (r: any) => depth.get(r.id) || 0;
+  const canCollapseChildren = !!collapsibleChildren && rows.some((r) => ind(r) > 0);
+  const [childrenCollapsed, setChildrenCollapsed] = useState(false);
+  const visibleRows = canCollapseChildren && childrenCollapsed ? rows.filter((r) => ind(r) === 0) : rows;
+  const paged = visibleRows.length > (k === 'word' ? pageSize : PAGE_FROM) ? visibleRows.slice(0, drawn) : visibleRows;
   // with childIcon (e.g. a budget's 🎨 Variation): the button says so plainly, and a child of a child goes under the first one
   const addChild = (r: any) => {
     setErr('');
@@ -3295,6 +3615,16 @@ export function Crud({
     const i = rows.findIndex((r: any) => anchored ? scheduleDayMinute(r[m.field], timeOrder.start) > min : minsOfTime(r[m.field]) > min);
     return { ...m, min, at: i < 0 ? rows.length : i };
   });
+  if (sortBy === 'default' && timeSection) {
+    let previous: string | undefined;
+    paged.forEach((row, at) => {
+      const section = timeSection(row);
+      if (section && section.label !== previous) {
+        marks.push({ ...section, key: `section-${at}`, field: '', min: -Infinity, at });
+      }
+      previous = section?.label;
+    });
+  }
   // a new day (or whatever dayBreak names) starts here: a line above it
   // 📌 pinned rows in their own section, like the habit tracker's: a "📌 Pinned (n)" divider above them and an
   // "Everything else (n)" one above the rest (a sub-row goes with its top row)
@@ -3317,7 +3647,7 @@ export function Crud({
   // 📱 tapActs: the row tapped last, whose buttons show (list view, phone)
   const [actsOn, setActsOn] = useState<string | null>(null);
   // ticked rows for bulk delete (only those still shown count)
-  const pick = useSelection(rows.filter((r: any) => !isLinked(r)).map((r: any) => r.id));
+  const pick = useSelection(visibleRows.filter((r: any) => !isLinked(r)).map((r: any) => r.id));
   // ⬇️ Export (the page header): the ticked rows, or every row shown (filters and sort apply): fields in form order, then
   // created / edited. Masked fields (ID, account and card numbers) never leave the screen in a spreadsheet.
   const sheetOf = (): Sheet => {
@@ -3404,6 +3734,10 @@ export function Crud({
     if (k === 'bud' && changed('emiAmount') && fd.get('emiAmount') && !(Number(fd.get('emiAmount')) > 0)) {
       return setErr('Amount per EMI must be more than zero.');
     }
+    if (k === 'bud' && fd.get('payType') === 'EMI' && changed('emiDownPayment') && fd.get('emiDownPayment')) {
+      const paid = Number(fromCommas(String(fd.get('emiDownPayment'))));
+      if (!Number.isFinite(paid) || paid < 0) return setErr('Down payment paid must be zero or more.');
+    }
     if (k === 'exp' && fd.get('emiPaid') && (changed('emiPaid') || changed('bud'))) {
       if (!emiCount(fd.get('emiPaid'))) return setErr('Enter a positive whole number for EMI instalments paid.');
       const plan = listNow.current('bud').find((item) => String(item.id) === fd.get('bud'));
@@ -3429,6 +3763,25 @@ export function Crud({
       const v = String(fd.get(uf.n) ?? '').trim();
       const scope = c.uniqueIn ? String(fd.get(c.uniqueIn) ?? '') : '';
       if (v && list(k).some((r: any) => r.id !== edit?.id && nameKey(r[uf.n]) === nameKey(v) && (!c.uniqueIn || String(r[c.uniqueIn] ?? '') === scope))) return setErr(`“${v}” already exists — use a different ${uf.l.toLowerCase()}.`);
+    }
+    if (k === 'sw') {
+      const organizations = listNow.current('ven');
+      const name = String(fd.get('name') ?? '').trim();
+      const isVen = fd.has('isVen');
+      const vendor = softwareVendorName({ name, vendor: fd.get('vendor'), isVen }, organizations);
+      const before = edit && (listNow.current('sw').find((item) => String(item.id) === String(edit.id)) ?? edit);
+      const samePair = before && softwareNameKey(before.name) === softwareNameKey(name)
+        && softwareNameKey(softwareVendorName(before, organizations)) === softwareNameKey(vendor);
+      if (name && !samePair && matchingSoftware(listNow.current('sw'), organizations, name, vendor, edit?.id)) {
+        return setErr(vendor ? `“${name}” already exists for ${vendor}.` : `“${name}” already exists without a vendor.`);
+      }
+    }
+    const budgetRole = k === 'bud' && edit?.role ? linkedBudgetRole(edit, listNow.current('role')) : undefined;
+    if (budgetRole && changed('name')) {
+      const name = String(fd.get('name') ?? '').trim();
+      if (name && nameKey(name) !== nameKey(budgetRole.name) && listNow.current('role').some((role) => role.id !== budgetRole.id && nameKey(role.name) === nameKey(name))) {
+        return setErr(`“${name}” already exists as a role / designation. Use a different name.`);
+      }
     }
     // 📞 a phone number is saved once: not on two rows (in either of their phone fields), nor twice on one
     {
@@ -3548,7 +3901,75 @@ export function Crud({
     }
     const stamp = new Date().toISOString();
     const photoChanged = () => (fd.get('photo') as File | null)?.size || JSON.stringify(row.photo) !== JSON.stringify(edit?.photo ?? null);
+    let syncActivityRepeat: (() => void) | undefined;
+    if ((k === 'hab' && !row.parent) || k === 'act' || ACTIVITY_SCHEDULE_KEYS.some((key) => key === k)) {
+      const key = actKey(k === 'hab' || k === 'act' ? row.name : row.title);
+      const catalogs = actLists(listNow.current);
+      const repeatTouched = form.dataset.repeatTouched === '1';
+      const linkedNameChanged = k === 'hab' && key !== actKey(latestEdit?.name);
+      const saved = (!edit || linkedNameChanged) && !repeatTouched && key && !(row.rec === 'Once' && row.start)
+        ? activityNamed(catalogs, key)?.repeat : undefined;
+      if (saved && (k !== 'hab' || saved.rec !== 'Once')) Object.assign(row, saved);
+      const repeat = activityRepeat(row);
+      const changedRepeat = edit
+        ? (repeatTouched || !!inlineField) && JSON.stringify(repeat) !== JSON.stringify(activityRepeat(latestEdit))
+        : repeatTouched;
+      if (key && changedRepeat) {
+        const targets = activityRepeatTargets(catalogs, key, repeat);
+        syncActivityRepeat = () => {
+          for (const target of targets) {
+            if (target.k === k && target.row.id === row.id) continue;
+            patch(target.k, target.row.id, { ...repeat, edited: stamp });
+          }
+        };
+      }
+    }
     let syncBudgetLink: (() => void) | undefined;
+    let syncActivityLink: (() => void) | undefined;
+    if (k === 'bud') {
+      if (row.activityKey && (!initial || changed('activitySync') || changed('activityKey') || row.activitySync !== false)) row.activitySync = true;
+      if (row.activitySync) {
+        const picked = actKey(row.activityKey);
+        const key = picked || actKey(row.name);
+        const existing = activityNamed(actLists(listNow.current), key);
+        if (!key || (picked && !existing && picked !== actKey(latestEdit?.activityKey))) {
+          return setErr('Choose an existing activity or clear the selection to use the Budget item’s name.');
+        }
+        const changedLink = !latestEdit?.activityKey || latestEdit.activitySync === false || actKey(latestEdit.activityKey) !== key;
+        if (changedLink && listNow.current('bud').some((item) => String(item.id) !== String(row.id)
+          && item.activitySync !== false && actKey(item.activityKey) === key)) {
+          return setErr('That activity already has a linked Budget item.');
+        }
+        row.activityKey = key;
+        const catalog = listNow.current('act').find((item) => actKey(item.name) === key);
+        const lead = latestEdit && row.area !== latestEdit.area && row.cat === latestEdit.cat ? 'area' : row.cat ? 'cat' : 'area';
+        const shared = budgetActivityDetails({ ...row, ...budgetAreaChanges(listNow.current, row, lead) });
+        const sharedChanged = edit && JSON.stringify(shared) !== JSON.stringify(budgetActivityDetails(latestEdit));
+        const coverChanged = !!edit && photoChanged();
+        const restoreMissingCover = catalog && !catalog.photo && !!row.photo;
+        if (changedLink || sharedChanged || coverChanged || restoreMissingCover) {
+          row.activityFromBudget = true;
+          let id = catalog?.id ?? Date.now();
+          if (!catalog) while (listNow.current('act').some((item) => item.id === id)) id++;
+          const linkCover = row.photo || (changedLink ? existing?.photo : null);
+          const copiedCover = changedLink || coverChanged || restoreMissingCover || !catalog
+            ? await copyAtt(linkCover, `act-${id}-photo`, catalog?.photo) : catalog.photo;
+          const photo = copiedCover ?? (linkCover ? catalog?.photo ?? null : null);
+          const details = existing && changedLink ? {
+            ...shared, cat: shared.cat || existing.cat || '', notes: shared.notes || existing.notes,
+            plc: shared.plc.length ? shared.plc : existing.plc || [],
+          } : shared;
+          syncActivityLink = () => {
+            if (catalog) patch('act', id, { ...details, photo, edited: stamp });
+            else add('act', { id, name: existing?.name ?? String(row.name).trim(), ...details, photo, created: stamp });
+            if (changedLink) setKey(REMOVED_ACTIVITY_KEYS, (keys?: string[]) => keys?.includes(key) ? keys.filter((item) => item !== key) : keys);
+          };
+        }
+      } else if (latestEdit?.activitySync === false && latestEdit.activityKey) {
+        // An activity unlinked from its own page can still have a historical spending association.
+        row.activityKey = latestEdit.activityKey;
+      }
+    }
     if (k === 'role' && (row.isBud || edit?.bud)) {
       const oldBudget = edit?.bud && listNow.current('bud').find((item) => String(item.id) === edit.bud && item.role === String(row.id));
       const budget = chosenBudget || {
@@ -3585,14 +4006,11 @@ export function Crud({
         else add('bud', { ...budget, ...changes });
       };
     }
-    if (k === 'bud' && edit?.role) {
-      const role = linkedBudgetRole(edit, listNow.current('role'));
-      if (role) {
-        const photo = photoChanged() ? await copyAtt(row.photo, `role-${role.id}-photo`, role.photo).catch(() => null) : role.photo;
-        syncBudgetLink = () => patch('role', role.id, {
-          ...budgetRoleFields(row), photo: photo ?? (row.photo ? role.photo ?? null : null), edited: stamp,
-        });
-      }
+    if (budgetRole) {
+      const photo = photoChanged() ? await copyAtt(row.photo, `role-${budgetRole.id}-photo`, budgetRole.photo).catch(() => null) : budgetRole.photo;
+      syncBudgetLink = () => patch('role', budgetRole.id, {
+        ...budgetRoleFields(row), photo: photo ?? (row.photo ? budgetRole.photo ?? null : null), edited: stamp,
+      });
     }
     if (!edit) row.created = stamp;
     const after = edit ? { ...latestEdit, ...row, edited: stamp } : row;
@@ -3601,8 +4019,10 @@ export function Crud({
       else if (edit) patch(k, edit.id, after);
       else add(k, after);
       syncBudgetLink?.();
+      syncActivityLink?.();
+      syncActivityRepeat?.();
     };
-    if (syncBudgetLink && transaction) transaction(save); else save();
+    if ((syncBudgetLink || syncActivityLink || syncActivityRepeat) && transaction) transaction(save); else save();
     if (edit) {
       onEdited?.(latestEdit, after);
       autoPic(after);
@@ -3634,7 +4054,11 @@ export function Crud({
   const subBox = (ed: any) => (parentField && !readOnly && !noSubBox ? <div data-subs="1" key={'subw-' + (ed ? ed.id : 'new' + formN)}><SubItemsBox key={'subs-' + (ed ? ed.id : 'new' + formN)} k={k} fields={c.f} parent={ed || null} parentField={parentField} label={childLabel || 'sub-item'} nameField={nameF?.n || 'name'} inherit={inheritFromParent} onAdded={onAdded} onOpen={startEdit} /></div> : null);
   const form = (ed: any, inlineField?: string) => {
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
-    const defs: Record<string, any> = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2, id: ed.id } : { ...(scope === 'work' ? workDefaults(c) : {}), ...(c.addDefs?.(list) || {}), ...defaults, ...addDefs };
+    const defs: Record<string, any> = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, (ed[f.n] !== undefined && ed[f.n] !== '' ? ed[f.n] : f.fallback ? f.fallback(ed) : '')])), cc: ed.cc, cc2: ed.cc2, id: ed.id } : { ...(scope === 'work' ? workDefaults(c) : {}), ...(c.addDefs?.(list) || {}), ...defaults, ...addDefs };
+    if (k === 'bud' && defs.activityKey) {
+      defs.activityKey = defs.activitySync === false ? '' : actKey(defs.activityKey);
+      if (defs.activityKey) defs.activitySync = true;
+    }
     if (k === 'exp') {
       defs.gstInclusive = ed?.gstInclusive !== false;
       // Optional numeric inputs from older saves can be zero because they were left blank.
@@ -3659,6 +4083,11 @@ export function Crud({
           el.dataset.calc = '1';
           el.addEventListener('chips:changed', (e) => {
             const name = (e as CustomEvent<string>).detail;
+            if (k === 'bud' && name === 'activityKey') {
+              const toggle = el.elements.namedItem('activitySync') as HTMLInputElement | null;
+              const entry = el.elements.namedItem('activityKey') as HTMLInputElement | null;
+              if (toggle && entry?.value) toggle.checked = true;
+            }
             applyHideWhen(el);
             autoCalc(el, name);
             applyPull(el, name);
@@ -3685,6 +4114,33 @@ export function Crud({
         onChange={(e) => {
           const form = e.currentTarget;
           const name = e.target.name;
+          if (k === 'bud' && name === 'activitySync' && e.target instanceof HTMLInputElement && !e.target.checked) {
+            const entry = form.elements.namedItem('activityKey') as HTMLInputElement | null;
+            if (entry?.value) setFieldValue(entry, '');
+          }
+          const repeatField = name || e.target.closest<HTMLElement>('[data-chips]')?.dataset.chips || '';
+          if (['rec', 'days', 'start', 'mby', 'mnth', 'mwd'].includes(repeatField)) form.dataset.repeatTouched = '1';
+          if (k === 'hab' && name === 'name' && !defs.parent && form.dataset.repeatTouched !== '1') {
+            const key = actKey(e.target.value);
+            const linked = key && key !== actKey(ed?.name) ? activityNamed(actLists(listNow.current), key)?.repeat : undefined;
+            if (linked && linked.rec !== 'Once' && !form.dataset.habitRepeatDraft) {
+              const fields = new FormData(form);
+              form.dataset.habitRepeatDraft = JSON.stringify(activityRepeat({
+                rec: String(fields.get('rec') || ''), days: fields.getAll('days').map(String),
+                start: String(fields.get('start') || ''), mby: String(fields.get('mby') || ''),
+                mnth: String(fields.get('mnth') || ''), mwd: String(fields.get('mwd') || ''),
+              }));
+            }
+            if (form.dataset.habitRepeatDraft) {
+              const repeat = linked && linked.rec !== 'Once' ? linked : JSON.parse(form.dataset.habitRepeatDraft) as ReturnType<typeof activityRepeat>;
+              const { days, ...fields } = repeat;
+              for (const [field, value] of Object.entries(fields)) {
+                const input = form.elements.namedItem(field) as HTMLInputElement | HTMLSelectElement | null;
+                if (input) input.value = value;
+              }
+              setChipValues(form, 'days', days);
+            }
+          }
           applyHideWhen(form);
           autoCalc(form, name);
           applyFollow(form, name);
@@ -3796,6 +4252,13 @@ export function Crud({
           onKeyDown={quickAdd ? (e) => { if (e.key === 'Enter' && quickNew.length) { e.preventDefault(); addQuick(); } } : undefined} /> : null}
         {quickAdd && quickNew.length ? <button type="button" className="btn quick-add" onClick={addQuick} title="Added straight away (press Enter in the search box too)">＋ Add {quickNew.length === 1 ? `“${quickNew[0]}”` : `${quickNew.length} ${noun}s`}</button> : null}
         <div style={{ flex: 1 }} />
+        {canCollapseChildren ? (
+          <div className="fold-all" role="group" aria-label="Sub-habit visibility">
+            {childrenCollapsed
+              ? <button type="button" className="fclear" onClick={() => setChildrenCollapsed(false)}>⊞ {t('Expand all')}</button>
+              : <button type="button" className="fclear" onClick={() => { pick.clear(); setChildrenCollapsed(true); }}>⊟ {t('Collapse all')}</button>}
+          </div>
+        ) : null}
         {printRows ? <button type="button" className="fclear" onClick={() => printRows(rows)}>🖨️ Print schedule</button> : null}
         {base.length || owns.some((option) => option.showEmpty) ? (
           <div className="lctl">
@@ -3858,7 +4321,7 @@ export function Crud({
           <button type="button" className="fclear" onClick={() => setScope('all')}>🗂️ Show all</button>
         </p>
       ) : null}
-      <SelBar n={pick.ids.length} total={rows.length} noun={noun} onAll={pick.all} onClear={pick.clear} onDelete={removeMany} extra={bulk && pick.some ? bulk(rows.filter((r: any) => pick.has(r.id)), pick.clear) : null} />
+      <SelBar n={pick.ids.length} total={visibleRows.length} noun={noun} onAll={pick.all} onClear={pick.clear} onDelete={removeMany} extra={bulk && pick.some ? bulk(rows.filter((r: any) => pick.has(r.id)), pick.clear) : null} />
       {/* gallery and list have no column headings, so their totals go in a line above */}
       {fieldTotals && view !== 'table' && rows.length ? (
         <div className="fbar">
@@ -3883,7 +4346,7 @@ export function Crud({
                 {visible('view:cover') && !photoF && picOf?.(r) ? <AttImg att={picOf(r)} alt="" className="line-pic" /> : null}
                 {visible('view:cover') && photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : photoF.bare || photoF.coverText ? null : photoF.avatar ? <Avatar r={r} className="line-pic" /> : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
                 <div className="line-body">
-                  {line ? <><span className="line-t">{line(r)}</span>{listFields.filter((f) => visible(f.n) && checkItems(r[f.n]).length).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titlePrefix?.(r)}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}{nameNote(r)}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
+                  {line ? <><span className="line-t">{line(r)}</span>{listFields.filter((f) => visible(f.n) && (checkItems(r[f.n]).length || (f.n === 'sub' && scheduleSubArchive(r).length))).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titlePrefix?.(r)}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}{nameNote(r)}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
                   {listFields
                     .filter((f) => visible(f.n) && !(f.t === 'checkbox' && !fieldVal(f, r)) && fieldVal(f, r) !== undefined && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
                     .map((f) => (
@@ -4028,8 +4491,8 @@ export function Crud({
         )}
       </div>
       )}
-      {!shownOwn && paged.length < rows.length ? (
-        <p className="mu" style={{ textAlign: 'center' }}>Showing {paged.length.toLocaleString('en-IN')} of {rows.length.toLocaleString('en-IN')}. <button type="button" className="fclear" onClick={() => setDrawn((n) => n + PAGE_ROWS)}>Show more</button></p>
+      {!shownOwn && paged.length < visibleRows.length ? (
+        <p className="mu" style={{ textAlign: 'center' }}>Showing {paged.length.toLocaleString('en-IN')} of {visibleRows.length.toLocaleString('en-IN')}. <button type="button" className="fclear" onClick={() => setDrawn((n) => n + pageSize)}>Show more</button></p>
       ) : null}
       </>)}
       {edit ? (

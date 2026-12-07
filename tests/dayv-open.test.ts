@@ -6,8 +6,13 @@ import { expect, it, vi } from 'vitest';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 (Element.prototype as any).scrollIntoView = () => {};
 const data: Record<string, any[]> = {
+  plc: [{ id: 71, title: 'Home' }],
+  room: [{ id: 74, name: 'Bathroom', plc: '71' }],
+  con: [{ id: 75, name: 'Asha' }],
+  bud: [{ id: 72, name: 'Toothbrush' }],
+  act: [{ id: 73, name: 'Brush', plc: ['room:74'], uses: ['bud:72'], why: 'To keep teeth clean', deleg: ['75'] }],
   schi: [],
-  scho: [{ id: 7, title: 'Morning routine', from: '10:00', to: '11:30', rec: 'Daily', sub: [{ t: 'Brush' }, { t: 'Stretch', d: true }] }],
+  scho: [{ id: 7, title: 'Morning routine', from: '10:00', to: '11:30', rec: 'Daily', sub: [{ t: 'Brush', m: 15 }, { t: 'Stretch', m: 50, d: true, s: 1 }] }],
 };
 const patches: any[] = [];
 const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch: (k: string, id: number, c: any) => patches.push([k, id, c]), setKey() {}, replaceAll() {}, vault: 'off' };
@@ -19,11 +24,20 @@ it('🗓️ a Day-view block opens (night owl too) and shows its sub-activities'
   const { ScheduleIdeal } = await import('@/components/pages/planner');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });
+  const bands = [...el.querySelectorAll('.dayv-period')].map((band) => [band.textContent, band.classList[1]]);
+  expect(bands).toEqual([
+    ['Early morning', 'schedule-morning'], ['Morning', 'schedule-morning'], ['Afternoon', 'schedule-afternoon'],
+    ['Evening', 'schedule-evening'], ['Night', 'schedule-night'], ['Late night', 'schedule-night'],
+  ]);
   const card = [...el.querySelectorAll('.dayv-card')].find((c) => /Morning routine/.test(c.textContent || '')) as HTMLElement;
   expect(card).toBeTruthy();
-  expect(card.querySelector('.dayv-subs')?.textContent).toContain('Brush');
+  const sentence = 'Do Brush in Bathroom for 15 min (0.25 hr) at Home using Toothbrush to keep teeth clean. Assigned to Asha';
+  expect(card.querySelector('.dayv-subs')?.textContent).toContain(sentence);
+  expect(card.querySelector('[aria-label="Edit Brush in Activity List"]')).not.toBeNull();
+  expect(card.querySelector('.dayv-subs > .chk-nested')?.textContent).toContain('Stretch');
   await act(async () => { card.click(); });
-  expect(document.body.textContent).toContain('☑️ Sub-activities');
+  expect(document.body.textContent).toContain('☑️ Sub-activities (1h 5m)');
+  expect(document.querySelector('.chk-schedule-list')?.textContent).toContain(sentence);
   expect(document.body.textContent).toContain('Ideal schedule (night owl)');
 });
 
@@ -146,5 +160,128 @@ it('starts a Schedule timer without opening the activity or Time Tracker', async
     await act(async () => root.unmount());
     el.remove();
     setKey.mockRestore();
+  }
+});
+
+it.each(['day', 'list'] as const)('opens the activity editor directly from Today’s %s view', async (view) => {
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const oldSchedule = data.schi;
+  data.schi = [{ id: 27, title: 'Plan the day', from: '08:00', to: '09:00', rec: 'Daily' }];
+  const previousProfile = store.S.prof;
+  store.S.prof = { dayHorizon: ['04:00', '09:00', '12:00', '16:00', '21:00', '00:00'] };
+  localStorage.setItem('lifemgr-sched-day', 'today');
+  localStorage.setItem('lifemgr-schi-mode', view);
+  localStorage.setItem('lifemgr-view-schi', 'list');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(ScheduleIdeal)));
+    if (view === 'list') {
+      expect(host.querySelector('[role="separator"].schedule-morning')?.textContent).toBe('Early morning');
+    }
+    const target = host.querySelector<HTMLButtonElement>('[aria-label="Edit Plan the day"]')!;
+    expect(target).not.toBeNull();
+    await act(async () => target.click());
+    const dialog = host.querySelector<HTMLElement>('[aria-labelledby="edit-title"]')!;
+    expect(dialog.querySelector<HTMLInputElement>('input[name="title"]')?.value).toBe('Plan the day');
+    expect(host.querySelector('.fullv')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    data.schi = oldSchedule;
+    store.S.prof = previousProfile;
+  }
+});
+
+it('archives a schedule sub-activity with its nested steps and restores it from the same activity page', async () => {
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  const original = data.scho;
+  const activity = original[0];
+  const setKey = vi.spyOn(store, 'setKey').mockImplementation((...args: unknown[]) => {
+    const [key, update] = args as [string, (rows: any[]) => any[]];
+    if (key !== 'scho') return;
+    data.scho = update(data.scho);
+    root.render(h(ScheduleIdeal));
+  });
+  const click = async (button: HTMLElement) => act(async () => button.click());
+  try {
+    localStorage.setItem('lifemgr-sched-day', 'owl');
+    localStorage.setItem('lifemgr-schi-mode', 'day');
+    await act(async () => root.render(h(ScheduleIdeal)));
+    await click(el.querySelector<HTMLElement>('.dayv-open')!);
+    const list = () => el.querySelector<HTMLElement>('.actday .chk-schedule-list');
+    const brush = [...list()!.querySelectorAll<HTMLButtonElement>('.chk-item-open')].find((button) => button.textContent === 'Brush')!;
+    await click(brush);
+    const details = [...document.querySelectorAll<HTMLElement>('.activity-detail-page')].at(-1)!;
+    const archive = [...details.querySelectorAll('button')].find((button) => button.textContent?.includes('Archive sub-activity'))!;
+    await click(archive);
+    expect(data.scho[0].sub).toEqual([]);
+    expect(data.scho[0].archivedSubs[0].items).toEqual(activity.sub);
+    expect(list()).toBeNull();
+    const archived = el.querySelector<HTMLDetailsElement>('.actday .schedule-sub-archive')!;
+    expect(archived.querySelector('summary')?.textContent).toContain('Archived sub-activities (2)');
+    await click(archived.querySelector('summary')!);
+    await click(archived.querySelector<HTMLButtonElement>('[aria-label="Restore Brush"]')!);
+    expect(data.scho[0].sub).toEqual(activity.sub);
+    expect(data.scho[0].archivedSubs).toEqual([]);
+    expect(list()?.textContent).toContain('Brush');
+    expect(list()?.querySelector('.chk-nested')?.textContent).toContain('Stretch');
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    data.scho = original;
+    setKey.mockRestore();
+  }
+});
+
+it('creates and assigns a contact and organization from the Schedule activity editor', async () => {
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const { setFieldValue } = await import('@/components/Crud');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const before = { con: data.con, ven: data.ven, schi: data.schi };
+  data.schi = [{ id: 80, title: 'Meet the team', from: '08:00', to: '09:00', rec: 'Daily', deleg: ['75'] }];
+  data.ven = [];
+  const add = vi.spyOn(store, 'add').mockImplementation((...args: unknown[]) => {
+    const [key, row] = args as [string, any];
+    data[key] = [...(data[key] || []), row];
+    root.render(h(ScheduleIdeal));
+  });
+  try {
+    localStorage.setItem('lifemgr-sched-day', 'today');
+    localStorage.setItem('lifemgr-schi-mode', 'day');
+    await act(async () => root.render(h(ScheduleIdeal)));
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Edit Meet the team"]')!.click());
+    const form = host.querySelector<HTMLFormElement>('[aria-labelledby="edit-title"] form')!;
+    const search = form.querySelector<HTMLInputElement>('[aria-label="Search Assigned to"]')!;
+    await act(async () => { search.focus(); setFieldValue(search, 'Neha'); });
+    const actions = () => [...form.querySelectorAll('.sug-create')];
+    expect(actions().map((option) => option.textContent)).toEqual([
+      '＋ Create “Neha” as a new contact', '＋ Create “Neha” as a new organization',
+    ]);
+    await act(async () => actions()[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })));
+    const contact = data.con.at(-1);
+    expect(contact).toMatchObject({ name: 'Neha', side: 'Personal' });
+
+    await act(async () => {
+      setFieldValue(search, 'Studio North');
+      search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    });
+    await act(async () => search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    const organization = data.ven[0];
+    expect(organization).toMatchObject({ name: 'Studio North', share: 'Personal', orgType: 'N/A' });
+
+    const assignments = ['75', String(contact.id), `ven:${organization.id}`];
+    expect(new FormData(form).getAll('deleg')).toEqual(assignments);
+    expect(form.querySelector('.refms-chips')?.textContent).toContain('Studio North');
+    await act(async () => form.requestSubmit());
+    expect(patches.at(-1)).toEqual(['schi', 80, expect.objectContaining({ deleg: assignments })]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    Object.assign(data, before);
+    add.mockRestore();
   }
 });

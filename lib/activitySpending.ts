@@ -1,4 +1,4 @@
-import { type Activity, type Lists, norm, SCHED_KEYS } from './activityList';
+import { type Activity, type Lists, norm, ACTIVITY_SCHEDULE_KEYS } from './activityList';
 import { habLink, minsOf, schLink } from './timerCore';
 
 /** Find records linked to a named activity across its schedule, habit and Activity list uses. */
@@ -35,7 +35,7 @@ export function activitySpendingLinks(activity: Activity, lists: Lists) {
     addHabit(habit);
     budgetUses(habit);
   }
-  for (const k of SCHED_KEYS) {
+  for (const k of ACTIVITY_SCHEDULE_KEYS) {
     for (const row of lists[k] || []) {
       const link = schLink(k, row);
       if (norm(row.title) === activity.key) {
@@ -61,7 +61,7 @@ export function activitySpendingLinks(activity: Activity, lists: Lists) {
     const task = norm(entry.task);
     if (!link) return task === activity.key;
     if (timerLinks.has(link)) return true;
-    const sub = /^(sch(?:i|o|a|s|os)?)sub:([^:]+):(.*)$/.exec(link);
+    const sub = /^(sch(?:i|o|a|s|os)?|workScheduleActivity)sub:([^:]+):(.*)$/.exec(link);
     if (sub) {
       try { return norm(decodeURIComponent(sub[3])) === activity.key; }
       catch { return false; }

@@ -188,7 +188,7 @@ describe('goals', () => {
     const { rowScope } = await import('@/lib/config');
     expect(rowScope(C.goal, { biz: ['wk:3'] })).toBe('work');
     expect(rowScope(C.goal, {})).toBe('life');
-    expect((C.goal.f.find((x: any) => x.n === 'horizon') as any).o.slice(0, 5)).toEqual(['1 day', '1 week', '1 month', '1 quarter', '1 year']);
+    expect((C.goal.f.find((x: any) => x.n === 'horizon') as any).o.slice(0, 6)).toEqual(['1 hour', '1 day', '1 week', '1 month', '1 quarter', '1 year']);
     expect(NAV.find((n) => n.k === 'goals')?.t).toBe('Vision and Goals');
     const { Goals } = await import('@/components/pages/goals');
     const html = renderToString(h(Goals));

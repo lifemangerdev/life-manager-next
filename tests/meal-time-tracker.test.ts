@@ -3,7 +3,7 @@ import { createElement as h, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { mealTimeFromTracker } from '@/lib/meals';
-import { today } from '@/lib/util';
+import { fmtTime, today } from '@/lib/util';
 
 const T = today();
 const tt = [
@@ -21,7 +21,7 @@ it('⏱️ a meal’s time comes from that day’s Time Tracker entry named for 
 });
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-const store: any = { S: { prof: {}, me: {} }, list: (k: string) => (k === 'tt' ? tt : []), add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+const store: any = { S: { prof: { dayHorizon: ['04:00', '08:00', '12:00', '16:00', '21:00', '00:00'] }, me: {} }, list: (k: string) => (k === 'tt' ? tt : []), add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 it('🍽️ picking Dinner in the Food logger fills its time from the Time Tracker', async () => {
@@ -32,6 +32,8 @@ it('🍽️ picking Dinner in the Food logger fills its time from the Time Track
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Add/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   const form = document.querySelector('form') as HTMLFormElement;
   const meal = form.querySelector('select[name="meal"]') as HTMLSelectElement;
+  expect([...meal.options].map((option) => option.value)).toEqual(expect.arrayContaining(['Morning', 'Afternoon', 'Evening', 'Night', 'Late night']));
+  expect([...meal.options].find((option) => option.value === 'Morning')?.textContent).toContain(fmtTime('08:00'));
   await act(async () => { meal.value = 'Dinner'; meal.dispatchEvent(new Event('change', { bubbles: true })); });
   await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
   expect((form.querySelector('input[name="time"]') as HTMLInputElement).value).toBe('20:40');

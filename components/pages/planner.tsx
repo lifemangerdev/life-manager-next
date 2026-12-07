@@ -1,15 +1,17 @@
 'use client';
+import { dayHorizon, horizonAt, horizonMinute } from '@/lib/dayHorizon';
 import { startsWithAction } from '@/lib/sentence';
-import { fmtSpan, ScheduleSentence } from '../ScheduleSentence';
-import { delegationLabel, delegationCounts, norm as actNorm, SCHED_KEYS } from '@/lib/activityList';
+import { fmtSpan, scheduleSentencePlaces, ScheduleSentence } from '../ScheduleSentence';
+import { cleanHtml } from '@/lib/cleanHtml';
+import { delegationLabel, delegationCounts, norm as actNorm, REMOVED_ACTIVITY_KEYS, SCHED_KEYS } from '@/lib/activityList';
 import { scheduleMainTimerMatches, scheduleTimerMatches, schPlanMins } from '@/lib/timerCore';
 import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
 import { type CSSProperties, createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useActivityFill } from '../activityFill';
 import { BulkSet } from '../BulkSet';
-import { ALL_BIZ, bizIds, C, placesOf, MOODS, PROB_STATUS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, REPEAT, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, EV_STATUS, EV_STATUS_IC, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle, delegIds } from '@/lib/config';
+import { ALL_BIZ, bizIds, C, placesOf, MOODS, PROB_STATUS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, REPEAT, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TIME_HORIZONS, TODO_STATUS, EV_STATUS, EV_STATUS_IC, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle, delegIds } from '@/lib/config';
 import { useScope } from '@/lib/scope';
-import { dndOn } from '@/lib/dnd';
+import { remindersQuiet } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
 import { workoutOn } from '@/lib/workout';
 import { foodsOf } from '@/lib/dishes';
@@ -23,12 +25,13 @@ import { readBackup } from '@/lib/backup';
 import { COVERS_KEY, coverToAlbum } from '../PageCover';
 import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
-import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, hijri, weekDays, weekPos, weekStartOf, fmtMins, sumOf } from '@/lib/util';
+import { journalClock, journalDailyId } from '@/lib/journal';
+import { DAYS, fmtDate, fmtDateTime, fmtTime, ld, money, today, hijri, weekDays, weekPos, weekStartOf, fmtMins, sumOf } from '@/lib/util';
 import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
-import { AddPopup, ArchivedFold, Card, Popup, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
+import { ActivityDetailView, AddPopup, ArchivedFold, Card, Popup, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { takeFindInList, AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, tickChecklistItem, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, ListCtx, readFileField, Stamps, SearchPick, textOrder, onMobile, fmtMinsShort } from '../Crud';
+import { takeFindInList, AttImg, ChecklistView, findInList, RichText, resolveScheduleSubActivities, ScheduleDepthMarker, ScheduleFoldProvider, useScheduleFolded, useScheduleFoldPreference, ScheduleSubActivityEditButton, ScheduleSubActivityPage, scheduleStepsFor, scheduleSubArchive, useScheduleSubArchive, ScheduleSubActivitySentence, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, checklistMinutes, tickChecklistItem, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, ListCtx, readFileField, Stamps, SearchPick, textOrder, onMobile, fmtMinsShort } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { dayBlocks, fmtDur, habLink, minsOf, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer, TimeDay, totalMins } from './timer';
 import { HomeCard, NavCtx } from './home';
@@ -484,10 +487,9 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
 /** Todo › By category: a card per category that has open tasks. */
 function TodoByHorizon({ only, display, onAdd, onEdit }: { which: '*' | 'life' | 'work'; only: (r: any) => boolean; display: string; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
   const { list, patch } = useStore();
-  const horizons = ['1 day', '1 week', '1 month', '1 quarter', '1 year', '3 years', '5 years', '10 years', 'Lifetime'];
   const rows = list('todo').filter((r: any) => only(r) && !r.arch && r.status !== 'Completed');
   const groups: TaskGroup[] = [
-    ...horizons.map((value) => ({ key: value, title: value, rows: rows.filter((r: any) => r.horizon === value), defaults: { horizon: value } })),
+    ...TIME_HORIZONS.map((value) => ({ key: value, title: value, rows: rows.filter((r: any) => r.horizon === value), defaults: { horizon: value } })),
     ...(rows.some((r: any) => !r.horizon) ? [{ key: '', title: 'Not set', rows: rows.filter((r: any) => !r.horizon), defaults: {} }] : []),
   ];
   return (
@@ -998,7 +1000,7 @@ export const isNoHabit = (h: any) => /^\s*no\b/i.test(String(h?.name || ''));
 const ANYTIME = '🕒 Anytime';
 
 export function Habits() {
-  const { S, list, patch, add, setKey } = useStore();
+  const { S, list, patch, add, setKey, readOnly } = useStore();
   const actFill = useActivityFill('hab', 'name');
   const link = useSchHabLink();
   // budgets that pay for a habit (Budget › 🎯 Habit) follow its repeat and days
@@ -1108,7 +1110,7 @@ export function Habits() {
       const groups = new Map<string, any[]>([ANYTIME, ...TIMES_OF_DAY].map((x) => [x, []]));
       let times: string[] = [];
       main.forEach((h: any) => {
-        if (!hDepth.get(h.id) || !times.length) { const got = habTimes(h).filter((x) => TIMES_OF_DAY.includes(x)); times = got.length ? got : [ANYTIME]; }
+        if (!hDepth.get(h.id) || !times.length) { const got = habTimes(h, S.prof?.dayHorizon).filter((x) => TIMES_OF_DAY.includes(x)); times = got.length ? got : [ANYTIME]; }
         times.forEach((x) => groups.get(x)!.push(h));
       });
       const used = [...groups].filter(([, g]) => g.length);
@@ -1125,6 +1127,9 @@ export function Habits() {
   // one row of tabs: 📈 Tracker · 🎯 Manage · 📊 Analytics
   const [htab, setHtab] = useState<'track' | 'manage' | 'an'>('track');
   const [showArch, setShowArch] = useState(false);
+  const [habitPageId, setHabitPageId] = useState<number | null>(null);
+  const habitPage = habitPageId == null ? undefined : every.find((habit) => habit.id === habitPageId);
+  const habitParent = habitPage?.parent ? every.find((habit) => String(habit.id) === String(habitPage.parent)) : undefined;
   // Manage habits is split by how often a habit repeats; a sub-habit goes with its main habit
   const [recTab, setRecTab] = useState('All');
   // view (remembered, like the calendar's) and the selected day it's built around
@@ -1174,6 +1179,7 @@ export function Habits() {
         key={d}
         className={`hk ${cls} ${done ? 'on' : miss ? 'miss' : ''} ${!due ? 'off' : ''} ${d === t ? 'tdy' : ''}`}
         disabled={d > t}
+        data-past={cls === 'hm' && d < t || undefined}
         title={`${fmtDate(d)} — ${done ? 'done, click to mark missed' : miss ? (hMissed(h, d) ? 'missed, click to clear' : 'missed, click to mark done') : !due ? 'not due' : d > t ? 'upcoming' : 'not done yet, click to mark done'}`}
         aria-label={`${h.name}, ${fmtDate(d)}: ${done ? 'done' : miss ? 'missed' : 'not done'}`}
         onClick={() => toggle(h, d)}
@@ -1215,14 +1221,14 @@ export function Habits() {
         <button type="button" className="chk-fold hab-fold" aria-expanded={!folds.is(foldKey(h))} title={folds.is(foldKey(h)) ? 'Show its sub-habits' : 'Hide its sub-habits'} onClick={(e) => { e.stopPropagation(); folds.flip(foldKey(h)); }}>
           {folds.is(foldKey(h)) ? '▸' : '▾'}{folds.is(foldKey(h)) ? <span className="mu"> {all.filter((x: any) => String(x.parent) === String(h.id)).length}</span> : null}
         </button>
-      ) : null}{hDepth.get(h.id) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{h.photo ? <AttImg att={h.photo} alt="" className="logo" /> : null}{h.icon ? h.icon + ' ' : ''}{habitLine(h) || h.name}</span>
+      ) : null}{hDepth.get(h.id) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{h.photo ? <AttImg att={h.photo} alt="" className="logo" /> : null}{h.icon ? h.icon + ' ' : ''}<button type="button" className="lk act-page-link" aria-label={`Open ${h.name}`} onClick={() => setHabitPageId(h.id)}>{habitLine(h) || h.name}</button></span>
       {/* a work habit shows its work category (e.g. 🍳 Kitchen › Prep) rather than just "Work" */}
       {h.cat === 'Work' && workName(list, h.work) ? <span className="tag" style={{ marginLeft: 6 }} title="Business or job">{workName(list, h.work)}</span> : null}
       {h.cat === 'Work' && h.wcat ? <span className="tag" style={{ marginLeft: 6 }} title="Business area">{wcatIcon(list, h.wcat) ? `${wcatIcon(list, h.wcat)} ` : '🧩 '}{h.wcat}</span>
         : h.cat ? <span className="tag" style={{ marginLeft: 6 }}>{prodLabel(list(PROD_CATS_KEY), h.cat)}</span> : null}
       {h.deleg ? <span className="tag" style={{ marginLeft: 6 }} title="Delegated to">🤝 {delegName(list, h.deleg) || '—'}</span> : null}
       {list('bud').filter((b: any) => String(b.hab) === String(h.id)).map((b: any) => <span key={b.id} className="tag" style={{ marginLeft: 6 }} title={`Budget: ${b.name}`}>💰 {+b.ideal ? `${money(b.ideal)} each time` : b.name}</span>)}
-      <span className="mu" style={{ fontSize: 11, marginLeft: 6 }}>{h.rec || 'Daily'}{h.from ? ` · ${timeOfDay(h.from)} · ${fmtTime(h.from)}${h.to ? ' ~ ' + fmtTime(h.to) : ''}` : [].concat(h.todSet || []).length ? ` · ${[].concat(h.todSet || []).join(', ')}` : ''}{h.isSch ? ' · 🗓️ in schedule' : ''}</span>
+      <span className="mu" style={{ fontSize: 11, marginLeft: 6 }}>{h.rec || 'Daily'}{h.from ? ` · ${timeOfDay(h.from, S.prof?.dayHorizon)} · ${fmtTime(h.from)}${h.to ? ' ~ ' + fmtTime(h.to) : ''}` : [].concat(h.todSet || []).length ? ` · ${[].concat(h.todSet || []).join(', ')}` : ''}{h.isSch ? ' · 🗓️ in schedule' : ''}</span>
     </>
   );
   const openDay = (d: string) => { setSel(d); setView('day'); };
@@ -1268,14 +1274,14 @@ export function Habits() {
     const weekHs = hs.filter((h: any) => (hasToday ? shows(h, t) : dates.some((d) => shows(h, d))));
     body = !weekHs.length ? <Empty>No habits due {hasToday ? 'today' : sm ? 'this month' : 'this week'}.</Empty> : (
       <div className="card tw">
-        <table className={sm ? 'hmonth' : ''}>
+        <table className={sm ? 'habit-calendar hmonth' : 'habit-calendar'}>
           <thead>
             <tr>
               <th>Habit</th>
               {dates.map((d) => {
                 const wd = DAYS[(new Date(d + 'T12:00').getDay() + 6) % 7];
                 return (
-                  <th key={d} className={d === t ? 'tdy' : ''} style={{ textAlign: 'center', cursor: 'pointer' }} title={`Open ${fmtDate(d)}`} onClick={() => openDay(d)}>
+                  <th key={d} className={d === t ? 'tdy' : ''} data-past={d < t || undefined} style={{ textAlign: 'center', cursor: 'pointer' }} title={`Open ${fmtDate(d)}`} onClick={() => openDay(d)}>
                     {sm ? wd[0] : wd}<br /><small>{+d.slice(8)}</small>
                   </th>
                 );
@@ -1291,7 +1297,7 @@ export function Habits() {
                 {head ? <tr className="hdivrow"><td colSpan={dates.length + 3}>{divider(head)}</td></tr> : null}
                 <tr>
                   <td className="hname">{habitName(h)}{acts(h)}</td>
-                  {dates.map((d) => <td key={d} className={shows(h, d) ? undefined : 'hk-none'} style={{ textAlign: 'center', padding: sm ? '4px 1px' : undefined }}>{shows(h, d) ? tick(h, d, sm ? 'sm' : '') : null}</td>)}
+                  {dates.map((d) => <td key={d} className={shows(h, d) ? undefined : 'hk-none'} data-past={d < t || undefined} style={{ textAlign: 'center', padding: sm ? '4px 1px' : undefined }}>{shows(h, d) ? tick(h, d, sm ? 'sm' : '') : null}</td>)}
                   <td style={{ whiteSpace: 'nowrap' }}>🔥 {hStreak(h)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{sc.done}/{sc.due}</td>
                 </tr>
@@ -1432,6 +1438,8 @@ export function Habits() {
           <Crud
             k="hab"
             editable
+            openInTable="Open habit"
+            onOpen={(habit) => setHabitPageId(habit.id)}
             // the tick box and Name stay put while the table scrolls sideways
             freeze
             photoInTitle
@@ -1452,6 +1460,7 @@ export function Habits() {
             formHide={['parent']}
             inheritFromParent={['share', 'biz', 'rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'todSet', 'minDur', 'cat', 'work', 'wcat']}
             childLabel="sub-habit"
+            collapsibleChildren
             // the table shows only these, in this order (Added / edited is always last)
             tableOrder={HAB_COLS}
             tableHide={C.hab.f.map((x) => x.n).filter((n) => !HAB_COLS.includes(n))}
@@ -1464,6 +1473,31 @@ export function Habits() {
             ) }]}
           />
           ) : null}
+          {habitPage ? <ActivityDetailView title={habitPage.name} meta={habitParent?.name} onClose={() => setHabitPageId(null)}
+            cover={habitPage.photo ? <AttImg att={habitPage.photo} alt="" className="prj-cover" /> : null}
+            onEdit={readOnly ? undefined : () => {
+              setShowArch(habArchived(habitPage, every));
+              setRecTab('All');
+              setHtab('manage');
+              findInList('hab', habitPage.name, habitPage.id, 'edit');
+              setHabitPageId(null);
+            }}
+            facts={[
+              ['Duration', habSpan(habitPage) ? fmtMinsShort(habSpan(habitPage)) : null],
+              ['Category', habitPage.cat ? prodLabel(list(PROD_CATS_KEY), habitPage.cat) : null],
+              ['Assigned to', delegName(list, habitPage.deleg)],
+              ['Related to', habitPage.share],
+              ['Repeats', habRec(habitPage)],
+              ['Place', habitPage.plc ? placeTitle(list, habitPage.plc) : null],
+              ['Purpose', habitPage.why],
+              ['Notes', habitPage.notes ? <RichText text={habitPage.notes} /> : null],
+            ]}>
+            {every.some((habit) => String(habit.parent) === String(habitPage.id) && !habit.arch) ? <Card title="↳ Sub-activities">
+              <ul>{every.filter((habit) => String(habit.parent) === String(habitPage.id) && !habit.arch).map((habit) =>
+                <li key={habit.id}><button type="button" className="lk act-page-link" onClick={() => setHabitPageId(habit.id)}>{habit.name}</button></li>
+              )}</ul>
+            </Card> : null}
+          </ActivityDetailView> : null}
         </>
   );
 }
@@ -1478,8 +1512,9 @@ const KINDS: Record<string, [string, string]> = {
   bday: ['Birthday', 'var(--s6)'], anniv: ['Marriage anniversary', 'var(--s7)'], death: ['Death anniversary', 'var(--s8)'], meal: ['Planned meal', 'var(--ac)'], wp: ['Workout', 'var(--mu)'],
   goal: ['Goal', 'var(--s3)'], hab: ['Habit', 'var(--s5)'], bud: ['Budget payment', 'var(--s7)'],
 };
-/** 📅 What the calendar can show, each switched on or off (remembered in this browser); events, goals, festivals and budget payments start on. */
-const CAL_SHOW: [string, string, boolean][] = [['ev', '📅 Events', true], ['goal', '🏔️ Goals', true], ['fest', '🎊 Festivals & holidays', true], ['todo', '☐ Todo', false], ['meal', '🍽️ Meal plan', false], ['wp', '🏋️ Workout plan', false], ['hab', '🔁 Habits', false], ['bud', '💳 Budget payments', true]];
+/** What the calendar can show, with the default visibility for each browser. */
+const CAL_SHOW: [string, string, boolean][] = [['ev', '📅 Events', true], ['goal', '🏔️ Goals', true], ['fest', '🎊 Festivals & holidays', true], ['todo', '☐ Todo', false], ['meal', '🍽️ Meal plan', false], ['wp', '🏋️ Workout plan', false], ['hab', '🔁 Habits', false], ['bud', '💳 Budget payments', true],
+  ['bday', '🎂 Birthday', true], ['anniv', '💍 Marriage anniversary', true], ['death', '🕊️ Death anniversary', true]];
 const CAL_SHOW_KEY = 'lifemgr-cal-show';
 // 🎨 a distinct background colour per day column in the Week view (remembered in this browser); `i` is the day's index in weekDays()
 const CAL_DAY_COLORS_KEY = 'lifemgr-cal-day-colors';
@@ -1594,13 +1629,13 @@ export function Calendar({ contentOnly = false }: { contentOnly?: boolean } = {}
   }, []);
   const setView = (v: CalView) => { setViewState(v); try { localStorage.setItem('lifemgr-cal-view', v); } catch {} };
   const [sel, setSel] = useState(today());
+  const currentDay = today();
   const evApi = useRef<{ add: (d?: Record<string, string>) => void; edit: (r: any) => void } | null>(null);
   const [openEv, setOpenEv] = useState<{ id: unknown; date: string } | null>(null);
   // planned meals come last, after what's only on that day; they're personal, so Work mode leaves them out
   const personal = useScope() !== 'work';
   // 🏋️ that weekday's workout plan; it opens from the day below
   const workoutChip = (d: string): CalItem[] => { const ex = workoutOn(d, DAYS[(new Date(d + 'T12:00').getDay() + 6) % 7], list('wp'), today()); return ex.length ? [{ k: 'wp', t: `🏋️ ${ex.join(', ')}` }] : []; };
-  // the switches: what's shown (birthdays, festivals and other dates always are)
   const [shown, setShownState] = useState<Record<string, boolean>>(() => Object.fromEntries(CAL_SHOW.map(([k, , on]) => [k, on])));
   useEffect(() => { try { const v = JSON.parse(localStorage.getItem(CAL_SHOW_KEY) || 'null'); if (v && typeof v === 'object') setShownState((cur) => ({ ...cur, ...v })); } catch {} }, []);
   const flipShown = (k: string) => setShownState((cur) => { const next = { ...cur, [k]: !cur[k] }; try { localStorage.setItem(CAL_SHOW_KEY, JSON.stringify(next)); } catch {} return next; });
@@ -1696,16 +1731,16 @@ export function Calendar({ contentOnly = false }: { contentOnly?: boolean } = {}
         {[...Array(dim)].map((_, i) => {
           // the small quarter and year grids leave meals out: a plan that repeats would mark every day
           const ds = iso(yy, mm, i + 1), it = items(ds).filter((x) => !mini || (x.k !== 'meal' && x.k !== 'wp'));
-          const cls = `d ${ds === today() ? 't' : ''} ${ds === sel ? 's' : ''} ${it.length ? 'has' : ''}`;
+          const cls = `d ${ds === currentDay ? 't' : ''} ${ds === sel ? 's' : ''} ${it.length ? 'has' : ''}`;
           if (mini)
             return (
-              <button key={ds} className={cls} title={it.length ? it.map((x) => x.t).join('\n') : fmtDate(ds)} onClick={() => { setSel(ds); setView('month'); }}>
+              <button key={ds} className={cls} data-date={ds} data-past={ds < currentDay || undefined} title={it.length ? it.map((x) => x.t).join('\n') : fmtDate(ds)} onClick={() => { setSel(ds); setView('month'); }}>
                 {i + 1}
                 {it.length ? <i style={{ background: KINDS[it[0].k][1] }} /> : null}
               </button>
             );
           return (
-            <div key={ds} className={cls} onClick={() => setSel(ds)}>
+            <div key={ds} className={cls} data-date={ds} data-past={ds < currentDay || undefined} onClick={() => setSel(ds)}>
               <b>{i + 1}</b>{showHijri ? <small className="hj">{hijri(ds, true)}</small> : null}
               {it.slice(0, 3).map((x, j) => <Chip key={j} x={x} onOpen={setOpenEv} />)}
               {it.length > 3 ? <span className="more">+{it.length - 3} more</span> : null}
@@ -1757,7 +1792,8 @@ export function Calendar({ contentOnly = false }: { contentOnly?: boolean } = {}
             {week.map((ds, i) => {
               const it = items(ds);
               return (
-                <div key={ds} className={`wkd ${ds === today() ? 't' : ''} ${ds === sel ? 's' : ''}`} style={{ background: dayColorBg(dayColors[i]) }} onClick={() => setSel(ds)}>
+                <div key={ds} className={`wkd ${ds === currentDay ? 't' : ''} ${ds === sel ? 's' : ''}`}
+                  data-date={ds} data-past={ds < currentDay || undefined} style={{ '--calendar-day-bg': dayColorBg(dayColors[i]) } as CSSProperties} onClick={() => setSel(ds)}>
                   <div className="wkh"><span className="mu">{weekDays()[i]}</span> <b>{fmtDate(ds)}</b>{showHijri ? <div className="mu" style={{ fontSize: 11 }}>☪ {hijri(ds)}</div> : null}</div>
                   {it.length ? it.map((x, j) => <Chip key={j} x={x} onOpen={setOpenEv} />) : <span className="mu" style={{ fontSize: 12 }}>—</span>}
                 </div>
@@ -1827,13 +1863,37 @@ export const remOn = (prof: any, k: RemKind) => {
   return true;
 };
 
+const scheduleSide = (row: any) => bizIds(row).length && row.share !== 'Both' ? 'Work' : row.share || 'Personal';
+
+export function scheduleReminderOn(prof: any, row: any, customWork = false) {
+  if (!remOn(prof, activeSched(prof))) return false;
+  if (customWork) return prof?.remScheduleWork !== 'off';
+  const side = scheduleSide(row);
+  return (side !== 'Work' && prof?.remSchedulePersonal !== 'off')
+    || (side !== 'Personal' && prof?.remScheduleWork !== 'off');
+}
+
+export function scheduleReminderRows(list: (k: string) => any[], prof: any, day: string) {
+  const ideal = activeSched(prof);
+  const activeWork = prof?.activeWorkSchedules ?? {};
+  const workIds = new Set(list('workSchedule')
+    .filter((schedule) => String(activeWork[schedule.owner] ?? '') === String(schedule.id))
+    .map((schedule) => String(schedule.id)));
+  return ([ideal, 'workScheduleActivity'] as const).flatMap((k) => list(k)
+    .filter((row) => scheduleReminderOn(prof, row, k === 'workScheduleActivity') && !skippedOn(row, day))
+    .filter((row) => k !== 'workScheduleActivity' || workIds.has(String(row.scheduleId)))
+    .map((row) => onDay(row, day))
+    .filter((row) => row.from && row.title && occursOn(row, day))
+    .map((row) => ({ k, row })));
+}
+
 export function scheduleItems(list: (k: string) => any[], prof?: any) {
   const t = today();
   // `k`: which list it's from, so its reminder is judged by that list's own switch
-  const it: { t: string; e?: string; i: string; n: string; c?: string; k: string }[] = [];
+  const it: { t: string; e?: string; i: string; n: string; c?: string; k: string; scheduleReminder?: boolean }[] = [];
   const sk = activeSched(prof);
   list(sk).filter((x) => !skippedOn(x, t)).map((x) => onDay(x, t)).forEach((x) => {
-    if (occursOn(x, t)) it.push({ t: x.from || '', e: x.to || '', i: x.isHab ? '🎯' : '🗓️', n: x.title, c: x.cat, k: sk });
+    if (occursOn(x, t)) it.push({ t: x.from || '', e: x.to || '', i: x.isHab ? '🎯' : '🗓️', n: x.title, c: x.cat, k: sk, scheduleReminder: scheduleReminderOn(prof, x) });
   });
   list('ev').filter((e) => eventOccursOn(e, t)).forEach((e) => it.push({ t: e.time || '', i: e.kind === 'Festival' ? '🎊' : '📅', n: e.title, c: e.kind === 'Festival' ? 'Festival' : 'Event', k: 'ev' }));
   list('mt').filter((m) => m.date === t).forEach((m) => it.push({ t: m.time || '', i: '💼', n: m.title, c: 'Meeting', k: 'mt' }));
@@ -1864,19 +1924,19 @@ export function NowNext({ onOpen, right }: { onOpen: () => void; right?: ReactNo
   const scheduleName = active === 'scho' ? tr('Night owl schedule') : active === 'scha' ? tr('Assisted schedule') : active === 'schs' ? tr('Self-dependent schedule') : active === 'schos' ? tr('Night owl self-dependent schedule') : tr('Today’s schedule');
   // 🔔 up next rings a reminder: reminders are on for this schedule, and its time isn't in do-not-disturb hours
   // why it won't ring ('' when it will), in a few words: each kind by its own switch in Settings › Reminders
-  const whyNot = (x: { t: string; k: string }) => {
+  const whyNot = (x: { t: string; k: string; scheduleReminder?: boolean }) => {
     const p = S.prof || {}, lead = p.remLead === undefined || p.remLead === '' || Number.isNaN(+p.remLead) ? 2 : +p.remLead;
     if (p.reminders === 'off') return tr('reminders off');
     if (x.k === 'mt') return tr('meetings don’t ring');
     if (x.k === 'todo' && !remOn(p, 'todo')) return tr('to-do reminders off');
-    if ((x.k === 'schi' || x.k === 'scho' || x.k === 'scha' || x.k === 'schs' || x.k === 'schos') && !remOn(p, x.k)) return tr('schedule reminders off');
+    if (x.scheduleReminder === false) return tr('schedule reminders off');
     const [h, m] = x.t.split(':').map(Number), at = new Date(); at.setHours(h, m - lead, 0, 0);
-    if (dndOn(p)) return tr('do not disturb');
+    if (remindersQuiet(p, S[RUN_KEY])) return tr('do not disturb');
     return '';
   };
-  const rings = (x: { t: string; k: string }) => !whyNot(x);
+  const rings = (x: { t: string; k: string; scheduleReminder?: boolean }) => !whyNot(x);
   // 🔔 after Up next: whether its reminder will ring, with 🗣️ the voice too (Settings › Reminders › Speak), or 🔕 not
-  const bell = (x: { t: string; k: string }) => {
+  const bell = (x: { t: string; k: string; scheduleReminder?: boolean }) => {
     const speaks = (S.prof || {}).remSpeak !== 'off';
     const why = whyNot(x);
     return !why
@@ -1936,21 +1996,18 @@ function SchPlay({ r }: { r: any }) {
   return <button type="button" className="ttplay sch-play" title={`Start the timer on “${task}”`} aria-label={`Start the timer on ${task}`} onClick={(e) => { e.stopPropagation(); start(); }}>▶</button>;
 }
 
-/** A schedule activity in the List view: "Do Gym from 6:00 am to 7:00 am in Home for 1h" (missing parts are left out). */
+function ScheduleActivitySentence({ row, list }: { row: any; list: (key: string) => any[] }) {
+  const using = linkedItems(C.sch.f.find((field) => field.n === 'uses')!, row.uses, list).map((item) => item.name);
+  const minutes = spanMins(row.from, row.to) || (+row.minDur > 0 ? +row.minDur : 0);
+  return <ScheduleSentence name={row.title || 'Untitled'} from={row.from} to={row.to}
+    {...scheduleSentencePlaces(list, row.plc, row.room)} minutes={minutes} using={using} why={String(row.why || '')}
+    assignedTo={delegName(list, row.deleg)} />;
+}
+
+/** The activity sentence and timer action in the List view. */
 export function SchLine({ r }: { r: any }) {
   const { list } = useStore();
-  const using = linkedItems(C.sch.f.find((f) => f.n === 'uses')!, r.uses, list).map((x) => x.name);
-  const assignees = delegName(list, r.deleg);
-  const place = r.plc ? placeTitle(list, r.plc) : '';
-  // how long: from its start and end, else its minimum duration
-  const minutes = spanMins(r.from, r.to) || (+r.minDur > 0 ? +r.minDur : 0);
-  return (
-    <>
-      <ScheduleSentence name={r.title || 'Untitled'} from={r.from} to={r.to} place={place} minutes={minutes} using={using} why={String(r.why || '')} />
-      {assignees ? <span className="tag" title="Assigned to">🤝 {assignees}</span> : null}
-      {' '}<SchPlay r={r} />
-    </>
-  );
+  return <><ScheduleActivitySentence row={r} list={list} />{' '}<SchPlay r={r} /></>;
 }
 const schLine = (r: any) => <SchLine r={r} />;
 
@@ -2006,6 +2063,7 @@ function ScheduleByCategory({ k, title }: { k: string; title: string }) {
  */
 function SchedAnalytics({ k, date, label, mine = () => true }: { k: 'schi' | 'scho' | 'scha' | 'schs' | 'schos'; date?: string; label: string; mine?: (r: any) => boolean }) {
   const list = useScopedList();
+  const { S } = useStore();
   const [mode, setMode] = useChartMode('sched-an-' + k);
   const all = list(k).filter((r: any) => !r.off && mine(r));
   const rows = date ? all.filter((r: any) => occursOn(r, date) && !skippedOn(r, date)).map((r: any) => onDay(r, date)) : all;
@@ -2013,7 +2071,7 @@ function SchedAnalytics({ k, date, label, mine = () => true }: { k: 'schi' | 'sc
   const cats: Record<string, number> = {}, tod: Record<string, number> = {}, deleg: Record<string, number> = {};
   rows.forEach((x: any) => {
     const h = hoursOf(x);
-    if (h) { const c = prodLabel(list(PROD_CATS_KEY), x.cat || 'Other'); cats[c] = (cats[c] || 0) + h; const t = timeOfDay(x.from) || 'No time'; tod[t] = (tod[t] || 0) + h; }
+    if (h) { const c = prodLabel(list(PROD_CATS_KEY), x.cat || 'Other'); cats[c] = (cats[c] || 0) + h; const t = timeOfDay(x.from, S.prof?.dayHorizon) || 'No time'; tod[t] = (tod[t] || 0) + h; }
     const d = delegationLabel(!!x.delegatable); deleg[d] = (deleg[d] || 0) + 1;
   });
   const planned = Object.values(cats).reduce((a, v) => a + v, 0);
@@ -2026,7 +2084,7 @@ function SchedAnalytics({ k, date, label, mine = () => true }: { k: 'schi' | 'sc
   const longest = rows.reduce((a: any, x: any) => (!a || hoursOf(x) > hoursOf(a) ? x : a), null);
   // 👆 a slice clicked: its activities, listed under the charts
   const [picked, setPicked] = useState<{ by: 'cat' | 'tod' | 'deleg'; v: string } | null>(null);
-  const keyOf = (by: 'cat' | 'tod' | 'deleg', x: any) => (by === 'cat' ? prodLabel(list(PROD_CATS_KEY), x.cat || 'Other') : by === 'tod' ? timeOfDay(x.from) || 'No time' : delegationLabel(!!x.delegatable));
+  const keyOf = (by: 'cat' | 'tod' | 'deleg', x: any) => (by === 'cat' ? prodLabel(list(PROD_CATS_KEY), x.cat || 'Other') : by === 'tod' ? timeOfDay(x.from, S.prof?.dayHorizon) || 'No time' : delegationLabel(!!x.delegatable));
   const inSlice = picked ? rows.filter((x: any) => keyOf(picked.by, x) === picked.v).sort((a: any, b: any) => String(a.from || '99').localeCompare(String(b.from || '99'))) : [];
   const BY_L = { cat: '🧩 Category', tod: '🌗 Time of day', deleg: '🤝 Delegatable' };
   if (!rows.length) return <Empty>{date ? `Nothing in ${label} yet.` : `No activities in ${label} yet: add some to see its analytics.`}</Empty>;
@@ -2079,7 +2137,9 @@ function SchedOverview({ mine = () => true, open }: { mine?: (r: any) => boolean
   const key = (r: any) => String(r.title || '').trim().toLowerCase();
   const allNames = new Set((['schi', 'scho', 'scha', 'schs', 'schos'] as const).flatMap((k) => ideal(k).map(key)).filter(Boolean));
   const done = todays.filter((r: any) => r.done).length;
-  const IDEALS: ['ideal' | 'owl' | 'assist' | 'self' | 'owlself', 'schi' | 'scho' | 'scha' | 'schs' | 'schos', string][] = [['ideal', 'schi', '🌅'], ['owl', 'scho', '🦉'], ['assist', 'scha', '🤝'], ['self', 'schs', '💪'], ['owlself', 'schos', '🌙']];
+  const idealCard = (tab: 'ideal' | 'owl' | 'assist' | 'self' | 'owlself', k: keyof typeof IDEAL_NAME, icon: string) => (
+    <HomeCard bare={noInfo} onOpen={() => open(tab)} icon={icon} title={IDEAL_NAME[k].replace(/^\S+\s/, '')} rows={[['Activities', ideal(k).length], ['Planned a day', perDay(ideal(k))], ['On', on === k ? '✓ Today follows it' : '—']]} />
+  );
   // ℹ️ info on / off: each card's numbers, or just its title (remembered in this browser), as in Lists › Overview
   const [noInfo, setNoInfoState] = useState(false);
   useEffect(() => { try { setNoInfoState(localStorage.getItem('lifemgr-noinfo-schedov') === '1'); } catch {} }, []);
@@ -2089,12 +2149,34 @@ function SchedOverview({ mine = () => true, open }: { mine?: (r: any) => boolean
     <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 8px' }}>
       <button type="button" className={'fclear info-tog' + (noInfo ? '' : ' set')} aria-pressed={!noInfo} onClick={() => setNoInfo(!noInfo)}>{noInfo ? 'ℹ️ Info off' : 'ℹ️ Info on'}</button>
     </div>
-    <div className="hg">
-      <HomeCard bare={noInfo} onOpen={() => open('today')} icon="📅" title="Today’s schedule" rows={[['Activities', todays.length], ['Planned', hrs(todays)], ['Done', `${done} of ${todays.length}`]]} />
-      <HomeCard bare={noInfo} onOpen={() => open('tomorrow')} icon="🌅" title="Tomorrow’s schedule" rows={[['Activities', tomorrows.length], ['Planned', hrs(tomorrows)]]} />
-      <HomeCard bare={noInfo} onOpen={() => open('both')} icon="✨" title="Ideal schedule (all)" rows={[['Activities (once each)', allNames.size], ['Ideal days', 5]]} />
-      {IDEALS.map(([w, k, ic]) => <HomeCard key={k} bare={noInfo} onOpen={() => open(w)} icon={ic} title={IDEAL_NAME[k].replace(/^\S+\s/, '')} rows={[['Activities', ideal(k).length], ['Planned a day', perDay(ideal(k))], ['On', on === k ? '✓ Today follows it' : '—']]} />)}
-      <HomeCard bare={noInfo} onOpen={() => open('set')} icon="⚙️" title="Settings" rows={[['Schedule that’s on', IDEAL_NAME[on].replace(/^\S+\s/, '')]]} />
+    <div className="schedule-overview">
+      <div className="hg">
+        <HomeCard bare={noInfo} onOpen={() => open('today')} icon="📅" title="Today’s schedule" rows={[['Activities', todays.length], ['Planned', hrs(todays)], ['Done', `${done} of ${todays.length}`]]} />
+        <HomeCard bare={noInfo} onOpen={() => open('tomorrow')} icon="🌅" title="Tomorrow’s schedule" rows={[['Activities', tomorrows.length], ['Planned', hrs(tomorrows)]]} />
+      </div>
+      <hr />
+      <div className="hg">
+        <HomeCard bare={noInfo} onOpen={() => open('both')} icon="✨" title="Ideal schedule (all)" rows={[['Activities (once each)', allNames.size], ['Ideal days', 5]]} />
+        {idealCard('ideal', 'schi', '🌅')}
+        {idealCard('owl', 'scho', '🦉')}
+      </div>
+      <hr />
+      <section aria-labelledby="schedule-assisted">
+        <h2 id="schedule-assisted">Assisted</h2>
+        <div className="hg">{idealCard('assist', 'scha', '🤝')}</div>
+      </section>
+      <hr />
+      <section aria-labelledby="schedule-self-dependent">
+        <h2 id="schedule-self-dependent">Self-dependent</h2>
+        <div className="hg">
+          {idealCard('self', 'schs', '💪')}
+          {idealCard('owlself', 'schos', '🌙')}
+        </div>
+      </section>
+      <hr />
+      <div className="hg">
+        <HomeCard bare={noInfo} onOpen={() => open('set')} icon="⚙️" title="Settings" rows={[['Schedule that’s on', IDEAL_NAME[on].replace(/^\S+\s/, '')]]} />
+      </div>
     </div>
     </>
   );
@@ -2282,7 +2364,7 @@ function useSameSteps(k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos') {
   const copy = (steps: any, r: any) => {
     // each follower keeps its own ✓ and ✕ missed marks
     const own = new Map(checkItems(r.sub).map((x) => [x.t, x]));
-    return checkItems(steps).map(({ d, x: _x, ...y }) => { const o = own.get(y.t); return { ...y, ...(o?.d ? { d: true } : {}), ...(o?.x ? { x: 1 as const } : {}) }; });
+    return scheduleStepsFor(r, steps).map(({ d, x: _x, ...y }) => { const o = own.get(y.t); return { ...y, ...(o?.d ? { d: true } : {}), ...(o?.x ? { x: 1 as const } : {}) }; });
   };
   return (r: any) => {
     let steps = r.sub;
@@ -2318,7 +2400,7 @@ export function useSyncLinked() {
       if (o === k) continue;
       for (const x of list(o).filter((x: any) => actNorm(x.title) === key)) {
         const own = new Map(checkItems(x.sub).map((y) => [y.t, y]));
-        const sub = stepsChanged ? checkItems(r.sub).map(({ d: _d, x: _x, ...y }) => { const m = own.get(y.t); return { ...y, ...(m?.d ? { d: true } : {}), ...(m?.x ? { x: 1 as const } : {}) }; }) : undefined;
+        const sub = stepsChanged ? scheduleStepsFor(x, r.sub).map(({ d: _d, x: _x, ...y }) => { const m = own.get(y.t); return { ...y, ...(m?.d ? { d: true } : {}), ...(m?.x ? { x: 1 as const } : {}) }; }) : undefined;
         const photo = photoChanged ? (r.photo ? await copyAtt(r.photo, `${o}-${x.id}-photo`, x.photo) : null) : undefined;
         patch(o, x.id, { ...ch, ...(sub ? { sub } : {}), ...(photo !== undefined ? { photo } : {}), edited: now });
       }
@@ -2403,13 +2485,13 @@ function usePastDay(k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos', date
 
 /** ⊟ Collapse all / ⊞ Expand all: every listed activity's sub-activities at once, like the sidebar's sections. */
 function FoldAllSubs({ rows }: { rows: any[] }) {
-  const folds = useFolded(true);
+  const folds = useScheduleFolded(true);
   const keys = rows.filter((r: any) => checkItems(r.sub).length).map((r: any) => `sub-${r.id}`);
   if (!keys.length) return null;
   const anyOpen = keys.some((k) => !folds.is(k));
   return anyOpen
-    ? <button type="button" className="fclear" onClick={() => foldAll(keys, true)} title="Hide every activity's sub-activities">⊟ {tr('Collapse all')}</button>
-    : <button type="button" className="fclear" onClick={() => foldAll(keys, false)} title="Show every activity's sub-activities">⊞ {tr('Expand all')}</button>;
+    ? <button type="button" className="fclear" onClick={() => folds.all(keys, true)} title="Hide every activity's sub-activities">⊟ {tr('Collapse all')}</button>
+    : <button type="button" className="fclear" onClick={() => folds.all(keys, false)} title="Show every activity's sub-activities">⊞ {tr('Expand all')}</button>;
 }
 
 /** ↺ Unticks every activity and sub-activity in a schedule; asks once, as there's no undo. */
@@ -2451,7 +2533,7 @@ export function ScheduleWeek() {
           {dv.tabs}
           {/* keyed by view so the add form starts on that view's repeat */}
           {/* 🌅 sunrise and 🌇 sunset as lines between the activities, like Now */}
-          <Crud key={dv.view} k="sch" printRows={(rows) => printSchedule(rows.filter((r) => !r.off), 'Current schedule', dv.date, !dv.date)} timeMarks={sunMarks} asOf={past.asOf} doneTick={past.doneTick || schTick} line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onChange={actFill.onChange} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); actFill.onAdded(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
+          <Crud key={dv.view} k="sch" printRows={(rows) => printSchedule(rows.filter((r) => !r.off), 'Current schedule', dv.date, !dv.date)} timeMarks={sunMarks} timeSection={(row) => scheduleTimeSection(row, S.prof?.dayHorizon)} asOf={past.asOf} doneTick={past.doneTick || schTick} line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onChange={actFill.onChange} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); actFill.onAdded(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
         </>
       }
     />
@@ -2642,18 +2724,49 @@ function dayBlockStyle(background: string | undefined): CSSProperties | undefine
 
 type ScheduleActivityEditor = Pick<React.ComponentProps<typeof Crud>, 'prepEdit' | 'onChange' | 'onEdited'>;
 
+function ScheduleEditButton({ row, onEdit, className = 'x' }: { row: any; onEdit: () => void; className?: string }) {
+  return <button type="button" className={className} title="Edit activity" aria-label={`Edit ${row.title || 'activity'}`}
+    onClick={(event) => { event.stopPropagation(); onEdit(); }} onKeyDown={(event) => event.stopPropagation()}>✏️</button>;
+}
+
+function ScheduleActivityEdit({ k, row, editor, onClose }: { k: Parameters<typeof schLink>[0]; row: any; editor: ScheduleActivityEditor; onClose: () => void }) {
+  const open = useRef<(row: any) => void>(() => {});
+  const initial = useRef(row);
+  useEffect(() => { open.current(initial.current); }, []);
+  return <div className="dayadd-forms">
+    <Crud k={k} editable noAdd empty="" filter={() => false} {...editor}
+      controller={(api) => { open.current = api.edit; }} onFormReset={onClose} />
+  </div>;
+}
+
+function scheduleTimeSection(row: { from?: string }, starts?: unknown) {
+  const period = horizonAt(row.from, starts);
+  return period && { label: period.label, cls: `schedule-${period.color}` };
+}
+
 function DayTimeline({ k, only, fixed, printTitle, editor }: { k: keyof typeof IDEAL_NAME | 'workScheduleActivity'; only?: (r: any) => boolean; fixed?: string; printTitle?: string; editor: ScheduleActivityEditor }) {
   // 👤 Personal / 💼 Work (the switch): only that side's activities, to-dos, goals and events, like the list views
   const list = useScopedList();
-  const raw = useStore().list;
+  const { S, list: raw, readOnly } = useStore();
+  const { archive } = useScheduleSubArchive(k);
   const customWork = k === 'workScheduleActivity';
   const [picked, setDay] = useState(today());
   const day = fixed || picked;
   const box = useRef<HTMLDivElement>(null);
   // ☑️ each block's sub-activities shown or not (its checkbox; shown unless unticked), remembered in this browser
+  const folding = useScheduleFoldPreference();
   const [subsOff, setSubsOff] = useState<Record<string, boolean>>({});
   useEffect(() => { try { setSubsOff(JSON.parse(localStorage.getItem('lifemgr-dayv-subs') || '{}') || {}); } catch {} }, []);
-  const flipSubs = (id: any, show: boolean) => setSubsOff((o) => { const n = { ...o }; if (show) delete n[String(id)]; else n[String(id)] = true; try { localStorage.setItem('lifemgr-dayv-subs', JSON.stringify(n)); } catch {} return n; });
+  const subFolded = (id: string | number) => folding ? folding.is(`sub-${id}`) : !!subsOff[String(id)];
+  const flipSubs = (id: string | number, show: boolean) => {
+    if (folding) { folding.set([`sub-${id}`], !show); return; }
+    setSubsOff((current) => {
+      const next = { ...current };
+      if (show) delete next[String(id)]; else next[String(id)] = true;
+      try { localStorage.setItem('lifemgr-dayv-subs', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
   const cats = raw(PROD_CATS_KEY);
   // ⏱️ the grid step, and which of to-dos / goals / events show: remembered in this browser
   const [step, setStepState] = useState(60);
@@ -2725,7 +2838,16 @@ function DayTimeline({ k, only, fixed, printTitle, editor }: { k: keyof typeof I
   // ＋ add a to-do, goal, habit or event: from the button (no time), or by clicking an empty spot (that grid step's time)
   const [adding, setAdding] = useState<{ at?: string; edit?: { k: string; id: string } } | null>(null);
   // 📄 Today's / Tomorrow's: an activity opens as a page for that day (times, sub-activity ticks); the ideal one isn't changed
+  const [editingActivity, setEditingActivity] = useState<any>(null);
+  const editButton = (row: any) => fixed === today() && !readOnly ? <ScheduleEditButton
+    className="x dayv-edit" row={row} onEdit={() => {
+      const original = raw(k).find((activity) => String(activity.id) === String(row.id));
+      if (original) setEditingActivity(original);
+    }} /> : null;
   const [actPage, setActPage] = useState<any>(null);
+  const [subPage, setSubPage] = useState<{ rowId: string; index: number } | null>(null);
+  const subParent = subPage ? raw(k).find((row) => String(row.id) === subPage.rowId) : undefined;
+  const subItem = subPage && subParent ? checkItems(subParent.sub)[subPage.index] : undefined;
   const [hoverM, setHoverM] = useState<number | null>(null);
   const slotAt = (e: React.MouseEvent<HTMLDivElement>) => { const y = e.clientY - e.currentTarget.getBoundingClientRect().top; return Math.max(0, Math.min(1440 - step, Math.floor(((y / HOUR_PX) * 60) / step) * step)); };
   const onCard = (e: React.MouseEvent) => !!(e.target as HTMLElement).closest('.dayv-card');
@@ -2775,7 +2897,13 @@ function DayTimeline({ k, only, fixed, printTitle, editor }: { k: keyof typeof I
           {/* ▸ / ▾ Anytime folds away (closed to start; remembered in this browser) */}
           <button type="button" className="fclear dayv-any-tog" aria-expanded={anyOpen} onClick={() => setAnyOpen(!anyOpen)} title={anyOpen ? 'Hide what has no time' : 'Show what has no time'}>{anyOpen ? '▾' : '▸'} 🕒 Anytime ({untimed.length + plans.anytime.length})</button>
           {anyOpen ? <>
-          {untimed.map((x: any) => <button type="button" key={x.id} className="tag dayv-chip" style={dayBlockStyle(x.dayColor)} onClick={() => setActPage(x.id)}>{x.title}</button>)}
+          {untimed.map((x: any) => {
+            const notes = String(x.notes ?? '').trim();
+            return <span key={x.id} className="dayv-any-entry"><button type="button" className={'tag dayv-chip' + (notes ? ' has-notes' : '')} style={dayBlockStyle(x.dayColor)} onClick={() => setActPage(x.id)}>
+              <ScheduleActivitySentence row={x} list={raw} />
+              {notes ? <small className="dayv-notes" title={notes}>{notes}</small> : null}
+            </button>{editButton(x)}</span>;
+          })}
           {plans.anytime.map((p) => <button type="button" key={p.id} className={`tag dayv-chip dayv-${p.kind}`} onClick={() => editPlan(p.id)} title={p.kind === 'todo' ? '✏️ Edit: give it a start time to block it on the day' : '✏️ Edit'}>{p.kind === 'todo' ? '✅ ' : ''}{p.title}</button>)}
           </> : null}
         </div>
@@ -2784,9 +2912,18 @@ function DayTimeline({ k, only, fixed, printTitle, editor }: { k: keyof typeof I
         <div className="dayv-grid" style={{ height: 24 * HOUR_PX }} title={customWork ? undefined : "Click an empty spot to add a to-do, goal, habit or event at that time"}
           onClick={(e) => { if (!customWork && !onCard(e)) setAdding({ at: hhmm(slotAt(e)) }); }}
           onMouseMove={(e) => { const m = customWork || onCard(e) ? null : slotAt(e); if (m !== hoverM) setHoverM(m); }} onMouseLeave={() => setHoverM(null)}>
+          {dayHorizon(S.prof?.dayHorizon).flatMap(({ label, color, start, end }) => {
+            const first = horizonMinute(start), last = horizonMinute(end);
+            const spans = last > first ? [[first, last]] : [[0, last], [first, 1440]];
+            return spans.filter(([from, to]) => from < to).map(([from, to]) => (
+              <div key={from} className={`dayv-period schedule-${color}`} style={{ top: from * HOUR_PX / 60, height: (to - from) * HOUR_PX / 60 }}>
+                <span>{label}</span>
+              </div>
+            ));
+          })}
           {hoverM !== null ? <div className="dayv-slot" style={{ top: (hoverM / 60) * HOUR_PX, height: (step / 60) * HOUR_PX }} aria-hidden="true"><span>＋ {fmtTime(hhmm(hoverM))}</span></div> : null}
           {lines.map((m) => (
-            <div key={m} className={'dayv-hr' + (m % 60 ? ' dayv-sub' : '')} style={{ top: (m / 60) * HOUR_PX }}>{m % 60 && (step / 60) * HOUR_PX < 16 ? null : <span>{fmtTime(hhmm(m))}</span>}</div>
+            <div key={m} className={'dayv-hr' + (m === 0 ? ' dayv-midnight' : m % 60 ? ' dayv-sub' : '')} style={{ top: (m / 60) * HOUR_PX }}>{m % 60 && (step / 60) * HOUR_PX < 16 ? null : <span>{fmtTime(hhmm(m))}</span>}</div>
           ))}
           {day === today() ? <div className="dayv-now" data-mark="now" style={{ top: (nowM / 60) * HOUR_PX }} title="Now"><span>{fmtTime(hhmm(nowM))}</span></div> : null}
           <div className="dayv-lane">
@@ -2801,24 +2938,36 @@ function DayTimeline({ k, only, fixed, printTitle, editor }: { k: keyof typeof I
                 </div>
               );
               const c = colorOf(g.x.cat);
+              const notes = String(g.x.notes ?? '').trim();
+              const tight = h < (notes ? 56 : 40);
+              const subs = h >= 56 ? checkItems(g.x.sub) : [];
+              const shownSubs = subs.length && !subFolded(g.x.id) ? resolveScheduleSubActivities(subs, raw, S[REMOVED_ACTIVITY_KEYS]) : [];
               return (
                 <div
                   key={g.x.id + '-' + i}
-                  className={'dayv-card dayv-open' + (h < 40 ? ' tight' : '')}
+                  className={'dayv-card dayv-open' + (tight ? ' tight' : '') + (notes ? ' has-notes' : '')}
                   style={{ ...pos, borderLeftColor: c, background: `color-mix(in srgb, ${c} 16%, var(--sf))`, ...dayBlockStyle(g.x.dayColor) }}
-                  role="button" tabIndex={0} onClick={() => setActPage(g.x.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActPage(g.x.id); } }}
+                  role="button" tabIndex={0} onClick={() => setActPage(g.x.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setActPage(g.x.id); } }}
                   title={`📄 Open · ${g.x.title} · ${fmtTime(g.x.from)}${g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''} · ${fmtSpan(spanMins(g.x.from, g.x.to))}${g.x.cat ? ' · ' + g.x.cat : ''}`}
                 >
-                  {ttBtn(g)}<b className="withpic">{g.x.photo ? <AttImg att={g.x.photo} alt="" className="logo" /> : null}{g.x.title}</b>
-                  <small>{timeOfDay(g.x.from).split(' ')[0]} {fmtTime(g.x.from)}{g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''}{g.x.to && spanMins(g.x.from, g.x.to) ? ` (${fmtMinsShort(spanMins(g.x.from, g.x.to))})` : ''}{g.x.cat ? ' · ' + prodLabel(cats, g.x.cat) : ''}</small>
+                  {ttBtn(g)}{editButton(g.x)}
+                  <span className="dayv-sentence">{g.x.photo ? <AttImg att={g.x.photo} alt="" className="logo" /> : null}<ScheduleActivitySentence row={g.x} list={raw} /></span>
+                  {g.x.cat ? <small>{prodLabel(cats, g.x.cat)}</small> : null}
+                  {notes ? <small className="dayv-notes" style={{ WebkitLineClamp: h >= 100 ? 2 : 1 }} title={notes}>{notes}</small> : null}
                   {dayDesc(g.x, day) ? <small className="dayv-desc">📝 {dayDesc(g.x, day)}</small> : null}
                   {/* ☑️ its sub-activities, as far as the block's height shows them (open it for all, to tick) */}
-                  {checkItems(g.x.sub).length && h >= 56 ? (
-                    <label className="dayv-subtog" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} title={subsOff[String(g.x.id)] ? 'Show its sub-activities in this block' : 'Hide its sub-activities in this block'}>
-                      <input type="checkbox" checked={!subsOff[String(g.x.id)]} onChange={(e) => flipSubs(g.x.id, e.target.checked)} aria-label={`Show the sub-activities of ${g.x.title || 'this activity'}`} /> ☑️ Sub-activities ({checkItems(g.x.sub).length})
+                  {subs.length ? (
+                    <label className="dayv-subtog" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} title={subFolded(g.x.id) ? 'Show its sub-activities in this block' : 'Hide its sub-activities in this block'}>
+                      <input type="checkbox" checked={!subFolded(g.x.id)} onChange={(e) => flipSubs(g.x.id, e.target.checked)} aria-label={`Show the sub-activities of ${g.x.title || 'this activity'}`} /> ☑️ Sub-activities ({subs.length})
                     </label>
                   ) : null}
-                  {checkItems(g.x.sub).length && !subsOff[String(g.x.id)] && h >= 56 ? <ul className="dayv-subs">{checkItems(g.x.sub).map((x, j) => <li key={j} className={x.d ? 'done' : x.x ? 'miss' : ''}>{x.d ? '✓' : x.x ? '✕' : '☐'} {x.t}</li>)}</ul> : null}
+                  {shownSubs.length ? <ul className="dayv-subs">{shownSubs.map((x, j) => <li key={j} className={(x.s ? 'chk-nested ' : '') + (x.d ? 'done' : x.x ? 'miss' : '')}><span aria-hidden="true">{x.d ? '✓' : x.x ? '✕' : '☐'}</span>{' '}
+                    <ScheduleDepthMarker nested={!!x.s} />
+                    <ScheduleSubActivityEditButton name={subs[j].t} />
+                    <ScheduleSubActivitySentence item={x} list={raw} name={
+                      <button type="button" className="lk chk-item-open" onClick={(e) => { e.stopPropagation(); setSubPage({ rowId: String(g.x.id), index: j }); }}>{x.t}</button>
+                    } />
+                  </li>)}</ul> : null}
                 </div>
               );
             })}
@@ -2826,12 +2975,27 @@ function DayTimeline({ k, only, fixed, printTitle, editor }: { k: keyof typeof I
         </div>
       </div>
       {adding ? <DayAdd day={day} at={adding.at} edit={adding.edit} mins={step} onClose={() => setAdding(null)} /> : null}
+      {subItem && subPage && subParent ? <ScheduleSubActivityPage item={subItem} parent={subParent.title} onClose={() => setSubPage(null)}
+        onArchive={() => { archive(subParent.id, subPage.index, subItem.t); setSubPage(null); }} /> : null}
+      {editingActivity ? <ScheduleActivityEdit k={k} row={editingActivity} editor={editor} onClose={() => setEditingActivity(null)} /> : null}
       {actPage != null ? <ActivityDayPage k={k} scheduleName={customWork ? printTitle : undefined} editor={editor} id={actPage} date={day} fixed={!!fixed} onClose={() => setActPage(null)} /> : null}
     </div>
   );
 }
 
 /** A preview for late starts; the recurring ideal remains the baseline. */
+function useCompactTodaySchedule(isToday: boolean) {
+  const [mobile, setMobile] = useState(false);
+  useEffect(() => {
+    if (!isToday) return;
+    const update = () => setMobile(onMobile());
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [isToday]);
+  return isToday && mobile;
+}
+
 /** ⏰ One activity's time on Today's / Tomorrow's schedule: start, end and duration, just for that day. */
 function DayTimeCell({ r, date, k = 'schi' }: { r: any; date: string; k?: 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'workScheduleActivity' }) {
   const { list, patch } = useStore();
@@ -2851,10 +3015,10 @@ function DayTimeCell({ r, date, k = 'schi' }: { r: any; date: string; k?: 'schi'
   };
   const keys = (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); save(); (e.target as HTMLElement).blur(); } else if (e.key === 'Escape') setDraft(null); };
   return (
-    <span className="daytime" onClick={(e) => e.stopPropagation()} onKeyDown={keys}
+    <span className={date === today() ? "daytime daytime-today" : "daytime"} onClick={(e) => e.stopPropagation()} onKeyDown={keys}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) save(); }}>
       <input type="time" aria-label={`${raw.title}: start`} value={shown.from} onChange={(e) => { const f = e.target.value; setDraft({ from: f, to: f && ok(f) && dur !== null ? endAfter(f, dur) : shown.to }); }} />
-      <span aria-hidden="true">–</span>
+      <span className="daytime-separator" aria-hidden="true">–</span>
       <input type="time" aria-label={`${raw.title}: end`} value={shown.to} onChange={(e) => setDraft({ from: shown.from, to: e.target.value })} />
       <label className="daytime-dur"><input type="number" min={0} step={5} aria-label={`${raw.title}: duration in minutes`} value={dur ?? ''} disabled={!shown.from} onChange={(e) => { if (shown.from && e.target.value !== '') setDraft({ from: shown.from, to: endAfter(shown.from, +e.target.value) }); }} /> min</label>
       {draft ? <small className="mu">Enter to save</small> : null}
@@ -2911,6 +3075,7 @@ function DayBackgroundColor({ value, onSave }: { value: string; onSave: (color: 
 // current schedule's Day view) the activity as it is, with its sub-activities to tick when the day shown is today
 function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose, editor, scheduleName }: { k?: Parameters<typeof schLink>[0]; scheduleName?: string; id: any; date: string; fixed?: boolean; onClose: () => void; editor: ScheduleActivityEditor }) {
   const { S, list, patch, add, setKey } = useStore();
+  const compactToday = useCompactTodaySchedule(fixed && date === today());
   const [editing, setEditing] = useState(false);
   const editActivity = useRef<(row: any) => void>(() => {});
   const raw = list(k).find((x: any) => String(x.id) === String(id));
@@ -2933,11 +3098,12 @@ function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose, editor, 
       meta={<span className="mu">{fmtDate(date)} · {fixed ? `${label}’s schedule` : listName}</span>} onClose={() => { if (!editing) onClose(); }}
       onEdit={() => { setEditing(true); editActivity.current(raw); }}>
       <div className="actday">
+        <p><ScheduleActivitySentence row={fixed ? r : raw} list={list} /></p>
         {fixed ? null : <section><h3>⏰ Time</h3><p style={{ margin: 0 }}>{raw.from ? `${fmtTime(raw.from)}${raw.to ? ` – ${fmtTime(raw.to)}` : ''}` : 'Anytime'}{raw.from && raw.to ? <span className="mu"> · {fmtSpan(spanMins(raw.from, raw.to))}</span> : null}</p></section>}
-        {fixed ? <section>
+        {fixed && (!compactToday || changedOn(raw, date)) ? <section>
           <h3>⏰ {isToday ? 'Today' : 'Tomorrow'}’s time</h3>
           <DayTimeCell k={k === 'sch' ? 'schi' : k} r={r} date={date} />
-          <p className="mu" style={{ fontSize: 12, margin: '6px 0 0' }}>Changes only {label}: your ideal schedule keeps its own time.</p>
+          {compactToday ? null : <p className="mu" style={{ fontSize: 12, margin: '6px 0 0' }}>Changes only {label}: your ideal schedule keeps its own time.</p>}
         </section> : null}
         <div className="actday-acts">
           {isToday && fixed ? (
@@ -2950,11 +3116,11 @@ function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose, editor, 
           {fixed ? <button type="button" className="fclear" title={`Off ${label}’s schedule only (it stays in the ideal schedule)`} onClick={() => { patch(k, raw.id, { skip: withSkip(raw, date, true, today()) }); onClose(); }}>🗑️ Remove from {label}</button> : null}
         </div>
         <DayBackgroundColor key={raw.id} value={raw.dayColor || ''} onSave={(dayColor) => patch(k, raw.id, { dayColor, edited: new Date().toISOString() })} />
-        {subs.length ? (
+        {subs.length || scheduleSubArchive(raw).length ? (
           <section>
-            <h3>☑️ Sub-activities <span className="mu">({subs.filter((x) => x.d).length} of {subs.length}{isToday ? ' done' : ''})</span></h3>
+            <h3>☑️ Sub-activities ({fmtMinsShort(checklistMinutes(subs))}) <span className="mu">({subs.filter((x) => x.d).length} of {subs.length}{isToday ? ' done' : ''})</span></h3>
             {/* ticks are today's (a new day starts them unticked); tomorrow's show what's to do */}
-            <ChecklistView v={raw.sub} onSet={isToday && fixed ? (items) => patch(k, raw.id, { sub: items, edited: new Date().toISOString() }) : undefined} reset miss row={raw} independent />
+            <ListCtx.Provider value={{ k, scheduleSummary: false }}><ChecklistView v={raw.sub} onSet={isToday && fixed ? (items) => patch(k, raw.id, { sub: items, edited: new Date().toISOString() }) : undefined} reset miss row={raw} independent /></ListCtx.Provider>
             {(isToday && fixed) || k === 'workScheduleActivity' ? null : <p className="mu" style={{ fontSize: 12 }}>{fixed ? 'Tick them tomorrow, on Today’s schedule.' : 'Tick them on 📅 Today’s schedule, or in the Today / Yesterday tab.'}</p>}
           </section>
         ) : null}
@@ -3251,29 +3417,101 @@ export function IdealBothTimes({ mine = () => true }: { mine?: (r: any) => boole
   );
 }
 
+function ScheduleReminderSettings() {
+  const { S, patchProfile, readOnly } = useStore();
+  const prof = S.prof || {};
+  const scheduleOn = remOn(prof, activeSched(prof));
+  const personalOn = scheduleOn && prof.remSchedulePersonal !== 'off';
+  const workOn = scheduleOn && prof.remScheduleWork !== 'off';
+  const setReminder = (mode: 'all' | 'personal' | 'work', enabled: boolean) => {
+    const personal = mode === 'work' ? personalOn : enabled;
+    const work = mode === 'personal' ? workOn : enabled;
+    const enabledForEither = personal || work;
+    patchProfile({
+      remSchi: enabledForEither ? 'on' : 'off',
+      remSchedulePersonal: personal || !enabledForEither ? 'on' : 'off',
+      remScheduleWork: work || !enabledForEither ? 'on' : 'off',
+    });
+  };
+  return (
+    <Card title="🔔 Schedule reminders">
+      <div className="rem-kinds" role="group" aria-label="Schedule reminders">
+        {([['all', 'All', personalOn && workOn], ['personal', 'Personal mode', personalOn], ['work', 'Work mode', workOn]] as const).map(([mode, label, checked]) => (
+          <label key={mode} className="toggle">
+            <input type="checkbox" role="switch" checked={checked} disabled={readOnly} onChange={(event) => setReminder(mode, event.target.checked)} />
+            <span className="sw" aria-hidden="true" />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+const scheduleOpeningView = (value: unknown) => value === 'day' || value === 'list' ? value : undefined;
+
+function ScheduleOpeningViewSettings() {
+  const { S, patchProfile, readOnly } = useStore();
+  const selected = scheduleOpeningView(S.prof?.scheduleOpeningView) ?? 'day';
+  return (
+    <Card title="Which view to open">
+      <div className="vtog" role="group" aria-label="Schedule opening view">
+        {([['day', 'Day view'], ['list', 'Activities view']] as const).map(([view, label]) => (
+          <button key={view} type="button" className={selected === view ? 'on' : ''}
+            aria-pressed={selected === view} disabled={readOnly} onClick={() => patchProfile({ scheduleOpeningView: view })}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function ScheduleFoldSettings() {
+  const { S, patchProfile, readOnly } = useStore();
+  const selected = S.prof?.scheduleFoldDefault === 'collapse' ? 'collapse' : 'expand';
+  return <Card title="Default sub-activity action">
+    <div className="vtog" role="group" aria-label="Default sub-activity action">
+      {([['collapse', 'Collapse all'], ['expand', 'Expand all']] as const).map(([value, label]) => (
+        <button key={value} type="button" className={selected === value ? 'on' : ''}
+          aria-pressed={selected === value} disabled={readOnly} onClick={() => patchProfile({ scheduleFoldDefault: value })}>
+          {label}
+        </button>
+      ))}
+    </div>
+  </Card>;
+}
+
 /** ⚙️ Schedule › Settings: which ideal schedule is on (🌅 early bird or 🦉 night owl); the Schedule page opens on it. */
 export function ScheduleSettings() {
   const { S, setKey } = useStore();
   const on = S.prof?.schedOn === 'owl' ? 'owl' : S.prof?.schedOn === 'assist' ? 'assist' : S.prof?.schedOn === 'self' ? 'self' : S.prof?.schedOn === 'owlself' ? 'owlself' : 'early';
   const pick = (v: 'early' | 'owl' | 'assist' | 'self' | 'owlself') => setKey('prof', { ...(S.prof || {}), schedOn: v });
   return (
-    <Card title="⚙️ Which schedule is on?">
-      <p className="mu" style={{ margin: '0 0 8px', fontSize: 13 }}>📅 Today’s and 🌅 Tomorrow’s schedule, its reminders and Now / Up next follow the one that’s on.</p>
-      {([['early', '🌅 Early bird', 'Ideal schedule (early morning)'], ['owl', '🦉 Night owl', 'Ideal schedule (night owl)'], ['assist', '🤝 Assisted', 'Ideal schedule (early morning) (assisted)'], ['self', '💪 Self-dependent', 'Ideal schedule (early morning) (self-dependent)'], ['owlself', '🦉 Night owl, self-dependent', 'Ideal schedule (night owl) (self-dependent)']] as const).map(([v, l, d]) => (
-        <label key={v} className="mini-tick" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0' }}>
-          <input type="radio" name="sched-on" value={v} checked={on === v} onChange={() => pick(v)} /> <b>{l}</b> <small className="mu">· {d}</small>
-        </label>
-      ))}
-    </Card>
+    <>
+      <Card title="⚙️ Which schedule is on?">
+        <p className="mu" style={{ margin: '0 0 8px', fontSize: 13 }}>📅 Today’s and 🌅 Tomorrow’s schedule, its reminders and Now / Up next follow the one that’s on.</p>
+        {([['early', '🌅 Early bird', 'Ideal schedule (early morning)'], ['owl', '🦉 Night owl', 'Ideal schedule (night owl)'], ['assist', '🤝 Assisted', 'Ideal schedule (early morning) (assisted)'], ['self', '💪 Self-dependent', 'Ideal schedule (early morning) (self-dependent)'], ['owlself', '🦉 Night owl, self-dependent', 'Ideal schedule (night owl) (self-dependent)']] as const).map(([v, l, d]) => (
+          <label key={v} className="mini-tick" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0' }}>
+            <input type="radio" name="sched-on" value={v} checked={on === v} onChange={() => pick(v)} /> <b>{l}</b> <small className="mu">· {d}</small>
+          </label>
+        ))}
+      </Card>
+      <ScheduleOpeningViewSettings />
+      <ScheduleFoldSettings />
+      <ScheduleReminderSettings />
+    </>
   );
 }
 
 type ScheduleOwner = { key: string; label: string; match: (row: any) => boolean };
 
 function WorkScheduleActivities({ ids, schedule, date, label }: { ids: Set<string>; schedule?: { id: number; name: string }; date?: string; label?: string }) {
-  const { list, patch } = useStore();
+  const { S, list, patch, readOnly } = useStore();
+  const compactToday = useCompactTodaySchedule(date === today());
+  const editActivity = useRef<(row: any) => void>(() => {});
   const selectedId = schedule ? String(schedule.id) : undefined;
-  const [view, setView] = useState<'activities' | 'day'>('activities');
+  const [view, setView] = useState<'activities' | 'day'>(() => scheduleOpeningView(S.prof?.scheduleOpeningView) === 'day' ? 'day' : 'activities');
   const matches = (row: any) => ids.has(String(row.scheduleId)) && (!selectedId || String(row.scheduleId) === selectedId);
   const title = schedule?.name ?? 'Work schedules';
   const isDayView = !!date;
@@ -3298,6 +3536,8 @@ function WorkScheduleActivities({ ids, schedule, date, label }: { ids: Set<strin
           <Crud
             key={`${selectedId ?? 'all'}-${label}`}
             k="workScheduleActivity"
+            controller={(api) => { editActivity.current = api.edit; }}
+            rowAct={date === today() && !readOnly ? (row) => <ScheduleEditButton row={row} onEdit={() => editActivity.current(row)} /> : undefined}
             filter={(r) => matches(r) && occursOn(r, date!) && !skippedOn(r, date!)}
             defaults={selectedId ? { share: 'Work', scheduleId: selectedId } : undefined}
             noAdd={!selectedId}
@@ -3307,15 +3547,15 @@ function WorkScheduleActivities({ ids, schedule, date, label }: { ids: Set<strin
             confirmDelete="activity"
             empty={schedule ? `Nothing in ${schedule.name}’s schedule for ${label}.` : `Nothing in your schedule for ${label}.`}
             printRows={(rows) => printSchedule(rows, `${label === 'today' ? 'Today' : 'Tomorrow'}’s schedule`, date!)}
-            timeMarks={sunMarks}
+            timeMarks={sunMarks} timeSection={(row) => scheduleTimeSection(row, S.prof?.dayHorizon)}
             asOf={{ view: (r: any) => onDay(r, date!), save: (r: any, changes: Record<string, any>) => patch('workScheduleActivity', r.id, changes) }}
             timeOrder={{ field: 'from', start: orderOnDate }}
             doneTick={label === 'today' ? useSchTick('workScheduleActivity') : undefined}
             lockTicks={label !== 'today'}
-            line={(r: any) => <><SchLine r={r} /><span className="daytime-line"><DayTimeCell k="workScheduleActivity" r={r} date={date!} /></span></>}
-            hideCols={['rec', 'days', 'start', 'from', 'to']}
+            line={(r: any) => <><SchLine r={r} />{compactToday ? null : <span className="daytime-line"><DayTimeCell k="workScheduleActivity" r={r} date={date!} /></span>}</>}
+            hideCols={['rec', 'days', 'start', 'from', 'to', ...(compactToday ? ['minDur'] : [])]}
             nowLine={label === 'today' ? 'from' : undefined}
-            extra={[{ l: label === 'today' ? 'Today\'s time' : 'Tomorrow\'s time', ic: '⏰', after: 'title', cell: (x: any) => <DayTimeCell k="workScheduleActivity" r={x} date={date!} /> }, DURATION_COL[1]]}
+            extra={compactToday ? [DURATION_COL[1]] : [{ l: label === 'today' ? 'Today\'s time' : 'Tomorrow\'s time', ic: '⏰', after: 'title', cell: (x: any) => <DayTimeCell k="workScheduleActivity" r={x} date={date!} /> }, DURATION_COL[1]]}
           />
         )}
       </>
@@ -3345,28 +3585,57 @@ function WorkScheduleActivities({ ids, schedule, date, label }: { ids: Set<strin
 }
 
 function WorkSchedule({ owner }: { owner: ScheduleOwner }) {
-  const { list, add, patch, readOnly } = useStore();
+  const { S, list, add, patch, del, patchProfile, transaction, readOnly } = useStore();
   const workMode = useScope() === 'work';
   const ctx = useContext(WorkScheduleCtx);
-  const [formMode, setFormMode] = useState<'create' | 'rename' | null>(null);
+  const [formMode, setFormMode] = useState<'create' | 'rename' | 'duplicate' | null>(null);
   const [name, setName] = useState('');
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const schedules = list('workSchedule').filter((row) => row.owner === owner.key);
   const selected = ctx?.selectedId && schedules.some((s) => String(s.id) === ctx.selectedId) ? ctx.selectedId : 'all';
   const schedule = schedules.find((row) => String(row.id) === selected);
   const active = schedule ? selected : selected === 'settings' ? 'settings' : 'all';
   const ids = new Set(schedules.map((row) => String(row.id)));
+  const deleting = deletingId ? schedules.find((row) => String(row.id) === deletingId) : undefined;
+  const deletingActivities = deleting
+    ? list('workScheduleActivity').filter((row) => String(row.scheduleId) === deletingId)
+    : [];
+  const deleteTab = () => {
+    if (!workMode || readOnly || !deleting) return;
+    const remove = () => {
+      deletingActivities.forEach((row) => del('workScheduleActivity', row.id));
+      del('workSchedule', deleting.id);
+      const activeSchedules = S.prof?.activeWorkSchedules;
+      if (String(activeSchedules?.[owner.key]) === deletingId) {
+        const next = { ...activeSchedules };
+        delete next[owner.key];
+        patchProfile({ activeWorkSchedules: next });
+      }
+    };
+    if (transaction) transaction(remove); else remove();
+    if (selected === deletingId) handleSelect('all');
+    setDeletingId(null);
+  };
   const handleSelect = (id: string) => {
     ctx?.setSelectedId(id);
   };
-  const openForm = (mode: 'create' | 'rename') => {
-    setName(mode === 'rename' ? schedule?.name ?? '' : '');
+  const openForm = (mode: 'create' | 'rename' | 'duplicate') => {
+    if (mode === 'duplicate' && schedule) {
+      const base = `${schedule.name} copy`;
+      const names = new Set(schedules.map((row) => row.name.toLowerCase()));
+      let title = base;
+      for (let suffix = 2; names.has(title.toLowerCase()); suffix++) title = `${base} ${suffix}`;
+      setName(title);
+    } else {
+      setName(mode === 'rename' ? schedule?.name ?? '' : '');
+    }
     setError('');
     setFormMode(mode);
   };
   const save = (event: FormEvent) => {
     event.preventDefault();
-    if (readOnly || !formMode || (formMode === 'rename' && (!workMode || !schedule))) return;
+    if (readOnly || !formMode || (formMode !== 'create' && (!workMode || !schedule))) return;
     const title = name.trim();
     if (!title) return;
     const duplicate = schedules.some((row) =>
@@ -3378,8 +3647,23 @@ function WorkSchedule({ owner }: { owner: ScheduleOwner }) {
     if (formMode === 'rename') {
       if (schedule.name !== title) patch('workSchedule', schedule.id, { name: title, edited: new Date().toISOString() });
     } else {
-      const id = Date.now();
-      add('workSchedule', { id, owner: owner.key, name: title, share: 'Work', created: new Date().toISOString() });
+      const scheduleIds = new Set(list('workSchedule').map((row) => String(row.id)));
+      let id = Date.now();
+      while (scheduleIds.has(String(id))) id++;
+      const created = new Date().toISOString();
+      const activities = formMode === 'duplicate' ? list('workScheduleActivity') : [];
+      const activityIds = new Set(activities.map((row) => String(row.id)));
+      const copy = () => {
+        add('workSchedule', { id, owner: owner.key, name: title, share: 'Work', created });
+        let activityId = id;
+        for (const row of activities) {
+          if (String(row.scheduleId) !== String(schedule?.id)) continue;
+          while (activityIds.has(String(activityId))) activityId++;
+          const { done, missed, ticks, times, skip, edited, ...details } = row;
+          add('workScheduleActivity', { ...details, id: activityId++, scheduleId: String(id), sub: untick(row.sub), created });
+        }
+      };
+      if (transaction) transaction(copy); else copy();
       handleSelect(String(id));
     }
     setFormMode(null);
@@ -3395,16 +3679,26 @@ function WorkSchedule({ owner }: { owner: ScheduleOwner }) {
         ))}
         {readOnly ? null : <button type="button" onClick={() => openForm('create')}>＋ New schedule tab</button>}
       </div>
-      {workMode && schedule && !readOnly ? <div className="lbar"><button type="button" className="fclear" onClick={() => openForm('rename')}>✏️ Rename tab</button></div> : null}
+      {workMode && schedule && !readOnly ? <div className="lbar"><button type="button" className="fclear" onClick={() => openForm('rename')}>✏️ Rename tab</button>
+        <button type="button" className="fclear" onClick={() => openForm('duplicate')}>📋 Duplicate tab</button>
+        <button type="button" className="fclear" onClick={() => setDeletingId(String(schedule.id))}>🗑️ Delete tab</button>
+      </div> : null}
       {active === 'settings' ? <ScheduleSettings /> : <>
         {active === 'all' && legacy ? <IdealBothTimes mine={owner.match} /> : null}
         {(!legacy || ids.size > 0) ? <WorkScheduleActivities ids={ids} schedule={schedule} /> : null}
       </>}
-      {formMode && !readOnly && (formMode === 'create' || workMode) ? <Popup title={formMode === 'rename' ? 'Rename schedule tab' : 'New schedule tab'} onClose={() => setFormMode(null)}>
+      {workMode && deleting && !readOnly ? <Popup title="Delete schedule tab?" onClose={() => setDeletingId(null)}>
+        <p>Delete “{deleting.name}”{deletingActivities.length ? ` and its ${deletingActivities.length} ${deletingActivities.length === 1 ? 'activity' : 'activities'}` : ''}? You can restore the schedule from Deleted items.</p>
+        <div className="modal-act">
+          <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setDeletingId(null)}>Cancel</button>
+          <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={deleteTab}>Delete tab</button>
+        </div>
+      </Popup> : null}
+      {formMode && !readOnly && (formMode === 'create' || workMode) ? <Popup title={formMode === 'rename' ? 'Rename schedule tab' : formMode === 'duplicate' ? 'Duplicate schedule tab' : 'New schedule tab'} onClose={() => setFormMode(null)}>
         <form onSubmit={save}>
           <label>Schedule name<input autoFocus required value={name} onChange={(event) => { setName(event.target.value); setError(''); }} /></label>
           {error ? <p role="alert">{error}</p> : null}
-          <button className="btn" type="submit">{formMode === 'rename' ? 'Save name' : 'Create tab'}</button>
+          <button className="btn" type="submit">{formMode === 'rename' ? 'Save name' : formMode === 'duplicate' ? 'Duplicate tab' : 'Create tab'}</button>
         </form>
       </Popup> : null}
     </>
@@ -3412,7 +3706,13 @@ function WorkSchedule({ owner }: { owner: ScheduleOwner }) {
 }
 
 export function ScheduleIdeal() {
-  const { S, list, patch } = useStore();
+  const { S } = useStore();
+  return <ScheduleFoldProvider preference={S.prof?.scheduleFoldDefault}><ScheduleIdealContent /></ScheduleFoldProvider>;
+}
+
+function ScheduleIdealContent() {
+  const [hiddenWorkSchedules, setHiddenWorkSchedules] = useState<Set<string>>(() => new Set());
+  const { S, list, patch, readOnly } = useStore();
   const scope = useScope();
   const workMode = scope === 'work';
   const actFill = useActivityFill('schi', 'title');
@@ -3447,7 +3747,7 @@ export function ScheduleIdeal() {
   const dvN = useScheduleDays('schos', '');
   const pastN = usePastDay('schos', dvN.date);
   // 💼 linked to a business or job: work (or both, when it says Both), never on 👤 Personal alone, whatever Related to says
-  const sideOf = (r: any) => (bizIds(r).length ? (r.share === 'Both' ? 'Both' : 'Work') : r.share || 'Personal');
+  const sideOf = scheduleSide;
   const ideal = useIdealLink();
   const syncLinked = useSyncLinked();
   const activityEditors = {
@@ -3491,6 +3791,8 @@ export function ScheduleIdeal() {
     setWhichState(w);
     try { localStorage.setItem('lifemgr-sched-day', w); } catch {}
   };
+  const editTodayActivity = useRef<(row: any) => void>(() => {});
+  const compactToday = useCompactTodaySchedule(which === 'today');
   const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return ld(d); })();
   const date = which === 'tomorrow' ? tomorrow : today();
   const dv = useScheduleDays('schi', '');
@@ -3500,10 +3802,12 @@ export function ScheduleIdeal() {
   const orderOn = (d: string, k: 'schi' | 'scho' | 'scha' | 'schs' | 'schos' = 'schi') => dayStartOf(list(k).filter((r: any) => occursOn(r, d)).map((r: any) => onDay(r, d)), '04:00');
   // ✨ the ideal list: its own (ideal) times, never a day's changed ones; on All, every activity counts
   const idealOrder = dayStartOf(list('schi').filter((r: any) => !dv.date || occursOn(r, dv.date)), '04:00');
-  // list (table / gallery, with repeat tabs) or the 24-hour day view; remembered in this browser
-  // 🕒 the Day view, at now, comes first (📋 Activities if that's what you picked last)
-  const [mode, setModeState] = useState<'list' | 'day' | 'an'>('day');
-  useEffect(() => { try { if (localStorage.getItem('lifemgr-schi-mode') === 'list') setModeState('list'); } catch {} }, []);
+  const openingView = scheduleOpeningView(S.prof?.scheduleOpeningView);
+  const [mode, setModeState] = useState<'list' | 'day' | 'an'>(openingView ?? 'day');
+  useEffect(() => {
+    if (openingView) { setModeState(openingView); return; }
+    try { if (localStorage.getItem('lifemgr-schi-mode') === 'list') setModeState('list'); } catch {}
+  }, [openingView]);
   const toNow = useRef(true);
   useEffect(() => {
     if (!toNow.current || mode !== 'day' || which !== 'today') return;
@@ -3512,7 +3816,7 @@ export function ScheduleIdeal() {
     return () => clearTimeout(t);
   }, [mode, which]);
   const setMode = (m: 'list' | 'day' | 'an') => { setModeState(m); try { localStorage.setItem('lifemgr-schi-mode', m); } catch {} };
-  // 📅 the Schedule always opens on Today's schedule, in the 🕒 Day view: what you switch to stays only while you're here
+  // Reset temporary navigation when leaving Schedule. The opening view preference lives in the profile.
   useEffect(() => () => { try { localStorage.setItem('lifemgr-sched-day', 'today'); localStorage.setItem('lifemgr-schi-mode', 'day'); } catch {} }, []);
   // total time of a set of activities, e.g. "480 min (8 hr)"
   const totalOf = (rs: any[]) => fmtSpan(rs.reduce((a: number, x: any) => a + spanMins(x.from, x.to), 0));
@@ -3573,23 +3877,26 @@ export function ScheduleIdeal() {
             k={tk}
             printRows={(rows) => printSchedule(rows, `${label === 'today' ? 'Today' : 'Tomorrow'}’s schedule`, date)}
             tapActs
-            timeMarks={sunMarks}
+            {...(which === 'today' ? activityEditor(tk) : {})}
+            controller={(api) => { editTodayActivity.current = api.edit; }}
+            rowAct={which === 'today' && !readOnly ? (row) => <ScheduleEditButton row={row} onEdit={() => editTodayActivity.current(row)} /> : undefined}
+            timeMarks={sunMarks} timeSection={(row) => scheduleTimeSection(row, S.prof?.dayHorizon)}
             asOf={{ view: (r: any) => onDay(r, date), save: (r: any, changes: Record<string, any>) => patch(tk, r.id, changes) }}
             timeOrder={{ field: 'from', start: orderOn(date, tk) }}
             doneTick={which === 'today' ? tTick : undefined}
             lockTicks={which !== 'today'}
             // the list view: the sentence, then that day's start, end and duration to change (the table has them as a column)
-            line={(r: any) => <><SchLine r={r} /><span className="daytime-line"><DayTimeCell k={tk} r={r} date={date} /></span></>}
+            line={(r: any) => <><SchLine r={r} />{compactToday ? null : <span className="daytime-line"><DayTimeCell k={tk} r={r} date={date} /></span>}</>}
             freeze
             noAdd
-            hideCols={['rec', 'days', 'start', 'from', 'to', ...sideCols]}
+            hideCols={['rec', 'days', 'start', 'from', 'to', ...(compactToday ? ['minDur'] : []), ...sideCols]}
             nowLine={which === 'today' ? 'from' : undefined}
             empty={bizName ? `Nothing in ${bizName}’s schedule for ${label}.` : `Nothing in your schedule for ${label}.`}
             photoInTitle
             filter={(r) => mine(r) && occursOn(r, date) && !skippedOn(r, date)}
             // ✕ takes it off this day only; it stays in the ideal schedule and the Activity list
             delAs={{ label: `Remove from ${label}’s schedule (stays in the ideal schedule)`, run: (rs) => skip(rs, true) }}
-            extra={[{ l: which === 'today' ? 'Today’s time' : 'Tomorrow’s time', ic: '⏰', after: 'title', cell: (x: any) => <DayTimeCell k={tk} r={x} date={date} /> }, DURATION_COL[1]]}
+            extra={compactToday ? [DURATION_COL[1]] : [{ l: which === 'today' ? 'Today’s time' : 'Tomorrow’s time', ic: '⏰', after: 'title', cell: (x: any) => <DayTimeCell k={tk} r={x} date={date} /> }, DURATION_COL[1]]}
           />}
         </>
       );
@@ -3600,7 +3907,36 @@ export function ScheduleIdeal() {
     if (which === 'self') return owlBody(biz, mine, bizName, sideCols, 'schs');
     if (which === 'owlself') return owlBody(biz, mine, bizName, sideCols, 'schos');
     if (which === 'ov') return <>{dayTabs}<SchedOverview mine={mine} open={setWhich} /></>;
-    if (which === 'both') return <>{dayTabs}{workMode ? <WorkScheduleActivities ids={workScheduleIds} /> : <IdealBothTimes mine={mine} />}</>;
+    if (which === 'both') {
+      if (!workMode) return <>{dayTabs}<IdealBothTimes mine={mine} /></>;
+      const visibleIds = new Set([...workScheduleIds].filter((id) => !hiddenWorkSchedules.has(id)));
+      return <>
+        {dayTabs}
+        {workSchedules.length ? (
+          <fieldset style={{ marginBottom: 10, minInlineSize: 0 }}>
+            <legend>Show schedules</legend>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px' }}>
+              {workSchedules.map((schedule) => {
+                const id = String(schedule.id);
+                const owner = owners.find((owner) => owner.key === schedule.owner);
+                return <label key={id} className="mini-tick" style={{ alignItems: 'flex-start', gap: 6, minWidth: 0, maxWidth: '100%', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+                  <input type="checkbox" style={{ flexShrink: 0, marginTop: 2 }} checked={visibleIds.has(id)} onChange={(event) => {
+                    const checked = event.currentTarget.checked;
+                    setHiddenWorkSchedules((current) => {
+                      const next = new Set(current);
+                      if (checked) next.delete(id); else next.add(id);
+                      return next;
+                    });
+                  }} />
+                  <span>{schedule.name} <small className="mu">· {owner?.label}</small></span>
+                </label>;
+              })}
+            </div>
+          </fieldset>
+        ) : null}
+        <WorkScheduleActivities ids={visibleIds} />
+      </>;
+    }
     if (which === 'set') return <>{dayTabs}<ScheduleSettings /></>;
     // 💼 Work mode: Today's / Tomorrow's schedule for the selected work schedule
     if (workMode) {
@@ -3648,7 +3984,7 @@ export function ScheduleIdeal() {
           tapActs
           // ✏️ bulk edit: tick activities, then set one field on all of them (category, times, repeat, Related to…)
           bulk={(rows, clear) => <BulkSet k="schi" rows={rows} onDone={clear} />}
-          timeMarks={sunMarks}
+          timeMarks={sunMarks} timeSection={(row) => scheduleTimeSection(row, S.prof?.dayHorizon)}
           asOf={past.asOf}
           // the day starts at your Wake up (else the first activity from 4 AM)
           timeOrder={{ field: 'from', start: idealOrder }}
@@ -3714,7 +4050,7 @@ export function ScheduleIdeal() {
           printRows={(rows) => printSchedule(rows, IDEAL_NAME[k], dvO_.date)}
           tapActs
           bulk={(rows, clear) => <BulkSet k={k} rows={rows} onDone={clear} />}
-          timeMarks={sunMarks}
+          timeMarks={sunMarks} timeSection={(row) => scheduleTimeSection(row, S.prof?.dayHorizon)}
           asOf={pastO_.asOf}
           timeOrder={{ field: 'from', start: owlOrder }}
           nowLine={dvO_.view === 'today' || !dvO_.view ? 'from' : undefined}
@@ -3750,7 +4086,8 @@ export function ScheduleIdeal() {
     })),
   ];
   const ownerKeys = new Set(owners.map((owner) => owner.key));
-  const workScheduleIds = new Set(list('workSchedule').filter((row) => ownerKeys.has(row.owner)).map((row) => String(row.id)));
+  const workSchedules = list('workSchedule').filter((row) => ownerKeys.has(row.owner));
+  const workScheduleIds = new Set(workSchedules.map((row) => String(row.id)));
   const ownerTabs = owners.map((owner): [string, ReactNode] => [owner.label, <WorkSchedule key={owner.key} owner={owner} />]);
   if (workMode) return ownerTabs.length ? (
     <WorkScheduleCtx.Provider value={{ selectedId: selectedWorkScheduleId, setSelectedId: setSelectedWorkScheduleId }}>
@@ -3784,50 +4121,7 @@ export function ScheduleIdeal() {
 /* ---------- Journal (rich text) ---------- */
 
 // MARK: a comment stamped with when it was written (Words › Details sheet)
-const ALLOWED = ['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'H2', 'H3', 'UL', 'OL', 'LI', 'P', 'DIV', 'BR', 'BLOCKQUOTE', 'MARK'];
-const TEXT_SIZES: Record<string, string> = { 1: 'ts-xs', 2: 'ts-sm', 4: 'ts-lg', 5: 'ts-xl', 6: 'ts-xxl', 7: 'ts-xxl' };
-const BLOCKED = ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'SVG'];
-
-/** Keep only the basic formatting tags, so pasted or imported HTML is safe to display. */
-export function cleanHtml(h: string) {
-  const t = document.createElement('template');
-  t.innerHTML = h;
-  const walk = (n: Node) => {
-    [...n.childNodes].forEach((c) => {
-      if (c.nodeType === 3) return;
-      if (c.nodeType !== 1) { (c as ChildNode).remove(); return; }
-      const el = c as HTMLElement;
-      if (BLOCKED.includes(el.tagName)) { el.remove(); return; }
-      walk(el);
-      // an @mention keeps only what names and finds it
-      if (el.tagName === 'A' && /^\w+:[\w.-]+$/.test(el.dataset.m || '') && /^\w+\/\w+$/.test(el.dataset.go || '')) {
-        const { m, go, n } = el.dataset;
-        [...el.attributes].forEach((a) => el.removeAttribute(a.name));
-        el.className = 'mention'; el.dataset.m = m; el.dataset.go = go; if (n) el.dataset.n = n.slice(0, 200);
-        el.setAttribute('href', '#');
-      } else if (el.tagName === 'FONT' || (el.tagName === 'SPAN' && /\bts-/.test(el.className))) {
-        // 🔠 text size: the toolbar's <font size> (or a kept size) as a size class; normal size unwraps
-        const cls = el.tagName === 'FONT' ? TEXT_SIZES[String(el.getAttribute('size') || '')] : (el.className.match(/\bts-[a-z]+\b/) || [''])[0];
-        if (!cls) { el.replaceWith(...el.childNodes); return; }
-        const span = el.ownerDocument.createElement('span'); span.className = cls; span.append(...el.childNodes); el.replaceWith(span);
-      } else if (ALLOWED.includes(el.tagName)) {
-        // ↔ a block's alignment stays (from the toolbar's text-align, or an old align="")
-        const align = /^(P|DIV|H2|H3|LI|BLOCKQUOTE)$/.test(el.tagName) ? ((el.style?.textAlign || el.getAttribute('align') || '').toLowerCase()) : '';
-        const dueTasks = el.tagName === 'DIV' && el.getAttribute('data-jr-due') === '1';
-        // ☑ a checklist (a list marked data-chk) and its ticked items (data-done) keep their marks
-        const chk = el.tagName === 'UL' && el.hasAttribute('data-chk'), done = el.tagName === 'LI' && el.hasAttribute('data-done');
-        [...el.attributes].forEach((a) => el.removeAttribute(a.name));
-        if (dueTasks) el.setAttribute('data-jr-due', '1');
-        if (chk) el.setAttribute('data-chk', '1');
-        if (done) el.setAttribute('data-done', '1');
-        if (['center', 'right', 'justify'].includes(align)) el.setAttribute('style', `text-align:${align}`);
-      }
-      else el.replaceWith(...el.childNodes);
-    });
-  };
-  walk(t.content);
-  return t.innerHTML;
-}
+export { cleanHtml } from '@/lib/cleanHtml';
 
 /**
  * @ in rich text, like Notion: a menu to link anything in the app (a page, a contact, a book, an expense…) or, first,
@@ -4004,36 +4298,30 @@ export const DEFAULT_JOURNAL_TEMPLATE =
 /** A new entry's starting text: your template, or the built-in one. Word of the day is picked by hand, from the entry's form. */
 const journalTemplate = (custom?: string) => custom || DEFAULT_JOURNAL_TEMPLATE;
 
-/** Creates today's template entry at 4:01 AM local time while the app is open. */
+/** Create the daily entry at 3:30 a.m. in the Journal time zone, or on the next open. */
 export function JournalDailyScheduler() {
   const { S, add } = useStore();
-  const created = useRef(new Set<string>());
+  const lastCreated = useRef('');
+  const entries = S.jr;
+  const template = S.jrTemplate;
+  const timeZone = S.prof?.timeZone;
   useEffect(() => {
     const createToday = () => {
       const now = new Date();
-      const timeZone = S.prof?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-      let zoned;
-      try {
-        zoned = dateTimeInZone(now, timeZone);
-      } catch (error) {
-        console.error(`Invalid journal timezone "${timeZone}".`, error);
-        return;
-      }
-      if (zoned.hour < 4 || (zoned.hour === 4 && zoned.minute < 1)) return;
-      const date = zoned.date;
-      if (created.current.has(date) || (S.jr || []).some((entry: any) => entry.date === date)) return;
-      created.current.add(date);
+      const { date, started } = journalClock(now, timeZone);
+      if (!started || lastCreated.current === date || entries?.some((entry: any) => entry.date === date)) return;
+      lastCreated.current = date;
       add('jr', {
-        id: Date.now(),
+        id: journalDailyId(date, entries || []),
         date,
-        html: journalTemplate(S.jrTemplate),
+        html: journalTemplate(template),
         created: now.toISOString(),
       });
     };
     createToday();
     const timer = window.setInterval(createToday, 15000);
     return () => window.clearInterval(timer);
-  }, [S.jr, S.jrTemplate, S.word, S.prof?.timeZone, add]);
+  }, [entries, template, timeZone, add]);
   return null;
 }
 
@@ -4082,11 +4370,10 @@ function typedWord(html: string) {
   if (!p || p.tagName !== 'P') return null;
   const line = (p.textContent || '').trim();
   const word = (p.querySelector('b')?.textContent || line.split(/:-|—|:/)[0]).replace(/\(.*?\)/g, '').trim();
-  if (!word || /^word$/i.test(word)) return null; // the template's blank line
+  if (!word || /^word\s*:-\s*meaning$/i.test(line)) return null; // the template's blank line
   const meaning = line.includes(':-') ? line.split(':-').slice(1).join(':-').trim() : '';
   const exP = p.nextElementSibling;
   const ex = exP && /^\s*e\.g\./i.test(exP.textContent || '') ? (exP.textContent || '').replace(/^\s*e\.g\.\s*/i, '').trim() : '';
-  if (!word || word.toLowerCase() === 'word') return null;
   return { word, meaning: meaning === 'meaning' ? '' : meaning, ex };
 }
 
@@ -4175,10 +4462,10 @@ const PLACEHOLDER = /\b(word|meaning|e\.g\.)|[“”"~:\-–—.]/gi;
  * For showing an entry: a Word of the day or Quote of the day section left as the template had it says ❌ Missed (or, for
  * today or later, ⏳ Not picked yet) instead of its empty placeholders.
  */
-export function markMissed(html: string, date: string) {
+export function markMissed(html: string, date: string, currentDay = today()) {
   const box = inertBox();
   box.innerHTML = html;
-  const note = date < today() ? '❌ Missed' : '⏳ Not picked yet';
+  const note = date < currentDay ? '❌ Missed' : '⏳ Not picked yet';
   [...box.querySelectorAll('h2, h3')].forEach((h) => {
     if (!WORD_H.test(h.textContent || '') && !QUOTE_H.test(h.textContent || '')) return;
     const part: Element[] = [];
@@ -4229,10 +4516,10 @@ export function addHabits(html: string, date: string, habs: any[]) {
   return box.innerHTML;
 }
 const FELT_H = /how i felt/i, SPENT_H = /how i spent my day/i, DREAM_H = /what dream did i have/i;
-/** 💭 What dream did I have last night?: that morning's dreams from Lists › Sleep dream log, in the template's own section (what you typed there stays when none is logged). */
-export function addDreams(html: string, date: string, dreams: any[]) {
+/** Show the morning's Dream Log entries, or mark an empty dream section once the day has passed. */
+export function addDreams(html: string, date: string, dreams: any[], currentDay = today()) {
   const rows = dreams.filter((d: any) => d.date === date);
-  if (!rows.length) return html;
+  if (!rows.length) return date && date < currentDay ? fillSection(html, DREAM_H, '<p class="jr-missed">❌ Missed</p>', true) : html;
   const body = `<ul class="jr-dreams">${rows.map((d: any) => `<li><b>${esc(d.title || 'A dream')}</b>${d.kind ? ` <span class="mu">(${esc(d.kind)})</span>` : ''}${d.desc ? ` — ${esc(d.desc)}` : ''}${d.wake ? ` <span class="mu">· woke up ${esc(d.wake)}</span>` : ''}${d.notes ? ` <span class="mu">· ${esc(d.notes)}</span>` : ''}</li>`).join('')}</ul>`;
   return fillSection(html, DREAM_H, body);
 }
@@ -4258,12 +4545,18 @@ export function findSectionHead(box: Element, re: RegExp): Element | null {
   if (hs.length) return hs[0];
   return [...box.querySelectorAll('p, div')].find((x) => isSectionHead(x) && re.test(x.textContent || '')) || null;
 }
-function fillSection(html: string, re: RegExp, body: string) {
+function fillSection(html: string, re: RegExp, body: string, onlyIfEmpty = false) {
   const box = inertBox();
   box.innerHTML = html;
   const h = findSectionHead(box, re);
   if (!h) return html;
-  for (let n = h.nextElementSibling; n && !isSectionHead(n);) { const nx = n.nextElementSibling; if (!(n.textContent || '').trim() && !n.querySelector('img')) n.remove(); n = nx; }
+  const blank: Element[] = [];
+  for (let n = h.nextElementSibling; n && !isSectionHead(n); n = n.nextElementSibling) {
+    if ((n.textContent || '').trim() || n.matches('img, video, audio') || n.querySelector('img, video, audio')) {
+      if (onlyIfEmpty) return html;
+    } else blank.push(n);
+  }
+  blank.forEach((n) => n.remove());
   h.insertAdjacentHTML('afterend', body);
   return box.innerHTML;
 }
@@ -4319,11 +4612,76 @@ function typedQuote(html: string) {
 const QUOTE_TEXT = (q: any) => String(q.quote ?? '');
 const quoteHtml = (q: any) => { const by = q.author; return `<blockquote>“${esc(QUOTE_TEXT(q))}”${by ? ` ~ ${esc(by)}` : ''}</blockquote>`; };
 
+export function JournalDayAssignment({ kind, item, onClose }: { kind: 'quote' | 'word'; item: any; onClose: () => void }) {
+  const { S, list, setKey, readOnly } = useStore();
+  const isQuote = kind === 'quote';
+  const title = isQuote ? 'Quote of the day' : 'Word of the day';
+  const heading = isQuote ? QUOTE_H : WORD_H;
+  const name = String(isQuote ? item.quote : item.word).trim();
+  const key = isQuote ? quoteKey(name) : name.toLowerCase();
+  const sectionKey = (entry: any) => {
+    if (!entry?.html) return '';
+    return isQuote ? typedQuote(entry.html) : typedWord(entry.html)?.word.toLowerCase() || '';
+  };
+  const sectionContent = (entry: any) => {
+    if (!entry?.html) return '';
+    const box = inertBox();
+    box.innerHTML = entry.html;
+    const head = [...box.querySelectorAll('h3, h2')].find((node) => heading.test(node.textContent || ''));
+    const content = [];
+    for (let node = head?.nextElementSibling; node && !/^H[1-6]$/.test(node.tagName); node = node.nextElementSibling) {
+      if (node.textContent?.replace(PLACEHOLDER, '').trim() || node.matches('img, hr, table') || node.querySelector('img, hr, table')) content.push(node.outerHTML);
+    }
+    return content.join('');
+  };
+  const entries = list('jr');
+  const firstUse = entries.find((entry) => sectionKey(entry) === key);
+  const [date, setDate] = useState(() => firstUse?.date || journalClock(new Date(), S.prof?.timeZone).date);
+  const target = entries.find((entry) => entry.date === date);
+  const current = sectionKey(target);
+  const content = sectionContent(target);
+  const replacing = !!(current || content);
+  const assigned = !!key && current === key;
+  const usedElsewhere = entries.find((entry) => entry.date !== date && sectionKey(entry) === key);
+
+  const assign = (event: FormEvent) => {
+    event.preventDefault();
+    if (readOnly || !date || !key || assigned || usedElsewhere) return;
+    const now = new Date().toISOString();
+    const body = isQuote ? quoteHtml(item) : wotdHtml(item);
+    setKey('jr', (rows: any[] = []) => {
+      const entry = rows.find((row) => row.date === date);
+      if (sectionKey(entry) !== current || sectionContent(entry) !== content || rows.some((row) => row.date !== date && sectionKey(row) === key)) return rows;
+      const source = entry ? entry.html || (entry.text ? plainToHtml(entry.text) : '') : journalTemplate(S.jrTemplate);
+      const html = cleanHtml(withSection(source, heading, (isQuote ? '💬 ' : '📖 ') + title, body));
+      return entry
+        ? rows.map((row) => row === entry ? { ...row, html, edited: now } : row)
+        : [...rows, { id: journalDailyId(date, rows), date, html, created: now }];
+    });
+  };
+
+  return (
+    <Popup title={`Assign ${title.toLowerCase()}`} onClose={onClose}>
+      <p>{name}</p>
+      <form onSubmit={assign}>
+        <label>Journal date<input type="date" name="journalDate" required max="9999-12-31" value={date} onChange={(event) => setDate(event.target.value)} /></label>
+        {assigned ? <p role="status">Assigned to the journal for {fmtDate(date)}.</p> : usedElsewhere ?
+          <p role="status">Already assigned to the journal for {fmtDate(usedElsewhere.date)}.</p> : replacing ?
+          <p>This journal entry already has a {title.toLowerCase()}. You can replace it.</p> : null}
+        <div className="modal-act">
+          <button type="button" className="fclear" onClick={onClose}>{assigned ? 'Done' : 'Cancel'}</button>
+          {assigned ? null : <button type="submit" className="btn" disabled={readOnly || !date || !key || !!usedElsewhere}>{replacing ? `Replace ${title.toLowerCase()}` : 'Assign to journal'}</button>}
+        </div>
+      </form>
+    </Popup>
+  );
+}
+
 function JournalForm({ entry, onDone, onOpenExisting }: { entry?: any; onDone: () => void; onOpenExisting: (id: number) => void }) {
   const { add, patch, list } = useStore();
   const { S } = useStore();
   const journalTimeZone = S.prof?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const journalDate = dateTimeInZone(new Date(), journalTimeZone).date;
+  const journalDate = journalClock(new Date(), journalTimeZone).date;
   const [entryDate, setEntryDate] = useState(entry?.date || journalDate);
   // Existing same-date entries can still be edited. Only assigning a new date can create a conflict.
   const conflictingEntry = entryDate !== entry?.date
@@ -4703,23 +5061,99 @@ export function JournalAnalytics() {
   );
 }
 
+type JournalBackground = {
+  mode: 'paper' | 'plain' | 'color' | 'image';
+  color?: string;
+  image?: { id: string; name: string; type: string };
+};
+
+const journalImageField: Field = { n: 'image', l: 'Journal background', t: 'file', img: true };
+
+function journalInk(color: string) {
+  const [r, g, b] = [1, 3, 5].map((index) => {
+    const channel = parseInt(color.slice(index, index + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return r * 0.2126 + g * 0.7152 + b * 0.0722 > 0.18 ? '#000' : '#fff';
+}
+
 export function Journal() {
   const [tab, setTab] = useState<'j' | 'tpl' | 'an'>('j');
-  // 📜 vintage paper behind the entries and the editor (on by default; remembered in this browser)
-  const [paper, setPaperState] = useState(true);
-  useEffect(() => { try { setPaperState(localStorage.getItem('lifemgr-jr-paper') !== '0'); } catch {} }, []);
-  const setPaper = (v: boolean) => { setPaperState(v); try { localStorage.setItem('lifemgr-jr-paper', v ? '1' : '0'); } catch {} };
-  useEffect(() => { document.body.classList.toggle('jr-paper', paper); return () => document.body.classList.remove('jr-paper'); }, [paper]);
+  const { S, setKey, readOnly } = useStore();
+  const [settings, setSettings] = useState(false);
+  const [legacyPlain, setLegacyPlain] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [imageError, setImageError] = useState('');
+  const [image, setImage] = useState<{ id: string; data: string } | null>(null);
+  const saved: JournalBackground | undefined = S.jrBackground;
+  const mode = saved?.mode || (legacyPlain ? 'plain' : 'paper');
+  const storedColor = saved?.color || '';
+  const color = /^#[0-9a-f]{6}$/i.test(storedColor) ? storedColor : '#f0e8d4';
+  const imageId = mode === 'image' ? saved?.image?.id : undefined;
+  const imageData = imageId && image?.id === imageId ? image.data : '';
+  useEffect(() => { try { setLegacyPlain(localStorage.getItem('lifemgr-jr-paper') === '0'); } catch {} }, []);
+  useEffect(() => {
+    if (!imageId) return;
+    let active = true;
+    attDB.get(imageId).then((attachment) => {
+      if (active && attachment?.data) setImage({ id: imageId, data: attachment.data });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [imageId]);
+  const apply = (changes: Partial<JournalBackground>) => setKey('jrBackground', { ...saved, mode, ...changes });
+  const upload = async (file: File) => {
+    setUploading(true);
+    setImageError('');
+    try {
+      const form = new FormData();
+      form.set(journalImageField.n, file);
+      const result = await readFileField(journalImageField, form, null, `jr-background-${crypto.randomUUID()}`);
+      if ('err' in result || !result.v) {
+        setImageError('err' in result ? result.err : 'Choose an image file to use as your background.');
+        return;
+      }
+      apply({ mode: 'image', image: result.v });
+      if (saved?.image) attDB.remove(saved.image.id).catch(() => {});
+    } finally {
+      setUploading(false);
+    }
+  };
+  const style = mode === 'color'
+    ? { '--jr-color': color, '--jr-ink': journalInk(color) } as CSSProperties
+    : imageData ? { '--jr-image': `url(${JSON.stringify(imageData)})` } as CSSProperties : undefined;
   // ✅ the tick boxes in "What I want to achieve by end of today?" update the task / goal
   useJournalTicks();
   return (
-    <>
+    <div className={`jr-background jr-background-${mode}`} style={style}>
       <div className="sub">
         <button className={tab === 'j' ? 'on' : ''} onClick={() => setTab('j')}>📓 Journal</button>
         <button className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Template</button>
         <button className={tab === 'an' ? 'on' : ''} onClick={() => setTab('an')}>📊 Analytics</button>
-        <button type="button" className={'fclear info-tog' + (paper ? ' set' : '')} style={{ marginLeft: 'auto' }} aria-pressed={paper} onClick={() => setPaper(!paper)} title="Vintage paper behind your entries">📜 Paper {paper ? 'on' : 'off'}</button>
+        {!readOnly ? <button type="button" className="fclear" style={{ marginLeft: 'auto' }} aria-expanded={settings} onClick={() => setSettings(!settings)}>🎨 Background</button> : null}
       </div>
+      {settings && !readOnly ? (
+        <fieldset className="card jr-background-settings" disabled={uploading}>
+          <legend>Journal background</legend>
+          <label>Style
+            <select value={mode} onChange={(e) => { setImageError(''); apply({ mode: e.target.value as JournalBackground['mode'] }); }}>
+              <option value="paper">Vintage paper</option>
+              <option value="plain">Plain</option>
+              <option value="color">Solid color</option>
+              <option value="image">Image</option>
+            </select>
+          </label>
+          {mode === 'color' ? <label>Background color <input type="color" value={color} onChange={(e) => apply({ color: e.target.value })} /></label> : null}
+          {mode === 'image' ? <label>{saved?.image ? 'Replace background image' : 'Upload background image'}
+            <input type="file" accept="image/*" onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = '';
+              if (file) void upload(file);
+            }} />
+          </label> : null}
+          {uploading ? <span role="status">Uploading image…</span> : null}
+          {imageError ? <span role="alert">{imageError}</span> : null}
+        </fieldset>
+      ) : null}
       {tab === 'an' ? <JournalAnalytics /> : tab === 'tpl' ? (
         <Card title="📄 Daily template">
           <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>New journal entries start from this. Add, remove or rename sections freely. Word of the day is picked by hand on each entry, from your Words.</p>
@@ -4727,16 +5161,17 @@ export function Journal() {
         </Card>
       ) : (
         <>
-          <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>One entry per date. Today’s entry is created from your template at 4:01 AM local time while the app is open; if the app is closed then, it is created when you next open the app after that time.</p>
+          <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>One entry per date. Today’s entry is created from your template at 3:30 a.m. local time while the app is open; if the app is closed then, it is created when you next open the app after that time.</p>
           <JournalEntries />
         </>
       )}
-    </>
+    </div>
   );
 }
 
 function JournalEntries() {
-  const { list, del, patch } = useStore();
+  const { S, list, del, patch, transaction } = useStore();
+  const journalDay = journalClock(new Date(), S.prof?.timeZone).date;
   // 🖨️ one entry, with that day's food, money and learning as shown on it
   const printEntry = async (r: any) => {
     const { printRich } = await import('@/lib/print');
@@ -4749,11 +5184,18 @@ function JournalEntries() {
     const extra = (eaten.length ? `<h2>🍽️ What I ate</h2><ul>${eaten.map((x: any) => `<li>${x.time ? `${esc2(fmtTime(x.time))} ` : ''}<b>${esc2(x.meal)}</b> ${esc2(foodsOf(x).join(', '))}</li>`).join('')}</ul>` : '')
       + (m.in || m.out ? `<h2>💰 Money</h2><table>${rows.filter(([, v]) => v).map(([l, v]) => `<tr><th style="width:170px">${l}</th><td>${esc2(money(v))}</td></tr>`).join('')}</table>` : '')
       + (learned.length ? `<h2>📚 Learning completed</h2><ul>${learned.map((x) => `<li><b>${esc2(x.label)}</b> ${esc2(x.names.join(', '))}</li>`).join('')}</ul>` : '');
-    printRich(`📓 ${fmtDate(r.date)} · ${no(r)}`, new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' }), `${journalDueTasks(r.html ? cleanHtml(r.html) : plainToHtml(r.text), r.date, list('todo'))}${extra}`);
+    const content = r.html ? addDreams(cleanHtml(r.html), r.date, list('dream'), journalDay) : plainToHtml(r.text);
+    printRich(`📓 ${fmtDate(r.date)} · ${no(r)}`, new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' }), `${journalDueTasks(content, r.date, list('todo'))}${extra}`);
   };
   const [editing, setEditing] = useState<any>(null);
   const [pendingDel, setPendingDel] = useState<any>(null);
   const [viewId, setViewId] = useState<number | null>(() => takeJournalEntry());
+  const [reading, setReading] = useState(false);
+  const readingContent = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const page = readingContent.current?.closest('.fullv');
+    if (page) page.scrollTop = 0;
+  }, [viewId, reading]);
   // 🔎 a search result: open that entry
   useEffect(() => { const take = () => { const target = takeFindInList('jr'); if (target?.id != null) setViewId(target.id); }; take(); window.addEventListener('lm-find', take); return () => window.removeEventListener('lm-find', take); }, []);
   const [full, fullBtn] = useFullEditor();
@@ -4762,6 +5204,33 @@ function JournalEntries() {
     del('jr', r.id);
   };
   const rows = list('jr').slice().sort((a: any, b: any) => b.date.localeCompare(a.date) || b.id - a.id);
+  const byDate = new Map<string, any[]>();
+  for (const row of rows) {
+    const group = byDate.get(row.date) || [];
+    group.push(row);
+    byDate.set(row.date, group);
+  }
+  const duplicates = [...byDate.values()].filter((group) => group.length > 1);
+  const mergeEntries = (group: any[]) => {
+    const [keep, ...others] = group.slice().sort((a, b) =>
+      String(b.edited || '').localeCompare(String(a.edited || '')) || b.id - a.id);
+    const templates = new Set([cleanHtml(DEFAULT_JOURNAL_TEMPLATE), cleanHtml(journalTemplate(S.jrTemplate))]);
+    const parts = [...new Set([keep, ...others].map((row) => row.html ? cleanHtml(row.html) : row.text ? plainToHtml(row.text) : ''))].filter(Boolean);
+    const written = parts.filter((part) => !templates.has(part));
+    const html = written.length ? written.join('<p><br></p>') : parts[0] || '';
+    const attachments = new Map();
+    for (const row of [keep, ...others]) {
+      for (const photo of [row.photo, ...(row.pics || [])].filter(Boolean)) {
+        attachments.set(photo.id ?? photo.url ?? JSON.stringify(photo), photo);
+      }
+    }
+    const [photo, ...pics] = attachments.values();
+    transaction(() => {
+      patch('jr', keep.id, { html, text: undefined, photo: photo ?? null, pics, rate: keep.rate || others.find((row) => row.rate)?.rate, edited: new Date().toISOString() });
+      others.forEach(remove);
+    });
+    setViewId(keep.id);
+  };
   // each entry's number, the first day's #1: "7 Nov 2026 · #9"
   const no = (r: any) => `#${rows.length - rows.findIndex((x: any) => x.id === r.id)}`;
   const pick = useSelection(rows.map((r: any) => r.id));
@@ -4774,10 +5243,17 @@ function JournalEntries() {
 
   return (
     <>
-      {/* no ＋ Add: each day's entry is made for you from the template (4:01 AM); open it to write */}
+      {/* no ＋ Add: each day's entry is made for you from the template (3:30 a.m.); open it to write */}
+      {duplicates.map((group) => (
+        <div className="lbar" key={group[0].date}>
+          <span>{group.length} entries for {fmtDate(group[0].date)}. Merge to keep the writing and photos together.</span>
+          <button type="button" className="btn" onClick={() => mergeEntries(group)}>Merge entries for {fmtDate(group[0].date)}</button>
+        </div>
+      ))}
       <SelBar n={pick.ids.length} total={rows.length} noun="journal entry" plural="journal entries" onAll={pick.all} onClear={pick.clear} onDelete={() => { rows.filter((r: any) => pick.has(r.id)).forEach(remove); pick.clear(); }} />
       {rows.length ? (
         <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 10 }}>
+          <button type="button" className="fclear" onClick={() => { setReading(true); setViewId(rows[0].id); }}>📖 Reading mode</button>
           <div className="vtog" role="group" aria-label="View">
             {([['table', '☰', 'Table'], ['gallery', '▦', 'Gallery'], ['list', '¶', 'List']] as const).map(([v, i, l]) => (
               <button key={v} type="button" className={mode === v ? 'on' : ''} aria-pressed={mode === v} onClick={() => setMode(v)}>{i} {tr(l)}</button>
@@ -4844,7 +5320,7 @@ function JournalEntries() {
                 </span>
               </div>
               <JournalPhotos r={r} />
-              <div className="rt journal-content" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(r.html ? addMet(addSpent(addMoods(addHabits(addDreams(markMissed(cleanHtml(r.html), r.date), r.date, list('dream')), r.date, list('hab')), r.date, list('mood')), r.date, list('tt')), r.date, list('con'), list('plc')) : plainToHtml(r.text), r.date, list('todo'), list('goal'))) }} />
+              <div className="rt journal-content" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(r.html ? addMet(addSpent(addMoods(addHabits(addDreams(markMissed(cleanHtml(r.html), r.date, journalDay), r.date, list('dream'), journalDay), r.date, list('hab')), r.date, list('mood')), r.date, list('tt')), r.date, list('con'), list('plc')) : plainToHtml(r.text), r.date, list('todo'), list('goal'))) }} />
               <WhatIAte date={r.date} />
               {hasSection(r.html, FELT_H) ? null : <DayMoods date={r.date} />}{hasSection(r.html, SPENT_H) ? null : <DaySpent date={r.date} />}
               {hasSection(r.html, MET_H) ? null : <FirstMet date={r.date} />}
@@ -4854,28 +5330,41 @@ function JournalEntries() {
             </div>
           ))
         ) : (
-          <Empty>Your journal is empty. Today’s entry is made for you from your template (at 4:01 AM, or when you next open the app).</Empty>
+          <Empty>Your journal is empty. Today’s entry is made for you from your template (at 3:30 a.m., or when you next open the app).</Empty>
         )}
       </div>
       )}
       {view ? (
         <FullView
           title={`📓 ${fmtDate(view.date)}, ${new Date(view.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })} · ${no(view)}`}
-          meta={<Stamps r={view} />}
-          onClose={() => setViewId(null)}
-          onEdit={() => { setEditing(view); setViewId(null); }}
+          meta={reading ? undefined : <Stamps r={view} />}
+          pageClassName={reading ? 'journal-reading-page' : undefined}
+          toolbarActions={<button type="button" className="fclear jr-reading-toggle" aria-pressed={reading}
+            onClick={() => setReading(!reading)}>{reading ? 'Exit reading mode' : '📖 Reading mode'}</button>}
+          onClose={() => { setReading(false); setViewId(null); }}
+          onEdit={reading ? undefined : () => { setEditing(view); setViewId(null); }}
           onPrev={vi < rows.length - 1 ? () => setViewId(rows[vi + 1].id) : undefined}
           onNext={vi > 0 ? () => setViewId(rows[vi - 1].id) : undefined}
         >
-          <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
-          <DayRating value={+view.rate || 0} onChange={(v) => patch('jr', view.id, { rate: v || undefined })} />
-          <JournalPhotos r={view} />
-          <div className="rt journal-content" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addMet(addSpent(addMoods(addHabits(addDreams(markMissed(cleanHtml(view.html), view.date), view.date, list('dream')), view.date, list('hab')), view.date, list('mood')), view.date, list('tt')), view.date, list('con'), list('plc')) : plainToHtml(view.text), view.date, list('todo'), list('goal'))) }} />
-          <WhatIAte date={view.date} />
-          {hasSection(view.html, FELT_H) ? null : <DayMoods date={view.date} />}{hasSection(view.html, SPENT_H) ? null : <DaySpent date={view.date} />}
-          {hasSection(view.html, MET_H) ? null : <FirstMet date={view.date} />}
-          <DayMoney date={view.date} />
-          <DayLearning date={view.date} />
+          {reading ? (
+            <>
+              <JournalPhotos r={view} />
+              <div ref={readingContent} className="rt journal-reading-content"
+                dangerouslySetInnerHTML={{ __html: linkHtml(view.html ? cleanHtml(view.html) : plainToHtml(view.text)) }} />
+            </>
+          ) : (
+            <>
+              <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
+              <DayRating value={+view.rate || 0} onChange={(v) => patch('jr', view.id, { rate: v || undefined })} />
+              <JournalPhotos r={view} />
+              <div className="rt journal-content" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addMet(addSpent(addMoods(addHabits(addDreams(markMissed(cleanHtml(view.html), view.date, journalDay), view.date, list('dream'), journalDay), view.date, list('hab')), view.date, list('mood')), view.date, list('tt')), view.date, list('con'), list('plc')) : plainToHtml(view.text), view.date, list('todo'), list('goal'))) }} />
+              <WhatIAte date={view.date} />
+              {hasSection(view.html, FELT_H) ? null : <DayMoods date={view.date} />}{hasSection(view.html, SPENT_H) ? null : <DaySpent date={view.date} />}
+              {hasSection(view.html, MET_H) ? null : <FirstMet date={view.date} />}
+              <DayMoney date={view.date} />
+              <DayLearning date={view.date} />
+            </>
+          )}
         </FullView>
       ) : null}
       {editing ? (

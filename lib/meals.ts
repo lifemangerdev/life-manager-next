@@ -1,8 +1,16 @@
+import { DAY_HORIZON } from './dayHorizon';
 import { DAYS } from './util';
 import { planSummary } from './dishes';
 
 // 🏋️ a pre-workout meal between early morning and breakfast, and a post-workout one right after it
-export const MEAL_SLOTS: [string, string][] = [['early', 'Early morning'], ['pre', 'Pre-workout meal'], ['post', 'Post-workout meal'], ['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['mid', 'Afternoon ~ Evening mid'], ['dinner', 'Dinner'], ['night', 'Night']];
+const horizonMeal = (key: (typeof DAY_HORIZON)[number]['key']): [string, string] => [
+  key, DAY_HORIZON.find((period) => period.key === key)!.label,
+];
+export const MEAL_SLOTS: [string, string][] = [
+  horizonMeal('early'), ['pre', 'Pre-workout meal'], ['post', 'Post-workout meal'], horizonMeal('morning'),
+  ['breakfast', 'Breakfast'], horizonMeal('afternoon'), ['lunch', 'Lunch'], horizonMeal('evening'),
+  ['mid', 'Afternoon ~ Evening mid'], ['dinner', 'Dinner'], horizonMeal('night'), horizonMeal('lateNight'),
+];
 
 /** What the weekly meal plan says for a date, in meal order. The plan repeats each week, so days already gone show nothing: it can't say what was planned then. */
 export function mealsOn(d: string, plan: any, from: string): { slot: string; food: string }[] {
@@ -16,6 +24,7 @@ const MEAL_WORDS: Record<string, RegExp> = {
   'Early morning': /\bearly[- ]morning\b/i, 'Pre-workout meal': /\bpre[- ]?workout\b/i, 'Post-workout meal': /\bpost[- ]?workout\b/i,
   Breakfast: /\bbreakfast\b/i, Lunch: /\blunch\b/i, 'Afternoon ~ Evening mid': /\b(snack|evening (tea|meal)|mid[- ]?meal)\b/i,
   Dinner: /\b(dinner|supper)\b/i, Night: /\b(night (meal|snack)|late[- ]night (meal|snack))\b/i,
+  'Late night': /\blate[- ]night\b/i,
 };
 /**
  * ⏱️ When a meal started, from the Time Tracker: that day's entry (or the running timer) named for it, e.g. a "Dinner"

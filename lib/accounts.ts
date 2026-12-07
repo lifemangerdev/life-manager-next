@@ -17,7 +17,7 @@ export function expHead(e: any, budget?: any): string {
 export function incHead(r: any): string {
   if (r?.acct) return r.acct;
   if (r?.repay) return 'Loan recovered';
-  if (r?.owe || r?.type === 'Bank loan') return 'Loan received';
+  if (r?.owe || r?.type === 'Bank loan' || r?.type === 'Debt') return 'Loan received';
   if (r?.type === 'Investor (equity)') return 'Capital introduced';
   if (r?.type === 'Earning') return 'Revenue';
   if (r?.type === 'Refund') return 'Refund received';

@@ -92,6 +92,7 @@ export default function Landing() {
           <div className={s.cta}>
             <a href="/" className={s.primary}>Start organising today</a>
             <a href="#new" className={s.ghost}>See what’s new</a>
+            <a href="#pricing" className={s.ghost}>See pricing</a>
           </div>
           <ul className={s.assure}>
             <li>Sign up with your phone number</li>
@@ -211,6 +212,12 @@ export default function Landing() {
           <div><h3>Daily backups</h3><p>A backup is saved every day and kept for 7 days. Restore one, or download your data whenever you like.</p></div>
           <div><h3>On your devices</h3><p>Use it in the browser, install it to your home screen, or get the Android app.</p></div>
         </div>
+      </section>
+
+      <section id="pricing" className={s.pricing} aria-labelledby="pricing-heading">
+        <h2 id="pricing-heading" className={s.h2}>Pricing</h2>
+        <p className={s.price}><strong>₹3,000</strong> per month</p>
+        <p className={s.priceDaily}>Only ₹100 per day based on a 30-day month.</p>
       </section>
 
       <section className={s.faq}>

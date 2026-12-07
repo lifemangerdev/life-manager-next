@@ -57,3 +57,35 @@ it('🛏️ budget’s Related to place offers rooms too', () => {
   const f = C.bud.f.find((x) => x.n === 'plc')!;
   expect((f.refExtra as any)((k: string) => data[k] || [])).toEqual([['room:5', '🛏️ Kitchen · Home']]);
 });
+
+it('reads journal entries in a clean view with photos and previous/next navigation', async () => {
+  const { Journal } = await import('@/components/pages/planner');
+  const original = data.jr;
+  data.jr = [
+    { id: 1, date: '2026-11-02', text: 'An older plain-text entry' },
+    { id: 2, date: '2026-11-03', html: '<p><strong>Most recent entry</strong></p>', photo: { url: 'https://example.com/entry.jpg' } },
+  ];
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const click = async (button: HTMLButtonElement) => act(async () => button.click());
+  const dialog = () => host.querySelector<HTMLElement>('.fullv')!;
+  try {
+    await act(async () => root.render(h(Journal)));
+    await click([...host.querySelectorAll('button')].find((button) => button.textContent?.includes('Reading mode'))!);
+    expect(dialog().querySelector('.journal-reading-content strong')?.textContent).toBe('Most recent entry');
+    expect(dialog().querySelector('.journal-photos img')?.getAttribute('src')).toBe('https://example.com/entry.jpg');
+    expect(dialog().querySelector('[aria-label="Rate this day"]')).toBeNull();
+    expect(dialog().textContent).not.toContain('✏️ Edit');
+    await click(dialog().querySelector<HTMLButtonElement>('[aria-label="Previous"]')!);
+    expect(dialog().querySelector('.journal-reading-content')?.textContent).toBe('An older plain-text entry');
+    await click(dialog().querySelector<HTMLButtonElement>('[aria-label="Next"]')!);
+    expect(dialog().querySelector('.journal-reading-content')?.textContent).toBe('Most recent entry');
+    await click(dialog().querySelector<HTMLButtonElement>('.jr-reading-toggle')!);
+    expect(dialog().querySelector('[aria-label="Rate this day"]')).toBeTruthy();
+    expect(dialog().textContent).toContain('✏️ Edit');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    data.jr = original;
+  }
+});

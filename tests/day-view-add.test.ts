@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+Element.prototype.scrollIntoView ??= vi.fn();
 const data: Record<string, any[]> = { schi: [] };
 const add = vi.fn();
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };

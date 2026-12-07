@@ -2,7 +2,7 @@
 import { ComponentType, FormEvent, useDeferredValue, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { DOC_LINKS, FONTS, NAV, onSide, Scope, THEMES } from '@/lib/config';
 import { INNER_TABS } from '@/lib/innerTabs';
-import { parseRoute, parseRouteScope, routePath } from '@/lib/slug';
+import { openingRoute, parseRoute, parseRouteScope, routePath } from '@/lib/slug';
 import { PhotoZoom } from './PhotoZoom';
 
 const TAB_LINKS: Record<string, string> = { 'health:log': 'physical-logger' };
@@ -45,7 +45,7 @@ import { ShareView } from './ShareView';
 import { VaultGate } from './Vault';
 // Overview, Planner, Finance, Timer and Health import each other: they load up front (loading them on demand at the same
 // time can deadlock); the other pages load when first opened
-import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest, MoneyOut } from './pages/finance';
+import { Banks, Budget, CashPage, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest, MoneyOut } from './pages/finance';
 import { ProductSalesForecast } from './ProductSalesForecast';
 import { Statements } from './pages/statements';
 import { Diet, Physical } from './pages/health';
@@ -93,14 +93,14 @@ const gated = (P: ComponentType): ComponentType => function Gated() { return <Va
 
 export const PAGES: Record<string, ComponentType> = {
   'home:x': Home,
-  'fin:overview': FinOverview, 'fin:stmt': Statements, 'fin:exp': Expenses, 'fin:inc': Income, 'fin:out': MoneyOut, 'fin:banks': Banks, 'fin:sav': Savings, 'fin:budget': Budget, 'fin:cats': Categories, 'fin:debt': Debt, 'fin:invest': Invest, 'fin:goal': EarningGoal,
+  'fin:overview': FinOverview, 'fin:stmt': Statements, 'fin:exp': Expenses, 'fin:inc': Income, 'fin:out': MoneyOut, 'fin:banks': Banks, 'fin:cash': CashPage, 'fin:sav': Savings, 'fin:budget': Budget, 'fin:cats': Categories, 'fin:debt': Debt, 'fin:invest': Invest, 'fin:goal': EarningGoal,
   'fin:salesForecast': ProductSalesForecast,
   'diet:x': Diet, 'health:x': Physical,
   'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
   // (All Contacts is gone: an old link opens My Contacts)
   'rel:all': Contacts, 'rel:contacts': Contacts, 'rel:peopleLog': PeopleLogger, 'rel:team': Team, 'rel:leads': RelLeads, 'rel:customers': RelCustomers, 'rel:designations': Designations, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
   'goals:x': Goals, 'todo:x': Goals, 'habits:x': Habits, 'cal:x': Calendar, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
-  'lists:ov': ListsOverview, 'lists:weak': Weaknesses, 'lists:act': ActivityList, 'lists:tags': CustomTags, 'lists:prodcat': ProductCategories, 'lists:comp': Competitors, 'lists:feat': Features, 'lists:val': Values, 'lists:role': Roles, 'lists:bnat': BusinessNatures, 'lists:mood': Moods, 'lists:dream': Dreams, 'lists:prob': Problems, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:skin': SkinCare, 'study:bk': Books, 'study:mv': Movies, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'places:x': Places, 'places:plog': onDemand('placeLogger', 'PlaceLogger'), 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:decision': Decisions, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Organization, 'org:x': Organization,
+  'lists:ov': ListsOverview, 'lists:weak': Weaknesses, 'lists:act': ActivityList, 'lists:activityAchievementLog': onDemand('lists', 'ActivityAchievementsLogger'), 'lists:tags': CustomTags, 'lists:prodcat': ProductCategories, 'lists:comp': Competitors, 'lists:feat': Features, 'lists:val': Values, 'lists:role': Roles, 'lists:bnat': BusinessNatures, 'lists:mood': Moods, 'lists:dream': Dreams, 'lists:prob': Problems, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:skin': SkinCare, 'study:bk': Books, 'study:mv': Movies, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'places:x': Places, 'places:plog': onDemand('placeLogger', 'PlaceLogger'), 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:decision': Decisions, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Organization, 'org:x': Organization,
   'notes:x': Notes,
   'photos:x': Photos, 'mkt:x': Marketing,
   'docs:x': gated(Docs),
@@ -233,7 +233,7 @@ export function TimeAndTimer({ onTimer }: { onTimer?: () => void }) {
     <>
       {run ? (
         <div className={'runchip' + (over ? ' over' : '')}>
-          <button type="button" className="runchip-open" title={`Open the Time Tracker${+run.plan > 0 ? ` (planned ${run.plan} min)` : ''}`} onClick={onTimer}>
+          <button type="button" className="runchip-open" title={`Open the Time Logger${+run.plan > 0 ? ` (planned ${run.plan} min)` : ''}`} onClick={onTimer}>
             <span className="runchip-dot" aria-hidden="true">⏺</span> <span className="runchip-task">{run.task || 'Timer'}</span> <b>{clock}</b>
           </button>
           <button type="button" className="runchip-stop" title="Stop and save" aria-label={`Stop the timer on ${run.task || 'Timer'}`} onClick={() => stopTimer(run, add, setKey)}>⏹</button>
@@ -545,19 +545,11 @@ function AppShell() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  // a reload (refresh, or the dev server reloading) comes back to the same page in this tab instead of Overview,
-  // read before the first paint so Overview doesn't flash first (this only renders in the browser, once data has loaded)
   const [route, setRoute] = useState(() => {
-    // the address says which page, when it names one
     if (readOnly) return { tab: 'home', sub: 'x' };
-    const named = location.pathname === '/' ? null : parseRoute(location.pathname, location.search);
-    if (named) return named;
-    try {
-      const r = JSON.parse(sessionStorage.getItem('lifemgr-route') || 'null');
-      const n = r && NAV.find((x) => x.k === r.tab);
-      if (n) return { tab: n.k, sub: n.subs.some((x) => x.k === r.sub) ? r.sub : n.subs[0].k };
-    } catch {}
-    return { tab: 'home', sub: 'x' };
+    let recent = null;
+    try { recent = JSON.parse(sessionStorage.getItem('lifemgr-route') || 'null'); } catch {}
+    return openingRoute(location.pathname, location.search, recent, S.prof?.startupTab, scope);
   });
   const [open, setOpen] = useState<Record<string, boolean>>({});
   // collapsed sidebar (icons only) is a per-browser preference
@@ -569,7 +561,7 @@ function AppShell() {
   const [drawer, setDrawer] = useState(false);
   const [phone, setPhone] = useState(false);
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 720px)');
+    const mq = window.matchMedia('(max-width: 720px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse)');
     const apply = () => { setPhone(mq.matches); if (!mq.matches) setDrawer(false); };
     apply();
     mq.addEventListener('change', apply);

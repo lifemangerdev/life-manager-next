@@ -1,4 +1,4 @@
-import { NAV } from './config';
+import { NAV, type Scope } from './config';
 
 /** "🏢 Owala's Kitchen" → "owalas-kitchen". */
 export const slugify = (s: string) => s.toLowerCase().replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
@@ -15,9 +15,10 @@ export function routePath(tab: string, sub: string, scope?: 'all' | 'life' | 'wo
 }
 
 // addresses from before a page was renamed still open it
-const OLD_NAMES: Record<string, string> = { habits: 'habit-tracker', goals: 'vision-and-goals', 'goals-and-todo': 'vision-and-goals', todo: 'vision-and-goals' };
+const OLD_NAMES: Record<string, string> = { habits: 'habit-tracker', goals: 'vision-and-goals', 'goals-and-todo': 'vision-and-goals', todo: 'vision-and-goals', 'time-tracker': 'time-logger' };
 // and tabs: Relationships › Contacts is now My Contacts, Not Met is Figures
-const OLD_SUBS: Record<string, string> = { 'relationships/contacts': 'my-contacts', 'relationships/not-met': 'figures', 'lists/clothing': 'grooming' };
+const OLD_LOGGER_PATH = 'lists/activity-and-achievements-logger';
+const OLD_SUBS: Record<string, string> = { [OLD_LOGGER_PATH]: 'activity-failures-achievements-logger', 'relationships/contacts': 'my-contacts', 'relationships/not-met': 'figures', 'lists/clothing': 'grooming' };
 const subSlug = (page: string, sub: string) => OLD_SUBS[`${page}/${sub}`] || sub;
 // and pages moved to another section: Lists › Quotes is Study › Quotes now
 // 🗓️ Schedule is one page now: the old Current / Ideal schedule addresses open it
@@ -58,6 +59,28 @@ export function parseRoute(path: string, search = ''): { tab: string; sub: strin
   return legacyItem ? { tab: legacyNav.k, sub: legacyItem.k } : null;
 }
 
+/** A saved startup tab must still exist and be available in the current mode. */
+export function startupTabRoute(value: unknown, scope: Scope = 'all') {
+  if (typeof value !== 'string') return null;
+  const [tab, sub, extra] = value.split(':');
+  if (!sub || extra !== undefined) return null;
+  const section = NAV.find((item) => item.k === tab);
+  const page = section?.subs.find((item) => item.k === sub);
+  if (!section || !page || page.hideIn === scope) return null;
+  if (scope !== 'all' && ((section.scope && section.scope !== scope) || (page.scope && page.scope !== scope))) return null;
+  return { tab, sub };
+}
+
+export function openingRoute(pathname: string, search: string, recent: { tab?: unknown; sub?: unknown } | null, startupTab: unknown, scope: Scope) {
+  const named = pathname === '/' ? null : parseRoute(pathname, search);
+  if (named) return named;
+  const remembered = NAV.find((item) => item.k === recent?.tab);
+  if (remembered) {
+    return { tab: remembered.k, sub: remembered.subs.find((page) => page.k === recent?.sub)?.k ?? remembered.subs[0].k };
+  }
+  return startupTabRoute(startupTab, scope) ?? { tab: 'home', sub: 'x' };
+}
+
 export function parseRouteScope(path: string): 'all' | 'life' | 'work' | null {
   const parts = path.split('/').filter(Boolean);
   const scope = parts[0];
@@ -71,7 +94,7 @@ export function parseRouteScope(path: string): 'all' | 'life' | 'work' | null {
 export const allRoutes = () => [...NAV.filter((n) => n.k !== 'home').flatMap((n) => {
   const top = [slugify(n.t)];
   return n.subs.length < 2 ? [top] : [top, ...n.subs.map((s) => [slugify(n.t), slugify(s.t)])];
-}), ...Object.keys(OLD_NAMES).map((x) => [x]), ['personal', 'places'], ['work', 'places'], ...['personal', 'work'].flatMap((scope) =>
+}), ...['', 'personal', 'work'].map((scope) => [scope, ...OLD_LOGGER_PATH.split('/')].filter(Boolean)), ...Object.keys(OLD_NAMES).map((x) => [x]), ['personal', 'places'], ['work', 'places'], ['personal', 'time-tracker'], ['work', 'time-tracker'], ...['personal', 'work'].flatMap((scope) =>
   NAV.filter((n) => n.k !== 'home').flatMap((n) =>
     n.subs.length < 2
       ? [[scope, slugify(n.t)]]

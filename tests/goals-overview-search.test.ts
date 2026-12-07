@@ -187,3 +187,54 @@ it('loads more tasks and goals in place without leaving the All tab', async () =
     await act(async () => root.unmount()); el.remove(); rows.todo = originalTasks;
   }
 });
+
+it('groups open items due later this week using the configured week end', async () => {
+  const { setWeekStart } = await import('@/lib/util');
+  const original = { goal: rows.goal, todo: rows.todo, bud: rows.bud };
+  localStorage.clear();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 8, 12));
+  setWeekStart('Sun');
+  rows.goal = [
+    { id: 201, title: 'Weekly goal', by: '2026-12-12', share: 'Personal' },
+    { id: 202, title: 'Tomorrow goal', by: '2026-12-09', share: 'Personal' },
+    { id: 203, title: 'Next week goal', by: '2026-12-13', share: 'Personal' },
+    { id: 204, title: 'Undated goal', share: 'Personal', steps: [{ t: 'Weekly goal step', date: '2026-12-10', kind: 'Goal' }] },
+    { id: 205, title: 'Completed weekly goal', by: '2026-12-10', share: 'Personal', status: 'Completed' },
+  ];
+  rows.todo = [
+    { id: 211, text: 'Weekly task', due: '2026-12-11', share: 'Personal' },
+    { id: 212, text: 'Later child task', due: '2026-12-13', parent: 211, share: 'Personal' },
+    { id: 213, text: 'Overdue task', due: '2026-12-07', share: 'Personal' },
+    { id: 214, text: 'Today task', due: '2026-12-08', share: 'Personal' },
+    { id: 215, text: 'Work task', due: '2026-12-11', share: 'Work' },
+  ];
+  rows.bud = [{ id: 221, name: 'Weekly purchase', due: '2026-12-10', important: true, urgent: true, share: 'Personal' }];
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  try {
+    await act(async () => root.render(h(Goals)));
+    await act(async () => el.querySelector<HTMLButtonElement>('.goals-main-level button')!.click());
+    const week = el.querySelector<HTMLElement>('section[aria-label="This week"]')!;
+    expect(week.textContent).toContain('Weekly goal');
+    expect(week.textContent).toContain('Weekly goal step');
+    expect(week.textContent).toContain('Weekly task');
+    expect(week.textContent).toContain('Weekly purchase');
+    for (const name of ['Tomorrow goal', 'Next week goal', 'Completed weekly goal', 'Later child task', 'Overdue task', 'Today task', 'Work task']) {
+      expect(week.textContent).not.toContain(name);
+    }
+    const openNames = [...el.querySelectorAll('button.ov-open')].map((item) => item.textContent);
+    expect(openNames.filter((name) => name?.includes('Weekly task'))).toHaveLength(1);
+    expect(openNames.some((name) => name?.includes('Later child task'))).toBe(true);
+    const collapse = [...el.querySelectorAll('button')].find((button) => button.textContent?.includes('Collapse all'))!;
+    await act(async () => collapse.click());
+    expect(week.querySelector('h3')?.getAttribute('aria-expanded')).toBe('false');
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    Object.assign(rows, original);
+    setWeekStart();
+    vi.useRealTimers();
+    localStorage.clear();
+  }
+});

@@ -12,9 +12,9 @@ import { bizIds, BIZ_NATURES, C, Field, naturesOf, FEAT_STATUS, PROB_STATUS, isC
 import { autoSaver } from '@/lib/autosave';
 import { activities, actLists, norm, roleActivityNames } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
-import { cm, fmtDate, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
+import { cm, fmtDate, fmtMins, money, sumOf, today, ym, weekDays, weekPos, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, ListOrAnalytics, CopyBtn, MaskCell, Empty, FullView, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AddressInput, AttImg, PasswordInput, SearchPick, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, RefMany, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
+import { addInList, AddressInput, AttImg, PasswordInput, SearchPick, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, RefMany, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
@@ -25,6 +25,7 @@ import { VaultGate } from '../Vault';
 import { isSealed } from '@/lib/vault';
 import { PlacesAnalytics } from './placesAnalytics';
 import { CardLinks, SortedToggle } from '../CardLinks';
+import { matchingSoftware } from '@/lib/software';
 import { catTxn, FIN_CATS_KEY, hasTwin, nameKey, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
 import { budgetOf } from './finance';
 import { useBizAreas } from '../useBizAreas';
@@ -33,8 +34,9 @@ import { regionOfPlace } from '@/lib/geo';
 import { Comments, CopySelectedContacts, hasWorkRole, isBizRel, Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerFor, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
 import { inertBox } from '@/lib/links';
+import { WordSpiderweb } from './WordSpiderweb';
 import { DEFAULT_WORD_TEMPLATE, notesFromTemplate } from '@/lib/notesTemplate';
-import { cleanHtml, makeChecklist, runTool, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
+import { cleanHtml, makeChecklist, runTool, JournalDayAssignment, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
 import { fromBudget, fromPlace } from '@/lib/placeitems';
 export { ActivityList } from './activities';
 import { CategoryPage, lifeAreaGroups, openBtn, workAreaGroups } from '../CategoryPage';
@@ -61,7 +63,9 @@ export function useNotMet() {
 }
 
 const FLAG = '__flag';
-function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, customSorts, tableHide, editInName, copyNames, filtersExtra, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows, stampFilters, pinnable, quickAdd, openInTable, reorderable, cardTop, galleryHide }: { sections?: [string, string[]][]; cardTop?: (r: any) => ReactNode; galleryHide?: string[]; reorderable?: boolean; openInTable?: string; quickAdd?: boolean; pinnable?: boolean; stampFilters?: boolean; rowAct?: (r: any) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[], clear: () => void) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; customSorts?: React.ComponentProps<typeof Crud>['customSorts']; tableHide?: string[]; editInName?: boolean; copyNames?: boolean; filtersExtra?: ReactNode; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView']; addDefaults?: Record<string, any> }) {
+type ListTabGroup = { field: 'status' | 'prio'; label: string; options: [string, string][]; missing?: string };
+
+function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, tabGroups, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, customSorts, tableHide, editInName, copyNames, filtersExtra, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows, stampFilters, pinnable, quickAdd, openInTable, reorderable, cardTop, galleryHide }: { sections?: [string, string[]][]; cardTop?: (r: any) => ReactNode; galleryHide?: string[]; reorderable?: boolean; openInTable?: string; quickAdd?: boolean; pinnable?: boolean; stampFilters?: boolean; rowAct?: (r: any) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[], clear: () => void) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; tabGroups?: ListTabGroup[]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; customSorts?: React.ComponentProps<typeof Crud>['customSorts']; tableHide?: string[]; editInName?: boolean; copyNames?: boolean; filtersExtra?: ReactNode; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView']; addDefaults?: Record<string, any> }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -81,6 +85,15 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, fl
   // allFirst: the All tab comes first and is the one that opens
   // opened from the sidebar search: All, so the item shows whatever its status
   const [tab, setTab] = useState(tabs && !allFirst && !findingIn(k) ? tabs[0][0] : '');
+  const [group, setGroup] = useState<ListTabGroup['field'] | ''>('');
+  const selectedGroup = tabGroups?.find((entry) => entry.field === group);
+  const groupValue = (row: any) => selectedGroup ? row[selectedGroup.field] || selectedGroup.missing : undefined;
+  const selectGroup = (entry?: ListTabGroup) => {
+    const field = entry?.field || '';
+    if (field === group) return;
+    setGroup(field);
+    setTab(entry?.options[0]?.[0] || '');
+  };
   // 🔎 a search (or filter) on: the tab counts are of what it finds
   const [narrow, setNarrow] = useState<((rs: any[]) => any[]) | null>(null);
   const onNarrow = (f: ((rs: any[]) => any[]) | null) => setNarrow(() => f);
@@ -89,28 +102,45 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, fl
   // `flagTab` is a box to be ticked (a field) or a test (e.g. a video of a minute or less)
   const flagged = (r: any) => !!flagTab && (typeof flagTab[0] === 'function' ? flagTab[0](r) : !!r[flagTab[0]]);
   const all = <button className={tab === '' ? 'on' : ''} onClick={() => setTab('')}>{allFirst ? `🗂️ All ${label.toLowerCase()}` : 'All'} ({counted.length.toLocaleString('en-IN')})</button>;
-  const main = tabs ? (
+  const activeLabel = tab === FLAG ? flagTab?.[1] : (selectedGroup?.options || tabs)?.find(([value]) => value === tab)?.[1];
+  const main = tabs || tabGroups ? (
     <>
-      <div className="sub">
+      {tabGroups ? (
+        <>
+          <div className="sub" role="group" aria-label={`${label} grouping`}>
+            <button type="button" className={!group ? 'on' : ''} aria-pressed={!group} onClick={() => selectGroup()}>All ({counted.length.toLocaleString('en-IN')})</button>
+            {tabGroups.map((entry) => (
+              <button key={entry.field} type="button" className={group === entry.field ? 'on' : ''} aria-pressed={group === entry.field} onClick={() => selectGroup(entry)}>{entry.label}</button>
+            ))}
+          </div>
+          {selectedGroup ? (
+            <div className="sub" role="group" aria-label={`${label} by ${selectedGroup.label.toLowerCase()}`}>
+              {selectedGroup.options.map(([value, name]) => (
+                <button key={value} type="button" className={tab === value ? 'on' : ''} aria-pressed={tab === value} onClick={() => setTab(value)}>{name} ({counted.filter((row) => groupValue(row) === value).length.toLocaleString('en-IN')})</button>
+              ))}
+            </div>
+          ) : null}
+        </>
+      ) : <div className="sub">
         {allFirst ? all : null}
-        {tabs.map(([s, l]) => (
+        {tabs?.map(([s, l]) => (
           <button key={s} className={tab === s ? 'on' : ''} onClick={() => setTab(s)}>{l} ({count(s).toLocaleString('en-IN')})</button>
         ))}
         {/* `flagTab` [field, label]: a tab of the rows with that box ticked, whatever their status (e.g. ⭐ Frequently visited) */}
         {flagTab ? <button className={tab === FLAG ? 'on' : ''} onClick={() => setTab(FLAG)}>{flagTab[1]} ({counted.filter(flagged).length.toLocaleString('en-IN')})</button> : null}
         {allFirst ? null : all}
-      </div>
-      {/* keyed by tab so the add form starts on that tab's status */}
+      </div>}
+      {/* Grouped views share the search and filters while the grouping changes. */}
       <Crud
         reorderable={reorderable} cardTop={cardTop} galleryHide={galleryHide} sections={sections}
-        key={tab}
+        key={tabGroups ? k : tab}
         k={k}
-        empty={tab ? `Nothing in “${tab === FLAG ? flagTab![1] : tabs.find((t) => t[0] === tab)![1]}” yet.` : empty}
-        filter={(r) => (!only || only(r)) && (!archivable || !r.arch) && (!tab || (tab === FLAG ? flagged(r) : r.status === tab))}
+        empty={activeLabel ? `Nothing in “${activeLabel}” yet.` : empty}
+        filter={(r) => (!only || only(r)) && (!archivable || !r.arch) && (!tab || (selectedGroup ? groupValue(r) === tab : tab === FLAG ? flagged(r) : r.status === tab))}
         bulk={archivable ? archBulk(false) : bulkMore}
         rowAct={archivable ? (r) => <>{rowAct?.(r)}{archOne(false)(r)}</> : rowAct}
         subRows={subRows}
-        defaults={{ ...addDefaults, ...(tab === FLAG ? (typeof flagTab![0] === 'string' ? { [flagTab![0]]: 'on' } : {}) : tab ? { status: tab } : {}) }}
+        defaults={{ ...addDefaults, ...(tab === FLAG ? (typeof flagTab![0] === 'string' ? { [flagTab![0]]: 'on' } : {}) : tab ? { [selectedGroup?.field || 'status']: tab } : {}) }}
         editable
         confirmDelete={label.toLowerCase().replace(/s$/, '')}
         onChange={onChange}
@@ -212,6 +242,11 @@ export function StudyOverview() {
   );
 }
 
+export function ActivityAchievementsLogger() {
+  return <Crud k="activityAchievementLog" editable editInName dayBreak="date" addLabel="Log an entry"
+    confirmDelete="entry" empty="No activities or achievements logged yet." />;
+}
+
 export function ListsOverview() {
   const { list, S } = useStore();
   const [noInfo, setNoInfoState] = useState(false);
@@ -228,6 +263,7 @@ export function ListsOverview() {
   // only the cards whose tab the sidebar shows in this mode (e.g. 😊 Feelings, mood & urges is personal, 🧑‍💼 Roles is work)
   const shownHere = (k: string) => { const s = NAV.find((x) => x.k === 'lists')?.subs.find((x) => x.k === k); return !s || ((!s.scope || s.scope === scope) && s.hideIn !== scope); };
   const acts = activities(actLists(scoped));
+  const activityEntries = scoped('activityAchievementLog');
   const moods = list('mood'), todayMood = moods.filter((m: any) => m.date === today()).sort((a: any, b: any) => String(b.time || '').localeCompare(String(a.time || '')))[0];
   const moodDays = new Set(moods.map((m: any) => m.date)).size;
   const roles = scoped('role');
@@ -263,6 +299,8 @@ export function ListsOverview() {
         <HomeCard bare={noInfo} go="lists:decision" icon="⚖️" title="Decisions" rows={[['Decisions', n('decision')]]} />
         {shownHere('weak') ? <HomeCard cover bare={noInfo} go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} /> : null}
         <HomeCard cover bare={noInfo} go="lists:act" icon="🧩" title="Activity list" rows={[['Activities', acts.filter((a) => a.uses.some((u) => u.main)).length], ['Sub-activities', acts.filter((a) => a.uses.some((u) => !u.main)).length], ['With a photo', acts.filter((a) => a.photo).length]]} />
+        <HomeCard bare={noInfo} go="lists:activityAchievementLog" icon="🏅" title="Activity , Failures & Achievements Logger"
+          rows={[['Activities', activityEntries.filter((entry: any) => entry.type === 'Activity').length], ['Achievements', activityEntries.filter((entry: any) => entry.type === 'Achievement').length]]} />
         <HomeCard cover bare={noInfo} go="lists:prob" icon="🧱" title="Problems" rows={[['Active', list('prob').filter(isActiveProb).length], ['Past', list('prob').filter((r: any) => !isActiveProb(r)).length]]} />
         {shownHere('dream') ? <HomeCard cover bare={noInfo} go="lists:dream" icon="🌙" title="Sleep dream log" rows={[['Dreams', list('dream').length], ['Last', list('dream').map((d: any) => String(d.date || '')).sort().pop() || '—']]} /> : null}
         {shownHere('mood') ? <HomeCard cover bare={noInfo} go="lists:mood" icon="😊" title="Feelings, mood & urges" rows={[['Today', todayMood ? todayMood.mood : '—'], ['Days logged', moodDays], ['Logs', moods.length], ['🌊 Urges today', list('urge').filter((u: any) => u.date === today()).length]]} /> : null}
@@ -493,40 +531,42 @@ const wordTplFor = (list: (k: string) => any[], legacy: string | undefined, w: a
   return t?.html || legacy || DEFAULT_WORD_TEMPLATE;
 };
 
-/** Words › Template: several named templates (one ⭐ default); each word's sheet starts from the one picked on it. */
-function WordTemplates() {
-  const { S, list, add, patch, del: remove } = useStore();
-  const ts = list('wtpl');
+export function NotesTemplates({ collection, templateCollection, templateField, title, description, builtIn, legacy }: {
+  collection: string; templateCollection: string; templateField: string;
+  title: string; description: string; builtIn: string; legacy?: string;
+}) {
+  const { list, add, patch, del: remove } = useStore();
+  const ts = list(templateCollection);
   const [sel, setSel] = useState<string>(() => String((ts.find((x: any) => x.def) || ts[0])?.id ?? ''));
   const cur = ts.find((x: any) => String(x.id) === sel) || ts[0];
   const [ask, setAsk] = useState<null | 'new' | 'rename'>(null);
   const [name, setName] = useState('');
-  const used = (t: any) => list('word').filter((w: any) => String(w.tpl) === String(t.id)).length;
+  const used = (t: any) => list(collection).filter((w: any) => String(w[templateField]) === String(t.id)).length;
   const create = () => {
     const n = name.trim();
     if (!n) return;
-    if (ask === 'rename' && cur) patch('wtpl', cur.id, { name: n });
-    else { const id = Date.now(); add('wtpl', { id, name: n, html: cur?.html || S.wordTemplate || DEFAULT_WORD_TEMPLATE, def: !ts.length, created: new Date().toISOString() }); setSel(String(id)); }
+    if (ask === 'rename' && cur) patch(templateCollection, cur.id, { name: n });
+    else { const id = Date.now(); add(templateCollection, { id, name: n, html: cur?.html || legacy || builtIn, def: !ts.length, created: new Date().toISOString() }); setSel(String(id)); }
     setAsk(null); setName('');
   };
-  const makeDefault = (t: any) => ts.forEach((x: any) => { if (!!x.def !== (x.id === t.id)) patch('wtpl', x.id, { def: x.id === t.id }); });
+  const makeDefault = (t: any) => ts.forEach((x: any) => { if (!!x.def !== (x.id === t.id)) patch(templateCollection, x.id, { def: x.id === t.id }); });
   const del = (t: any) => {
-    remove('wtpl', t.id);
-    list('word').filter((w: any) => String(w.tpl) === String(t.id)).forEach((w: any) => patch('word', w.id, { tpl: '' }));
+    remove(templateCollection, t.id);
+    list(collection).filter((w: any) => String(w[templateField]) === String(t.id)).forEach((w: any) => patch(collection, w.id, { [templateField]: '' }));
     const rest = ts.filter((x: any) => x.id !== t.id);
-    if (t.def && rest[0]) patch('wtpl', rest[0].id, { def: true });
+    if (t.def && rest[0]) patch(templateCollection, rest[0].id, { def: true });
     setSel(String(rest[0]?.id ?? ''));
   };
   return (
-    <Card title="📄 Word templates">
-      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>A word’s 📄 Details sheet starts from the template picked on the word (✏️ › Template), else the ⭐ default. Add, remove or rename sections freely. The lines under “Name” and “Meaning”, and the first point under “Examples”, are filled in from the word.</p>
+    <Card title={title}>
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>{description}</p>
       <div className="sub" role="tablist" aria-label="Templates" style={{ flexWrap: 'wrap' }}>
         {ts.map((t: any) => <button key={t.id} role="tab" aria-selected={cur?.id === t.id} className={cur?.id === t.id ? 'on' : ''} onClick={() => setSel(String(t.id))}>{t.def ? '⭐ ' : ''}{t.name} ({used(t)})</button>)}
         <button type="button" onClick={() => { setAsk('new'); setName(''); }}>＋ New template</button>
       </div>
       {ask ? (
         <div className="refadd" style={{ margin: '0 0 10px' }}>
-          <input autoFocus value={name} placeholder={ask === 'new' ? 'New template’s name, e.g. Technical term' : 'Template name'} onChange={(e) => setName(e.target.value)}
+          <input autoFocus value={name} placeholder={ask === 'new' ? 'New template’s name' : 'Template name'} onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); create(); } else if (e.key === 'Escape') setAsk(null); }} />
           <button type="button" className="fclear" onClick={create}>{ask === 'new' ? 'Create' : 'Rename'}</button>
           <button type="button" className="x" aria-label="Cancel" onClick={() => setAsk(null)}>✕</button>
@@ -537,13 +577,20 @@ function WordTemplates() {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
             {cur.def ? <span className="tag">⭐ Default</span> : <button type="button" className="fclear" onClick={() => makeDefault(cur)}>⭐ Make default</button>}
             <button type="button" className="fclear" onClick={() => { setAsk('rename'); setName(cur.name); }}>✏️ Rename</button>
-            {ts.length > 1 ? <button type="button" className="fclear" onClick={() => del(cur)} title={used(cur) ? `${used(cur)} word(s) use it; they'll use the default` : undefined}>✕ Delete</button> : null}
+            {ts.length > 1 ? <button type="button" className="fclear" onClick={() => del(cur)} title={used(cur) ? `${used(cur)} notes use it; they'll use the default` : undefined}>✕ Delete</button> : null}
           </div>
-          <JournalTemplateEditor key={cur.id} def={DEFAULT_WORD_TEMPLATE} value={cur.html} onSave={(html) => patch('wtpl', cur.id, { html, edited: new Date().toISOString() })} ph="Write this template…" />
+          <JournalTemplateEditor key={cur.id} def={builtIn} value={cur.html} onSave={(html) => patch(templateCollection, cur.id, { html, edited: new Date().toISOString() })} ph="Write this template…" />
         </>
       ) : null}
     </Card>
   );
+}
+
+function WordTemplates() {
+  const { S } = useStore();
+  return <NotesTemplates collection="word" templateCollection="wtpl" templateField="tpl" title="📄 Word templates"
+    description="A word’s Details sheet starts from its chosen template or the default. Name, Meaning, and the first Example are filled in from the word."
+    builtIn={DEFAULT_WORD_TEMPLATE} legacy={S.wordTemplate} />;
 }
 
 /** A word's details sheet: rich text, starting from the template; saved on the word. */
@@ -740,7 +787,7 @@ export function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void;
 /** 🌳 Words as a tree: main words, each with its sub-words (and theirs) indented under it; a word whose parent isn't listed sits at the top. */
 function WordTree({ rows, act, onOpen, rowAct }: { rows: any[]; act: { edit: (r: any) => void; add: (d?: Record<string, string>) => void }; onOpen: (r: any) => void; rowAct: (r: any) => ReactNode }) {
   const { patch } = useStore();
-  const [drawn, setDrawn] = useState(PAGE_ROWS);
+  const [drawn, setDrawn] = useState(50);
   const ids = new Set(rows.map((r) => String(r.id)));
   const byName = (a: any, b: any) => textOrder.compare(String(a.word), String(b.word));
   // grouped once, so a long list isn't searched again for every word
@@ -749,11 +796,22 @@ function WordTree({ rows, act, onOpen, rowAct }: { rows: any[]; act: { edit: (r:
   under.forEach((l) => l.sort(byName));
   const kids = (id: any) => under.get(String(id)) || [];
   const tops = rows.filter((r) => !r.parent || !ids.has(String(r.parent))).sort(byName);
-  const node = (r: any, seen: Set<string>): ReactNode => {
-    if (seen.has(String(r.id))) return null; // a loop (A under B under A) stops here
-    const next = new Set(seen).add(String(r.id));
+  const seen = new Set<string>();
+  let more = false;
+  const renderNodes = (group: any[]): ReactNode[] => {
+    const nodes: ReactNode[] = [];
+    for (const row of group) {
+      if (seen.has(String(row.id))) continue;
+      if (seen.size >= drawn) { more = true; break; }
+      seen.add(String(row.id));
+      nodes.push(node(row));
+    }
+    return nodes;
+  };
+  const node = (r: any): ReactNode => {
     const sub = kids(r.id);
     const tr = [r.sa, r.hi].filter(Boolean).join(', ');
+    const children = renderNodes(sub);
     return (
       <li key={r.id}>
         <div className="wt-row">
@@ -771,26 +829,152 @@ function WordTree({ rows, act, onOpen, rowAct }: { rows: any[]; act: { edit: (r:
           </span>
         </div>
         {r.meaning ? <div className="mu wt-m">{String(r.meaning).split('\n')[0]}</div> : null}
-        {sub.length ? <ul>{sub.map((x) => node(x, next))}</ul> : null}
+        {children.length ? <ul>{children}</ul> : null}
       </li>
     );
   };
+  const visible = renderNodes(tops);
   return (
     <div className="card wtree">
-      <ul>{tops.slice(0, drawn).map((r) => node(r, new Set()))}</ul>
-      {drawn < tops.length ? <p className="mu" style={{ textAlign: 'center' }}>Showing {drawn.toLocaleString('en-IN')} of {tops.length.toLocaleString('en-IN')} main words. <button type="button" className="fclear" onClick={() => setDrawn((n) => n + PAGE_ROWS)}>Show more</button></p> : null}
+      <ul>{visible}</ul>
+      {more ? <p className="mu" style={{ textAlign: 'center' }}>Showing {seen.size.toLocaleString('en-IN')} words. <button type="button" className="fclear" onClick={() => setDrawn((n) => n + 50)}>Show more</button></p> : null}
     </div>
   );
 }
 
-/** Words › Analytics: how the list divides up. A word with nothing set counts as Not set. */
-function WordPies({ rows }: { rows: any[] }) {
-  const count = (of: (r: any) => string) => { const m: Record<string, number> = {}; rows.forEach((r) => { const v = of(r) || 'Not set'; m[v] = (m[v] || 0) + 1; }); return m; };
+function WordsCalendar({ rows, onOpen }: { rows: any[]; onOpen: (row: any) => void }) {
+  const [selected, setSelected] = useState(today);
+  const currentDay = today();
+  const [showCreated, setShowCreated] = useState(true);
+  const [showMastered, setShowMastered] = useState(true);
+  const byDate = new Map<string, { row: any; label: string }[]>();
+  const add = (date: string, row: any, label: string) => {
+    const entries = byDate.get(date) || [];
+    entries.push({ row, label });
+    byDate.set(date, entries);
+  };
+  for (const row of rows) {
+    if (showCreated && row.created) {
+      const created = new Date(row.created);
+      if (Number.isFinite(created.getTime())) {
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(row.created) ? row.created : ld(created);
+        add(date, row, 'Created');
+      }
+    }
+    if (showMastered && row.status === 'Mastered' && row.doneOn) add(row.doneOn, row, 'Mastered');
+  }
+  const month = selected.slice(0, 7);
+  const first = new Date(month + '-01T12:00');
+  const year = first.getFullYear(), index = first.getMonth();
+  const days = new Date(year, index + 1, 0).getDate();
+  const move = (delta: number) => setSelected(ld(new Date(year, index + delta, 1, 12)));
+  const entries = byDate.get(selected) || [];
   return (
-    <div className="pie-grid">
-      <Pie title="Part of speech" mode="pie" data={count((r) => r.pos)} />
-      <Pie title="Life area" mode="pie" data={count((r) => r.area)} />
-    </div>
+    <>
+      <section className="card finance-calendar" aria-label="Words calendar">
+        <div className="cn">
+          <button type="button" className="fclear" aria-label="Previous month" onClick={() => move(-1)}>‹</button>
+          <input type="month" aria-label="Words calendar month" value={month} onChange={(e) => { if (e.target.value) setSelected(e.target.value + '-01'); }} />
+          <button type="button" className="fclear" aria-label="Next month" onClick={() => move(1)}>›</button>
+          <button type="button" className="fclear" onClick={() => setSelected(today())}>Today</button>
+        </div>
+        <div className="dayv-tools" role="group" aria-label="Show word dates">
+          <label className="mini-tick"><input type="checkbox" checked={showCreated} onChange={(e) => setShowCreated(e.target.checked)} /> Created date</label>
+          <label className="mini-tick"><input type="checkbox" checked={showMastered} onChange={(e) => setShowMastered(e.target.checked)} /> Mastered date</label>
+        </div>
+        <div className="finance-calendar-grid">
+          {weekDays().map((day) => <div key={day} className="finance-calendar-weekday">{day}</div>)}
+          {Array.from({ length: weekPos(first) }, (_, i) => <div key={i} aria-hidden="true" />)}
+          {Array.from({ length: days }, (_, i) => {
+            const day = `${month}-${String(i + 1).padStart(2, '0')}`;
+            const events = byDate.get(day) || [];
+            return (
+              <button key={day} type="button" className={`finance-calendar-day${events.length ? ' has-total' : ''}${day === currentDay ? ' is-today' : ''}`} data-past={day < currentDay || undefined}
+                aria-label={`${fmtDate(day)}, ${events.length} word ${events.length === 1 ? 'event' : 'events'}`} aria-pressed={day === selected}
+                style={day === selected ? { background: 'var(--acs)', borderColor: 'var(--ac)' } : undefined} onClick={() => setSelected(day)}>
+                <time dateTime={day}>{i + 1}</time>
+                {events.slice(0, 2).map(({ row, label }) => (
+                  <span key={`${row.id}:${label}`} style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${row.word} · ${label}`}>{row.word}</span>
+                ))}
+                {events.length > 2 ? <span>+${events.length - 2} more</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      <Card title={fmtDate(selected)}>
+        {entries.length ? entries.map(({ row, label }) => (
+          <div key={`${row.id}:${label}`} className="row">
+            <button type="button" className="lk" onClick={() => onOpen(row)}>{row.word}</button>
+            <span className="mu">{label}</span>
+          </div>
+        )) : <p className="mu">No word events shown for this date.</p>}
+      </Card>
+    </>
+  );
+}
+
+/** Word counts and dated study activity for the current Words list. */
+function WordAnalytics({ rows }: { rows: any[] }) {
+  const { list } = useStore();
+  const [shownDays, setShownDays] = useState(30);
+  const count = (of: (r: any) => string) => { const m: Record<string, number> = {}; rows.forEach((r) => { const v = of(r) || 'Not set'; m[v] = (m[v] || 0) + 1; }); return m; };
+  const subjectNames = new Map<string, string>(list('wsub').map((r: any) => [nameKey(r.name), String(r.name).trim()]));
+  const subjectCounts = new Map<string, number>();
+  const daily = new Map<string, { learned: number; mastered: number }>();
+  const currentDay = today();
+  const record = (date: string, kind: 'learned' | 'mastered') => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > currentDay) return;
+    const day = new Date(date + 'T00:00:00Z');
+    if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== date) return;
+    const totals = daily.get(date) || { learned: 0, mastered: 0 };
+    totals[kind]++;
+    daily.set(date, totals);
+  };
+  for (const row of rows) {
+    const subjects = new Set<string>();
+    for (const raw of ([] as string[]).concat(row.subj || [])) {
+      const key = nameKey(raw);
+      if (!key) continue;
+      if (!subjectNames.has(key)) subjectNames.set(key, String(raw).trim());
+      subjects.add(subjectNames.get(key)!);
+    }
+    if (!subjects.size) subjects.add('No subject');
+    for (const subject of subjects) subjectCounts.set(subject, (subjectCounts.get(subject) || 0) + 1);
+    record(row.date, 'learned');
+    if (row.status === 'Mastered') record(row.doneOn, 'mastered');
+  }
+  const byDay = [...daily].sort(([a], [b]) => b.localeCompare(a));
+  const firstDay = byDay.at(-1)?.[0];
+  const daysTracked = firstDay ? (Date.parse(currentDay) - Date.parse(firstDay)) / 864e5 + 1 : 0;
+  const avg = (kind: 'learned' | 'mastered') => daysTracked
+    ? (byDay.reduce((total, [, day]) => total + day[kind], 0) / daysTracked).toFixed(2)
+    : '—';
+
+  return (
+    <>
+      <Card title="📅 Daily word progress">
+        <Stats>
+          <Stat l="Average learned per day" v={avg('learned')} />
+          <Stat l="Average mastered per day" v={avg('mastered')} />
+        </Stats>
+        {firstDay ? <>
+          <p className="mu">Averages cover {fmtDate(firstDay)} through {fmtDate(currentDay)}, including days with zero activity. Learning uses the Date learned field.</p>
+          <table aria-label="Words learned and mastered by date">
+            <thead><tr><th scope="col">Date</th><th scope="col">Learned</th><th scope="col">Mastered</th></tr></thead>
+            <tbody>{byDay.slice(0, shownDays).map(([date, day]) => (
+              <tr key={date}><th scope="row"><time dateTime={date}>{fmtDate(date)}</time></th><td>{day.learned}</td><td>{day.mastered}</td></tr>
+            ))}</tbody>
+          </table>
+          {byDay.length > shownDays ? <button type="button" className="fclear" onClick={() => setShownDays((count) => count + 30)}>Show more days</button> : null}
+        </> : <Empty>Add a Date learned or mark a word Mastered to see daily progress.</Empty>}
+      </Card>
+      <div className="pie-grid">
+        <Pie title="Words by subject" mode="pie" showAllSlices data={Object.fromEntries(subjectCounts)} />
+        <Pie title="Part of speech" mode="pie" data={count((r) => r.pos)} />
+        <Pie title="Life area" mode="pie" data={count((r) => r.area)} />
+      </div>
+    </>
   );
 }
 
@@ -913,6 +1097,7 @@ function WordImport({ onClose }: { onClose: () => void }) {
 export function Words() {
   const [tab, setTab] = useState<'w' | 'tpl'>('w');
   const [open, setOpen] = useState<any>(null);
+  const [journalWord, setJournalWord] = useState<any>(null);
   const [importing, setImporting] = useState(false);
   const [many, setMany] = useState(false);
   const { S: St, list, add: addRow, del, patch, setKey, transaction, readOnly } = useStore();
@@ -959,27 +1144,31 @@ export function Words() {
     setMoving(null);
     setMoved({ name, destination });
   };
-  const moveAction = (r: any) => readOnly || !nameKey(r.word) ? null : (
+  const wordActions = (r: any) => readOnly || !nameKey(r.word) ? null : (
     <>
+      <button type="button" className="x" title="Assign word of the day" aria-label={`Assign ${r.word} as word of the day`} onClick={() => setJournalWord(r)}>📓</button>
       <button type="button" className="x" title="Move to Figures" aria-label={`Move ${r.word} to Figures`} onClick={() => setMoving({ id: r.id, destination: 'nm' })}>⭐</button>
       <button type="button" className="x" title="Move to Organizations / Vendors" aria-label={`Move ${r.word} to Organizations / Vendors`} onClick={() => setMoving({ id: r.id, destination: 'ven' })}>🏪</button>
     </>
   );
   // words with no part of speech get one (a best guess, on this device); one you've picked is never changed
-  const noPos = list('word').filter((w: any) => !w.pos && String(w.word || '').trim());
-  const latestWords = useRef<any[]>([]);
-  latestWords.current = list('word');
+  const words = St.word || list('word');
+  const noPos = useMemo(() => words.filter((w: any) => !w.pos && !w.arch && String(w.word || '').trim()), [words]);
   useEffect(() => {
-    if (!noPos.length) return;
+    if (readOnly || !noPos.length) return;
     let stop = false;
     (async () => {
       const { posFor } = await import('@/lib/wordpos');
       const found = await posFor(noPos, () => stop);
       if (stop || !found.size) return;
-      setKey('word', latestWords.current.map((w: any) => (!w.pos && found.has(w.id) ? { ...w, pos: found.get(w.id) } : w)));
+      const guessedWords = new Map(noPos.map((word: any) => [word.id, word.word]));
+      setKey('word', (current: any[]) => current.map((w: any) => (
+        !w.pos && !w.arch && found.has(w.id) && guessedWords.get(w.id) === w.word ? { ...w, pos: found.get(w.id) } : w
+      )));
     })().catch(() => {});
     return () => { stop = true; };
-  }, [noPos.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Photo and other unrelated updates must not restart an in-progress batch.
+  }, [noPos.length, readOnly, setKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // 🧩🎓 typing a word suggests its life area and subjects; whichever you pick or clear yourself is left alone
   const suggestFromWord = (form: HTMLFormElement, name: string) => {
     if (name !== 'word') return;
@@ -1054,26 +1243,34 @@ export function Words() {
           k="word" label="Words" statuses={['Not started', 'Learning', 'Mastered']} empty="No words yet — add a new word you came across."
           // 🔎 a word searched that isn't there: ＋ Add it right from the search box (several, comma-separated)
           quickAdd
-          tabs={[['Not started', '⏸️ Not started'], ['Learning', '🧠 Learning'], ['Mastered', '✅ Mastered']]} sortFields={['prio', 'pos']}
+          tabGroups={[
+            { field: 'status', label: 'Status', missing: 'Not started', options: [['Not started', 'Not started'], ['Learning', 'In progress'], ['Mastered', 'Completed']] },
+            { field: 'prio', label: 'Priority', options: [['Must', 'Must'], ['Should', 'Should'], ['Could', 'Could']] },
+          ]}
+          sortFields={['prio', 'pos']}
           extra={[{ l: 'Details', ic: '📄', cell: (r) => <button type="button" className="fclear" onClick={() => setOpen(r)}>{r.html ? '📄 Open' : '📄 Fill in'}</button> }]}
           onOpen={setOpen}
           afterSave={fillTr}
           freeze
-          allFirst
           photoInTitle
-          rowAct={moveAction}
+          rowAct={wordActions}
           archivable
           // 🔎 Filter: 🆕 Added on and ✏️ Edited on (from – to)
           stampFilters
           bulkMore={(ticked) => <WordBulk rows={ticked} />}
           onChange={suggestFromWord}
           copyOf={(r) => String(r.word || '')}
-          charts={(rows) => <WordPies rows={rows} />}
+          charts={(rows) => <WordAnalytics rows={rows} />}
           // 🌳 Hierarchy: each word with the narrower ones under it (Capitalism under Economics); the other views stay a flat list
-          ownView={{ label: 'Hierarchy', ic: '🌳', render: (rows, act) => <WordTree rows={rows} act={act} onOpen={setOpen} rowAct={moveAction} /> }}
+          ownView={[
+            { label: 'Hierarchy', ic: '🌳', render: (rows, act) => <WordTree rows={rows} act={act} onOpen={setOpen} rowAct={wordActions} /> },
+            { label: 'Calendar', ic: '📅', showEmpty: true, render: (rows) => <WordsCalendar rows={rows} onOpen={setOpen} /> },
+            { id: 'spiderweb', label: 'Spiderweb', ic: '🕸️', showEmpty: true, render: (rows) => <WordSpiderweb rows={rows} subjectRows={list('wsub')} onOpen={setOpen} /> },
+          ]}
           titleSuffix={(r) => (trOf(r).length ? <span className="mu" style={{ fontWeight: 400 }}> ({trOf(r).join(', ')})</span> : null)}
         />
       )}
+      {journalWord ? <JournalDayAssignment kind="word" item={journalWord} onClose={() => setJournalWord(null)} /> : null}
       {importing ? <WordImport onClose={() => setImporting(false)} /> : null}
       {open ? <WordSheet key={open.id} w={list('word').find((x: any) => x.id === open.id) || open} onClose={() => setOpen(null)} onOpen={setOpen} /> : null}
       {movingWord ? <Popup title={`Move to ${destinationLabel}?`} onClose={() => setMoving(null)}>
@@ -1144,7 +1341,7 @@ export function Subjects() {
   return (
     <>
       <Crud
-        k="wsub" editable confirmDelete="subject" empty="No subjects yet: add one, or type one on a word."
+        k="wsub" editable parentField="parent" childLabel="sub-subject" collapsibleChildren noSubBox confirmDelete="subject" empty="No subjects yet: add one, or type one on a word."
         onOpen={(r) => setOpenSub(r.name)}
         extra={[{ l: 'Words', ic: '🔤', cell: (r) => <button type="button" className="fclear" onClick={() => setOpenSub(r.name)}>🔤 {(counts.get(String(r.name).toLowerCase()) || 0).toLocaleString('en-IN')}</button> }]}
         onEdited={(before, after) => { if (before.name !== after.name) changeWords(before.name, (l) => [...new Set(l.map((s) => (s.toLowerCase() === before.name.toLowerCase() ? after.name : s)))]); }}
@@ -2655,8 +2852,14 @@ export function Places() {
     cell: (p) => { const t = timeAtPlace(list, p.id); return t.length ? <button type="button" className="fclear" onClick={() => setOpen(p)}>⏱️ {fmtDur(totalMins(t))}</button> : null; },
   }];
   // 📍 Places, 🏘️ Sector / Locality, 🏢 Office buildings (each in a sector)
-  const [tab, setTab] = useState<'ov' | 'plc' | 'sect' | 'bldg' | 'road' | 'soc' | 'hotel' | 'banq' | 'pg' | 'school' | 'mall' | 'metro' | 'chowk' | 'cowork' | 'room' | 'sport' | 'costudy'>('plc');
-  const placeType = tab === 'sport' ? SPORTS_AREA : tab === 'costudy' ? CO_STUDY_PLACE : undefined;
+  const [tab, setTab] = useState<'ov' | 'plc' | 'sect' | 'bldg' | 'road' | 'soc' | 'hotel' | 'banq' | 'pg' | 'school' | 'mall' | 'metro' | 'chowk' | 'cowork' | 'room' | 'sport' | 'costudy' | 'houses'>('plc');
+  const categoryTabs: Partial<Record<typeof tab, { type: string; label: string; empty: string }>> = {
+    sport: { type: SPORTS_AREA, label: 'Sports areas', empty: 'No sports areas yet: add one, e.g. a cricket ground, turf or swimming pool.' },
+    costudy: { type: CO_STUDY_PLACE, label: 'Co-study (Library)', empty: 'No co-study places yet. Add a library or study space.' },
+    houses: { type: 'House', label: 'Residential Houses', empty: 'No residential houses yet.' },
+  };
+  const categoryTab = categoryTabs[tab];
+  const placeType = categoryTab?.type;
   const tk = placeType ? 'plc' : tab;
   const [openRoom, setOpenRoom] = useState<any>(null);
   const socsIn = (s: any) => list('soc').filter((x: any) => String(x.sect) === String(s.id));
@@ -2761,17 +2964,17 @@ export function Places() {
     {placePage ? (() => { const cur = list(placePage.k).find((x: any) => x.id === placePage.r.id) || placePage.r; return <PlacePage k={placePage.k} r={cur} dist={dist} onClose={() => setPlacePage(null)} onOpenSect={(x) => { setPlacePage(null); setSectPage(x); }} onEdit={() => { setPlacePage(null); if (curApi.current?.k === placePage.k && placePage.k === tab) curApi.current.edit(cur); else { findInList(placePage.k, String(cur.title || cur.name || '')); if (placePage.k === 'plc') setPlcView('plc'); setTab(placePage.k as any); } }} />; })() : null}
   </>);
   // 📥 Import into the open tab (not Everything, which is every tab at once)
-  const TAB_NAMES: Record<string, string> = { plc: 'places', sport: 'sports areas', costudy: 'co-study places', sect: 'sectors / localities', bldg: 'office buildings', road: 'roads', soc: 'residentials', hotel: 'hotels', banq: 'banquet halls / resorts', pg: 'co-living spaces / PGs', school: 'schools', mall: 'malls', metro: 'metro stations', chowk: 'chowks', cowork: 'co-working spaces', room: 'rooms' };
+  const TAB_NAMES: Record<string, string> = { plc: 'places', sport: 'sports areas', costudy: 'co-study places', houses: 'residential houses', sect: 'sectors / localities', bldg: 'office buildings', road: 'roads', soc: 'residential societies', hotel: 'hotels', banq: 'banquet halls / resorts', pg: 'co-living spaces / PGs', school: 'schools', mall: 'malls', metro: 'metro stations', chowk: 'chowks', cowork: 'co-working spaces', room: 'rooms' };
   // 📊 each tab's analytics, of the rows its filters show
   const anView = { label: 'Analytics', ic: '📊', render: (rows: any[]) => <PlacesAnalytics k={tk} rows={rows} dist={tab === 'room' ? undefined : dist} noun={TAB_NAMES[tab] || 'places'} /> };
   // ⬇️ Export each tab (Excel, PDF, CSV, Google Sheets): Overview gives every place of every kind
-  const TAB_TITLES: Record<string, string> = { ov: 'Overview', sport: 'Sports', costudy: 'Co-study (Library)', plc: plcView === 'all' ? 'Everything' : 'Places', sect: sectSub ? 'Sub-localities' : 'Sector - Locality', bldg: 'Office buildings', road: 'Roads', soc: 'Residentials', hotel: 'Hotels', banq: 'Banquet halls - Resorts', pg: 'Co-living - PG', school: 'Schools', mall: 'Malls', metro: 'Metro stations', chowk: 'Chowks', cowork: 'Co-working', room: 'Rooms' };
+  const TAB_TITLES: Record<string, string> = { ov: 'Overview', sport: 'Sports', costudy: 'Co-study (Library)', houses: 'Residential Houses', plc: plcView === 'all' ? 'Everything' : 'Places', sect: sectSub ? 'Sub-localities' : 'Sector - Locality', bldg: 'Office buildings', road: 'Roads', soc: 'Residential Society', hotel: 'Hotels', banq: 'Banquet halls - Resorts', pg: 'Co-living - PG', school: 'Schools', mall: 'Malls', metro: 'Metro stations', chowk: 'Chowks', cowork: 'Co-working', room: 'Rooms' };
   const exportBtn = <ListExport key={`x-${tab}-${plcView}-${sectSub}`} title={`Places - ${TAB_TITLES[tab] || 'Places'}`} sheet={tab === 'ov' ? () => placesSheet(allRows, list, dist) : undefined} />;
   const importBar = <div className="lbar" style={{ justifyContent: 'flex-end', gap: 6, margin: '0 0 6px' }}>{tab === 'ov' || placeType || (tab === 'plc' && plcView === 'all') ? null : <PlacesImport key={tab} k={tab} label={TAB_NAMES[tab] || 'places'} />}{exportBtn}</div>;
   const tabOn = (k: string) => (k === 'subsect' ? tab === 'sect' && sectSub : k === 'sect' ? tab === 'sect' && !sectSub : tab === k);
   const tabs = (<>{pages}{distBar}
     <div className="sub" role="tablist" aria-label="Place categories">
-      {([['ov', '🗺️ Overview'], ['plc', `📍 Places (${list('plc').length})`], ['costudy', `📚 Co-study (Library) (${list('plc').filter(isCoStudyPlace).length})`], ['sport', `🏟️ Sports (${list('plc').filter(isSportsArea).length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['subsect', `↳ Sub-localities (${list('sect').filter((x: any) => x.parent).length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['banq', `🎉 Banquet halls / resorts (${list('banq').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['chowk', `🚦 Chowks (${list('chowk').length})`], ['cowork', `💻 Co-working (${list('cowork').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
+      {([['ov', '🗺️ Overview'], ['plc', `📍 Places (${list('plc').length})`], ['costudy', `📚 Co-study (Library) (${list('plc').filter(isCoStudyPlace).length})`], ['sport', `🏟️ Sports (${list('plc').filter(isSportsArea).length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['subsect', `↳ Sub-localities (${list('sect').filter((x: any) => x.parent).length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residential Society (${list('soc').length})`], ['houses', `🏠 Residential Houses (${list('plc').filter((r: any) => !r.arch && r.ptype === categoryTabs.houses?.type).length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['banq', `🎉 Banquet halls / resorts (${list('banq').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['chowk', `🚦 Chowks (${list('chowk').length})`], ['cowork', `💻 Co-working (${list('cowork').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
         <button key={k} role="tab" aria-selected={tabOn(k)} className={tabOn(k) ? 'on' : ''} onClick={() => { setSectSub(k === 'subsect'); setTab(k === 'subsect' ? 'sect' : k); }}>{l}</button>
       ))}
     </div>
@@ -2828,7 +3031,7 @@ export function Places() {
   if (tab === 'sect') return (<>{tabs}
     <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><AddManySectors /></div>
     <Crud k="sect" freeze pinnable filtersExtra={nearFilters} filter={nearOk} editInName noSubBox copyNames openInTable="Open its page" onOpen={(x) => setSectPage(x)} controller={(api) => { sectApi.current = api; }} ownView={[byDir((r) => sectLabel(r)), byMap((r) => sectLabel(r)), anView]} hideCols={['borders']} bulk={(rows, clear) => <BulkSet k={'sect'} rows={rows} onDone={clear} />} titleSuffix={(x) => (x.city ? <span className="mu" style={{ fontWeight: 400 }}> ({x.city})</span> : null)} customSorts={distSorts} tableHide={['notes', 'photo', 'pin']} onChange={parentCity} prepEdit={withKids} onAdded={(r) => { cityFromParent(r); syncKids(r); fillRegion('sect', r); void autoSectLoc(r); }} onEdited={(before, r) => { cityFromParent(r); syncKids(r); fillRegion('sect', r, before); void autoSectLoc(r); }} parentField="parent" childLabel="sub-locality" inheritFromParent={['city']} editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
-      extra={[distCol, dirCol, commentCol, bordersCol, { l: 'Residentials', ic: '🏡', cell: (s) => { const xs = socsIn(s); return xs.length ? <span title={xs.map((x: any) => x.name).join(', ')}>🏡 {xs.length} · <span className="mu">{xs.slice(0, 3).map((x: any) => x.name).join(', ')}{xs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Roads', ic: '🛣️', cell: (s) => { const rs = roadsIn(s); return rs.length ? <span title={rs.map((x: any) => x.name).join(', ')}>🛣️ {rs.length} · <span className="mu">{rs.slice(0, 3).map((x: any) => x.name).join(', ')}{rs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Office buildings', ic: '🏢', cell: (s) => { const b = inSect(s); return b.length ? <span title={b.map((x: any) => x.name).join(', ')}>🏢 {b.length} · <span className="mu">{b.slice(0, 3).map((x: any) => x.name).join(', ')}{b.length > 3 ? '…' : ''}</span></span> : <span className="mu">—</span>; } }]}
+      extra={[distCol, dirCol, commentCol, bordersCol, { l: 'Residential Societies', ic: '🏡', cell: (s) => { const xs = socsIn(s); return xs.length ? <span title={xs.map((x: any) => x.name).join(', ')}>🏡 {xs.length} · <span className="mu">{xs.slice(0, 3).map((x: any) => x.name).join(', ')}{xs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Roads', ic: '🛣️', cell: (s) => { const rs = roadsIn(s); return rs.length ? <span title={rs.map((x: any) => x.name).join(', ')}>🛣️ {rs.length} · <span className="mu">{rs.slice(0, 3).map((x: any) => x.name).join(', ')}{rs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Office buildings', ic: '🏢', cell: (s) => { const b = inSect(s); return b.length ? <span title={b.map((x: any) => x.name).join(', ')}>🏢 {b.length} · <span className="mu">{b.slice(0, 3).map((x: any) => x.name).join(', ')}{b.length > 3 ? '…' : ''}</span></span> : <span className="mu">—</span>; } }]}
       onDeleted={(s) => { list('sect').filter((x: any) => ([] as any[]).concat(x.borders || []).map(String).includes(String(s.id))).forEach((x: any) => patch('sect', x.id, { borders: ([] as any[]).concat(x.borders || []).map(String).filter((b) => b !== String(s.id)) })); inSect(s).forEach((b: any) => patch('bldg', b.id, { sect: sectsOf(b).filter((x) => x !== String(s.id)) })); socsIn(s).forEach((x: any) => patch('soc', x.id, { sect: '' })); (['hotel', 'pg', 'school', 'mall', 'metro', 'chowk', 'cowork'] as const).forEach((k) => list(k).filter((x: any) => String(x.sect) === String(s.id)).forEach((x: any) => patch(k, x.id, { sect: '' }))); roadsIn(s).forEach((r: any) => patch('road', r.id, { sects: ([] as any[]).concat(r.sects || []).filter((x: any) => String(x) !== String(s.id)) })); }} />
   </>);
   // 🏨 Hotels, 🛏️ Co-living / PG, 🏫 Schools: each with where it is, and a By sector view
@@ -2857,7 +3060,7 @@ export function Places() {
       ownView={[byDir((r) => r.name || ''), byMap((r) => r.name || ''), { label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k={tab} rows={rows} none="No sector" groupOf={(x) => { const s = list('sect').find((y: any) => String(y.id) === String(x.sect)); return s ? sectLabel(s) : ''; }} img={(x) => (x.photo ? <AttImg att={x.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">{ic}</span>)} onOpen={act.edit} /> }, anView]} />
   </>); }
   if (tab === 'soc') return (<>{tabs}
-    <Crud k="soc" freeze pinnable filtersExtra={nearFilters} controller={(api) => { curApi.current = { k: 'soc', edit: api.edit }; }} filter={nearOk} editInName copyNames tableHide={['notes']} bulk={(rows, clear) => <BulkSet k={'soc'} rows={rows} onDone={clear} />} onAdded={(r) => fillRegion('soc', r)} onEdited={(before, r) => fillRegion('soc', r, before)} customSorts={distSorts} extra={[distCol, dirCol, commentCol]} editable confirmDelete="residential" addLabel="Add residential" empty="No residentials yet: add one (a society, township or homes) and pick the sector / locality it's in."
+    <Crud k="soc" freeze pinnable filtersExtra={nearFilters} controller={(api) => { curApi.current = { k: 'soc', edit: api.edit }; }} filter={nearOk} editInName copyNames tableHide={['notes']} bulk={(rows, clear) => <BulkSet k={'soc'} rows={rows} onDone={clear} />} onAdded={(r) => fillRegion('soc', r)} onEdited={(before, r) => fillRegion('soc', r, before)} customSorts={distSorts} extra={[distCol, dirCol, commentCol]} editable confirmDelete="residential society" addLabel="Add residential society" empty="No residential societies yet. Add one and pick its sector or locality."
       ownView={[byDir((r) => r.name || ''), byMap((r) => r.name || ''), { label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="soc" rows={rows} none="No sector" groupOf={(x) => { const s = list('sect').find((y: any) => String(y.id) === String(x.sect)); return s ? sectLabel(s) : ''; }} img={(x) => (x.photo ? <AttImg att={x.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏡</span>)} onOpen={act.edit} /> }, anView]} />
   </>);
   if (tab === 'road') return (<>{tabs}
@@ -2879,8 +3082,8 @@ export function Places() {
     </div>
   );
   // Category tabs use the same place records and preselect their place type when adding.
-  if (placeType) return (<>{tabs}
-    <StatusList key={tab} k="plc" sections={[['Main', ['title', 'photo']], ['Location', ['loc', 'city', 'state', 'country', 'pin']], ['Other', ['__pics', 'notes']]]} freeze pinnable filtersExtra={nearFilters} only={(r) => (tab === 'sport' ? isSportsArea(r) : isCoStudyPlace(r)) && nearOk(r)} addDefaults={{ ptype: placeType }} editInName copyNames ownView={[byDir((r) => r.title || ''), byMap((r) => r.title || ''), anView]} tableHide={['notes', 'eclass']} bulkMore={(ticked) => <BulkSet k="plc" rows={ticked} />} customSorts={distSorts} label={tab === 'sport' ? 'Sports areas' : 'Co-study (Library)'} statuses={['Want to visit', 'Visited']} empty={tab === 'sport' ? 'No sports areas yet: add one, e.g. a cricket ground, turf or swimming pool.' : 'No co-study places yet. Add a library or study space.'} tabs={[['Visited', '✅ Visited'], ['Want to visit', '🎯 Want to visit']]} flagTab={['freq', '⭐ Frequently visited']} allFirst extra={[distCol, dirCol, commentCol, ...extra]} afterSave={locate} onOpen={setOpen} />
+  if (categoryTab) return (<>{tabs}
+    <StatusList key={tab} k="plc" sections={tab === 'houses' ? undefined : [['Main', ['title', 'photo']], ['Location', ['loc', 'city', 'state', 'country', 'pin']], ['Other', ['__pics', 'notes']]]} freeze pinnable filtersExtra={nearFilters} only={(r) => !r.arch && r.ptype === categoryTab.type && nearOk(r)} addDefaults={{ ptype: categoryTab.type }} editInName copyNames ownView={[byDir((r) => r.title || ''), byMap((r) => r.title || ''), anView]} tableHide={['notes', 'eclass']} bulkMore={(ticked) => <BulkSet k="plc" rows={ticked} />} customSorts={distSorts} label={categoryTab.label} statuses={['Want to visit', 'Visited']} empty={categoryTab.empty} tabs={[['Visited', '✅ Visited'], ['Want to visit', '🎯 Want to visit']]} flagTab={['freq', '⭐ Frequently visited']} allFirst extra={[distCol, dirCol, commentCol, ...extra]} afterSave={locate} onOpen={setOpen} />
     {open ? (
       <Popup title={<>📍 {open.title} · Time spent here</>} onClose={() => setOpen(null)}>
         <TimeSpent rows={timeAtPlace(list, open.id)} empty={`No time logged at ${open.title} yet. In the Time Tracker, pick it as the Place on an entry.`} />
@@ -3031,7 +3234,11 @@ export function LifeAreas() {
 
 /** Lists › Quotes: quotes you like; a new name under "Said by" is added to Not Met people. */
 export function Quotes() {
-  const { list } = useStore();
+  const { list, readOnly } = useStore();
+  const [journalQuote, setJournalQuote] = useState<any>(null);
+  const journalAction = (q: any) => readOnly || !String(q.quote || '').trim() ? null : (
+    <button type="button" className="x" title="Assign quote of the day" aria-label="Assign quote of the day" onClick={() => setJournalQuote(q)}>📓</button>
+  );
   const toPerson = useNotMet()('Author', 'author');
   // ❝ the Quote view: each quote set in large type between curly quotes, signed "~ name"
   const quoteView = {
@@ -3051,6 +3258,7 @@ export function Quotes() {
               {q.fav ? <span title="Favourite">⭐</span> : null}
               {q.cat ? <span className="tag">{prodLabel(list(PROD_CATS_KEY), q.cat)}</span> : null}
               <span className="ract">
+                {journalAction(q)}
                 <button type="button" className="x" title="Edit" onClick={() => act.edit(q)}>✏️</button>
                 <button type="button" className="x" title="Delete" onClick={() => act.remove(q)}>✕</button>
               </span>
@@ -3069,7 +3277,8 @@ export function Quotes() {
         <button role="tab" aria-selected={!fav} className={!fav ? 'on' : ''} onClick={() => setFav(false)}>💬 All ({qs.length})</button>
         <button role="tab" aria-selected={fav} className={fav ? 'on' : ''} onClick={() => setFav(true)}>⭐ Favourites ({qs.filter((q: any) => q.fav).length})</button>
       </div>
-      <Crud key={fav ? 'fav' : 'all'} k="qt" empty={fav ? 'No favourite quotes yet — tick ⭐ Favourite? on one.' : 'No quotes yet — add one that stayed with you.'} editable confirmDelete="quote" ownView={quoteView} filter={fav ? (q) => !!q.fav : undefined} defaults={fav ? { fav: 'on' } : undefined} onAdded={toPerson} onEdited={(_, r) => toPerson(r)} />
+      <Crud key={fav ? 'fav' : 'all'} k="qt" empty={fav ? 'No favourite quotes yet — tick ⭐ Favourite? on one.' : 'No quotes yet — add one that stayed with you.'} editable confirmDelete="quote" ownView={quoteView} rowAct={journalAction} filter={fav ? (q) => !!q.fav : undefined} defaults={fav ? { fav: 'on' } : undefined} onAdded={toPerson} onEdited={(_, r) => toPerson(r)} />
+      {journalQuote ? <JournalDayAssignment kind="quote" item={journalQuote} onClose={() => setJournalQuote(null)} /> : null}
     </>
   );
 }
@@ -3482,11 +3691,15 @@ export function VendorDirectory({ role, business, government = false, chooseType
   const [openOrganizationForm, setOpenOrganizationForm] = useState<((defaults: Record<string, string>) => void) | null>(null);
   // 💻 a vendor that's also a software is listed in Software too (its own row there, kept in step); unticked, that row goes
   const swVendor = async (v: any) => {
-    const same = (x: any) => String(x.name || '').trim().toLowerCase() === String(v.name || '').trim().toLowerCase();
-    // its own row, or (the first time) one already in Software by that name
-    const sw = list('sw').find((x: any) => String(x.fromVen || '') === String(v.id)) || (v.isSw ? list('sw').find((x: any) => !x.fromVen && same(x)) : undefined);
+    const software = list('sw');
+    const organizations = list('ven');
+    const linked = software.find((row: any) => String(row.fromVen || '') === String(v.id));
+    const available = software.filter((row: any) => !row.fromVen);
+    const sw = linked || (v.isSw ? matchingSoftware(available, organizations, v.name, v.name)
+      || matchingSoftware(available, organizations, v.name, '') : undefined);
     // unticked: a row it made goes; one that was already in Software just stops following it
     if (!v.isSw) { if (sw?.venMade) { await copyAtt(null, `sw-${sw.id}-photo`, sw.photo); del('sw', sw.id); } else if (sw) patch('sw', sw.id, { fromVen: '', isVen: false }); return; }
+    if (matchingSoftware(software, organizations, v.name, v.name, sw?.id)) return;
     const id = sw ? sw.id : Date.now() + 2;
     const plat = [].concat(v.plat || []);
     const row = { name: v.name, vendor: v.name, plat, share: v.share || 'Personal', biz: bizIds(v), ...(v.web && plat.includes('Web application' as never) && !sw?.wurl ? { wurl: v.web } : {}), ...(v.logo || !sw ? { photo: await copyAtt(v.logo, `sw-${id}-photo`, sw?.photo) } : {}), fromVen: v.id };

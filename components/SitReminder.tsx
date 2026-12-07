@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { releasePopup, takePopup } from '@/lib/popupTurn';
-import { dndOn } from '@/lib/dnd';
+import { remindersQuiet } from '@/lib/dnd';
 import { useStore } from '@/lib/store';
 
 /*
@@ -43,7 +43,7 @@ export function SitReminder() {
       if (live.current.run) mark(); // a running timer: you're working
       const start = read(SIT_START), last = read(SIT_LAST);
       if (now - last >= BREAK_MS) return; // away: already a break
-      if (dndOn(live.current.prof)) return;
+      if (remindersQuiet(live.current.prof, live.current.run)) return;
       if (sitDue(start, now, every, snooze.current) && takePopup('sit')) {
         setOpen(true);
         if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {

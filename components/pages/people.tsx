@@ -1,19 +1,21 @@
 'use client';
 import { contactLeadBoardView } from '../LeadBoard';
 import { Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { VendorDirectory } from './lists';
+import { NotesTemplates, VendorDirectory } from './lists';
 import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
 import { BIZ_CATS_KEY, bizIds, C, type Field, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz, delegIds } from '@/lib/config';
-import { cm, daysUntilAnnual, fmtDate, ld, money, today, ym } from '@/lib/util';
+import { cm, daysUntilAnnual, fmtDate, fmtTime, ld, money, today, weekDays, weekPos, ym } from '@/lib/util';
 import { Card, ChartModeToggle, CopyBtn, Empty, FullView, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { GroupedCards, LinkText, AttImg, Avatar, Crud, Hint, isUrl, readFileField, setFieldValue, SearchPick, RichText, fieldVal, exportCell, fieldApplies } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
 import { syncBackLinks } from '@/lib/backlinks';
 import { FOLLOW_EVERY, followDue } from '@/lib/today';
 import { fmtDur, timeWith, TimeSpent, totalMins } from './timer';
-import { activeHabits } from './planner';
+import { activeHabits, cleanHtml, runTool, stampOnAt, TOOLBAR } from './planner';
+import { notesFromTemplate } from '@/lib/notesTemplate';
 import { useScope } from '@/lib/scope';
+import { nameKey } from '@/lib/categories';
 
 type TeamStatus = 'Active' | 'Applicant' | 'Left';
 const inTeamStatus = (c: any, status?: TeamStatus) => !status || (c.teamStatus || 'Active') === status;
@@ -23,10 +25,14 @@ const titleCase = (s: string) => s.trim().toLowerCase().replace(/\b\w/g, (m) => 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** Twelve columns in calendar order (one hue); the busiest month is labelled, hover any month for its count. */
-function MonthCols({ title, months, unit }: { title: string; months: number[]; unit: [string, string] }) {
+function MonthCols({ title, months, unit, currentMonth = new Date().getMonth() }: {
+  title: string;
+  months: number[];
+  unit: [string, string];
+  currentMonth?: number;
+}) {
   const top = Math.max(...months, 1), total = months.reduce((a, b) => a + b, 0);
   const peak = months.indexOf(Math.max(...months));
-  const cur = new Date().getMonth();
   return (
     <Card title={title}>
       {total ? (
@@ -34,7 +40,7 @@ function MonthCols({ title, months, unit }: { title: string; months: number[]; u
           {months.map((n, i) => {
             const tip = `${MONTHS[i]}: ${n} ${unit[n === 1 ? 0 : 1]}`;
             return (
-              <div className={'col' + (i === cur ? ' cur' : '')} key={i} title={tip} tabIndex={0} aria-label={tip}>
+              <div className={'col' + (i === currentMonth ? ' cur' : '')} key={i} title={tip} tabIndex={0} aria-label={tip}>
                 <span className="cv">{i === peak && n ? n : ''}</span>
                 <span className="cbar"><i style={{ height: `${(n / top) * 100}%`, opacity: n ? undefined : 0 }} /></span>
                 <span className="cl">{MONTHS[i]}</span>
@@ -338,6 +344,83 @@ export function Ledger({ contact, onClose, vendor, noComments }: { contact: any;
   );
 }
 
+const PERSON_TEMPLATES = { con: 'contactNoteTemplates', nm: 'figureNoteTemplates' } as const;
+const DEFAULT_PERSON_NOTES = '<h3>Name</h3><p><br></p><h3>Notes</h3><p><br></p>';
+
+function PersonNoteTemplates({ collection }: { collection: keyof typeof PERSON_TEMPLATES }) {
+  return <NotesTemplates collection={collection} templateCollection={PERSON_TEMPLATES[collection]} templateField="notesTemplate"
+    title={collection === 'con' ? '📄 Contact notes templates' : '📄 Figure notes templates'}
+    description="Create reusable sections for your notes. If the template includes a Name heading, the person’s name fills in automatically."
+    builtIn={DEFAULT_PERSON_NOTES} />;
+}
+
+function PersonNotes({ collection, person, startEditing = false }: {
+  collection: keyof typeof PERSON_TEMPLATES;
+  person: { id: number; name?: string; notesHtml?: string; notesTemplate?: string };
+  startEditing?: boolean;
+}) {
+  const { list, patch, readOnly } = useStore();
+  const current = list(collection).find((row) => String(row.id) === String(person.id)) || person;
+  const templates = list(PERSON_TEMPLATES[collection]);
+  const defaultTemplate = templates.find((template) => template.def) || templates[0];
+  const assigned = current.notesTemplate === 'built-in' ? undefined
+    : templates.find((template) => String(template.id) === String(current.notesTemplate)) || defaultTemplate;
+  const [editing, setEditing] = useState(startEditing && !readOnly);
+  const [picked, setPicked] = useState(() => String(assigned?.id ?? ''));
+  const [applied, setApplied] = useState(picked);
+  const editor = useRef<HTMLDivElement>(null);
+  const fromTemplate = (id: string) => {
+    const template = templates.find((item) => String(item.id) === id);
+    return cleanHtml(notesFromTemplate({ name: String(current.name || '') }, template?.html || DEFAULT_PERSON_NOTES));
+  };
+  const saved = cleanHtml(current.notesHtml || '');
+  return (
+    <section className="person-notes">
+      <h3>📄 Notes sheet</h3>
+      {editing && !readOnly ? <>
+        <div className="tb">
+          {TOOLBAR.map(([command, label, title, arg]) => <button key={title} type="button" className="tbb"
+            aria-label={title} data-tip={title} onMouseDown={(event) => { event.preventDefault(); runTool(command, arg); }}>{label}</button>)}
+        </div>
+        <div className="ed rt" role="textbox" aria-label="Notes sheet" aria-multiline="true" contentEditable suppressContentEditableWarning
+          ref={(element) => {
+            editor.current = element;
+            if (element && !element.dataset.init) {
+              element.dataset.init = '1';
+              element.innerHTML = current.notesHtml === undefined ? fromTemplate(applied) : saved;
+            }
+          }}
+          onKeyDown={(event) => { if (editor.current) stampOnAt(event, editor.current); }} />
+        <div className="modal-act">
+          <select aria-label="Notes template" value={picked} onChange={(event) => setPicked(event.target.value)} style={{ width: 'auto' }}>
+            <option value="">Built-in template</option>
+            {templates.map((template) => <option key={template.id} value={String(template.id)}>{template.def ? '⭐ ' : ''}{template.name}</option>)}
+          </select>
+          <button type="button" className="fclear" onClick={() => {
+            if (!editor.current) return;
+            editor.current.innerHTML = fromTemplate(picked);
+            setApplied(picked);
+          }}>Apply template</button>
+          <button type="button" className="fclear" onClick={() => setEditing(false)}>Cancel</button>
+          <button type="button" className="btn" onClick={() => {
+            if (!editor.current) return;
+            patch(collection, current.id, { notesHtml: cleanHtml(editor.current.innerHTML), notesTemplate: applied || 'built-in', edited: new Date().toISOString() });
+            setEditing(false);
+          }}>Save notes</button>
+        </div>
+      </> : <>
+        {saved ? <div className="rt" dangerouslySetInnerHTML={{ __html: saved }} /> : null}
+        {!readOnly ? <button type="button" className="fclear" onClick={() => {
+          const template = String(assigned?.id ?? '');
+          setPicked(template);
+          setApplied(template);
+          setEditing(true);
+        }}>{saved ? '✏️ Edit notes sheet' : '＋ Add notes sheet'}</button> : null}
+      </>}
+    </section>
+  );
+}
+
 /** 👤 A contact's own page (click a contact): photo, every filled-in detail, notes, 📒 ledger & time, and 💬 comments. */
 export function ContactPage({ contact, onClose, onEdit }: { contact: any; onClose: () => void; onEdit?: () => void }) {
   const { list } = useStore();
@@ -364,6 +447,7 @@ export function ContactPage({ contact, onClose, onEdit }: { contact: any; onClos
         <SocialLinks r={c} />
         {facts.length ? <dl className="kv">{facts.map(([f, v]) => <div key={f.n}><dt>{f.ic} {f.l}</dt><dd>{v}</dd></div>)}</dl> : <p className="mu">No details yet: ✏️ Edit to add some.</p>}
         {c.notes ? <section><h3>🗒️ Notes</h3><RichText text={String(c.notes)} /></section> : null}
+        <PersonNotes key={c.id} collection="con" person={c} />
         <div><button type="button" className="fclear" onClick={() => setLedger(true)}>📒 Ledger & time together</button></div>
         <Comments k="con" id={c.id} name={name} />
       </div>
@@ -450,7 +534,8 @@ export function AllContacts() {
 }
 
 export function NotMet() {
-  const { list, setKey, patch } = useStore();
+  const { list, setKey, patch, readOnly } = useStore();
+  const [notesPerson, setNotesPerson] = useState<any>(null);
   const people = list('nm');
   const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
   const WORKS: [string, string, string][] = [['bk', 'author', '📖'], ['mv', 'dir', '🎬'], ['dcm', 'dir', '📽️'], ['mus', 'artist', '🎵'], ['crs', 'inst', '🎓'], ['video', 'creator', '▶️'], ['pod', 'host', '🎙️'], ['blog', 'author', '📰']];
@@ -491,6 +576,7 @@ export function NotMet() {
   return (
     <Tabbed
       label="⭐ Figures"
+      more={readOnly ? undefined : [['📄 Templates', <PersonNoteTemplates collection="nm" />]]}
       analytics={
         <Stats>
           <Stat l="🌟 People" v={people.length} />
@@ -511,6 +597,8 @@ export function NotMet() {
             empty="No one here yet — add a favourite author, director or artist."
             editable
             confirmDelete="person"
+            rowAct={(person) => !readOnly || person.notesHtml ? <button type="button" className="fclear"
+              aria-label={`Notes for ${person.name}`} onClick={(event) => { event.stopPropagation(); setNotesPerson(person); }}>📄 Notes</button> : null}
             onAdded={credit}
             onEdited={(_, p) => credit(p)}
             extra={[SOCIAL_COL('nm'), {
@@ -518,6 +606,9 @@ export function NotMet() {
               cell: (p) => { const w = works(p); return w.length ? <>{w.slice(0, 6).map((x) => <div key={x.id}>{x.i} {x.t}</div>)}{w.length > 6 ? <small className="mu">+{w.length - 6} more</small> : null}</> : null; },
             }]}
           />
+          {notesPerson ? <Popup title={`📄 Notes · ${notesPerson.name}`} onClose={() => setNotesPerson(null)} expandable>
+            <PersonNotes key={notesPerson.id} collection="nm" person={notesPerson} startEditing={!notesPerson.notesHtml} />
+          </Popup> : null}
         </>
       }
     />
@@ -1280,7 +1371,7 @@ export function Attendance({ biz }: { biz: string }) {
 
 export function Contacts({ teamOnly = false, designationOnly = false, organizationRole }: { teamOnly?: boolean; designationOnly?: boolean; organizationRole?: 'All' | 'Lead' | 'Customer' }) {
   const scope = useScope();
-  const { S, list, add, patch, del } = useStore();
+  const { S, list, add, patch, del, readOnly } = useStore();
   const [ledger, setLedger] = useState<any>(null);
   const conPage = useContactPage();
   const [showArch, setShowArchState] = useState(false);
@@ -1599,15 +1690,159 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
         />
       )] as [string, ReactNode]),
         ['🙏 Grateful', <GratefulContacts key="grateful" />],
+        ...(!readOnly ? [['📄 Templates', <PersonNoteTemplates collection="con" />] as [string, ReactNode]] : []),
       ]}
     />
+  );
+}
+
+type PeopleInteraction = { id: number | string; date: string; person: string; time?: string; notes?: string };
+
+const interactionDay = (date: string) => /^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|[T ])/.exec(date)?.[1] ?? '';
+
+function PeopleLoggerCalendar({ rows, onEdit, onAdd }: {
+  rows: PeopleInteraction[];
+  onEdit: (row: PeopleInteraction) => void;
+  onAdd: (defaults: Record<string, string>) => void;
+}) {
+  const [pickedDate, setDate] = useState<string | null>(null);
+  const currentDay = today();
+  const byDate = new Map<string, PeopleInteraction[]>();
+  const latestByMonth = new Map<string, string>();
+  let latest = '';
+  for (const row of rows) {
+    const day = interactionDay(row.date);
+    if (!day) continue;
+    const month = day.slice(0, 7);
+    if (day > (latestByMonth.get(month) || '')) latestByMonth.set(month, day);
+    if (day > latest) latest = day;
+    const entries = byDate.get(day) || [];
+    entries.push(row);
+    byDate.set(day, entries);
+  }
+  const date = pickedDate ?? (byDate.has(currentDay) ? currentDay : latestByMonth.get(currentDay.slice(0, 7)) || latest || currentDay);
+  const month = date.slice(0, 7);
+  const first = new Date(month + '-01T12:00');
+  const year = first.getFullYear(), index = first.getMonth();
+  const days = new Date(year, index + 1, 0).getDate();
+  const selected = [...(byDate.get(date) || [])].sort((a, b) => (a.time || '24:00').localeCompare(b.time || '24:00'));
+  const openMonth = (month: string) => setDate(latestByMonth.get(month) || month + '-01');
+  const move = (delta: number) => openMonth(ld(new Date(year, index + delta, 1, 12)).slice(0, 7));
+
+  return (
+    <>
+      <section className="card finance-calendar" aria-label="People logger calendar">
+        <div className="cn">
+          <button type="button" className="fclear" aria-label="Previous month" onClick={() => move(-1)}>‹</button>
+          <input type="month" aria-label="Interaction month" value={month} onChange={(e) => { if (e.target.value) openMonth(e.target.value); }} />
+          <button type="button" className="fclear" aria-label="Next month" onClick={() => move(1)}>›</button>
+          <button type="button" className="fclear" onClick={() => setDate(today())}>Today</button>
+        </div>
+        <div className="finance-calendar-grid">
+          {weekDays().map((day) => <div key={day} className="finance-calendar-weekday">{day.slice(0, 3)}</div>)}
+          {Array.from({ length: weekPos(first) }, (_, i) => <div key={i} aria-hidden="true" />)}
+          {Array.from({ length: days }, (_, i) => {
+            const day = `${month}-${String(i + 1).padStart(2, '0')}`;
+            const entries = byDate.get(day) || [];
+            const count = entries.length;
+            return (
+              <button type="button" key={day} className={`finance-calendar-day${count ? ' has-total' : ''}${day === currentDay ? ' is-today' : ''}`} data-past={day < currentDay || undefined}
+                aria-label={`${fmtDate(day)}, ${count} interaction${count === 1 ? '' : 's'}`} aria-pressed={day === date}
+                title={entries.map((row) => row.person).join('\n') || undefined}
+                style={day === date ? { background: 'var(--acs)', borderColor: 'var(--ac)' } : undefined} onClick={() => setDate(day)}>
+                <time dateTime={day}>{i + 1}</time>
+                {entries.slice(0, 2).map((row) => (
+                  <span key={row.id} style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.person}</span>
+                ))}
+                {count > 2 ? <span>+${count - 2} more</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      <Card title={fmtDate(date)}>
+        <button type="button" className="btn" onClick={() => onAdd({ date })}>＋ Log an interaction on this date</button>
+        {selected.length ? selected.map((row) => (
+          <div className="row" key={row.id}>
+            <div>
+              <button type="button" className="lk" onClick={() => onEdit(row)}>{row.person}</button>
+              {row.notes ? <div className="mu">{row.notes}</div> : null}
+            </div>
+            {row.time ? <span className="mu">{fmtTime(row.time)}</span> : null}
+          </div>
+        )) : <p className="mu">No interactions on this date.</p>}
+      </Card>
+    </>
+  );
+}
+
+function PeopleLoggerAnalytics({ rows }: { rows: PeopleInteraction[] }) {
+  const now = today();
+  const currentYear = now.slice(0, 4);
+  const dated = rows.flatMap((row) => {
+    const date = interactionDay(row.date);
+    return date ? [{ ...row, date }] : [];
+  });
+  const loggedYears = [...new Set(dated.map((row) => row.date.slice(0, 4)))].sort().reverse();
+  const years = [...new Set([currentYear, ...loggedYears])].sort().reverse();
+  const [selectedYear, setSelectedYear] = useState('');
+  const year = years.includes(selectedYear) ? selectedYear : loggedYears.includes(currentYear) ? currentYear : loggedYears[0] ?? currentYear;
+  const months = Array<number>(12).fill(0);
+  const days = new Set<string>();
+  const people = new Map<string, { name: string; count: number; last: string }>();
+  let total = 0;
+  for (const row of dated) {
+    if (!row.date.startsWith(year + '-')) continue;
+    total++;
+    months[Number(row.date.slice(5, 7)) - 1]++;
+    days.add(row.date);
+    const key = nameKey(row.person);
+    if (!key) continue;
+    const previous = people.get(key);
+    if (previous) {
+      previous.count++;
+      if (row.date > previous.last) previous.last = row.date;
+    } else people.set(key, { name: row.person.trim(), count: 1, last: row.date });
+  }
+  const ranked = [...people.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+  return (
+    <section aria-label="People logger analytics">
+      <div className="cn">
+        <label>Year <select value={year} onChange={(event) => setSelectedYear(event.target.value)}>
+          {years.map((option) => <option key={option}>{option}</option>)}
+        </select></label>
+      </div>
+      <Stats>
+        <Stat l="Interactions logged" v={total} />
+        <Stat l="People logged" v={people.size} />
+        <Stat l="Days with interactions" v={days.size} />
+      </Stats>
+      {total > 0 ? <>
+        <MonthCols title="Interactions by month" months={months} unit={['interaction', 'interactions']} currentMonth={year === currentYear ? Number(now.slice(5, 7)) - 1 : -1} />
+        {ranked.length ? <Card title="Most logged people">
+          <div className="tw">
+            <table aria-label="Interactions by person">
+              <thead><tr><th scope="col">Person</th><th scope="col">Interactions</th><th scope="col">Last interaction</th></tr></thead>
+              <tbody>{ranked.map((person) => (
+                <tr key={nameKey(person.name)}><th scope="row">{person.name}</th><td>{person.count}</td><td>{fmtDate(person.last)}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </Card> : null}
+      </> : <Empty>No interactions logged in {year}.</Empty>}
+    </section>
   );
 }
 
 export function PeopleLogger() {
   return (
     <Crud k="peopleLog" editable dayBreak="date" confirmDelete="interaction"
-      addLabel="Log an interaction" empty="No interactions logged yet." tableOrder={['person', 'date', 'time', 'notes']} />
+      addLabel="Log an interaction" empty="No interactions logged yet." tableOrder={['person', 'date', 'time', 'notes']}
+      ownView={[
+        { label: 'Calendar', ic: '📅', showEmpty: true, render: (rows, act) => <PeopleLoggerCalendar rows={rows} onEdit={act.edit} onAdd={act.add} /> },
+        { label: 'Analytics', ic: '📊', showEmpty: true, render: (rows) => <PeopleLoggerAnalytics rows={rows} /> },
+      ]} />
   );
 }
 

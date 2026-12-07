@@ -1,11 +1,14 @@
 'use client';
+import { incomeDebtDetails, newIncomeDebt, tracksIncomeDebt } from '@/lib/incomeDebts';
 import { debtBalance, debtDeadlineStatus, debtName } from '@/lib/debts';
+import { activityNamed, actLists } from '@/lib/activityList';
 import { budgetEmi, budgetEmiAmount, budgetEmiTotalAmount, budgetPayType, emiCount } from '@/lib/budgetEmi';
 import { expenseGstRate, gstAmounts } from '@/lib/expenseGst';
 import { expensePhoto } from '@/lib/expensePhoto';
 import { serviceMode } from '@/lib/serviceMode';
 import { budgetAreaChanges } from '@/lib/budgetAreaSync';
 import { expHead } from '@/lib/accounts';
+import { sheetToPDF, toCSV } from '@/lib/export';
 import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { CASH, transferCash, transferDeltas } from '@/lib/transfers';
 import { TxCurve } from '../TxCurve';
@@ -30,7 +33,7 @@ import { SalesForecast } from '../SalesForecast';
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { sizeText, cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekDays, weekPos, weekStartOf } from '@/lib/util';
 import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, FullView, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
-import { LinkText, AttImg, GroupedCards, RichText, Swatch, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
+import { LinkText, AttImg, GroupedCards, RichText, Swatch, chipValues, copyAtt, Crud, findInList, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 import { bothLim, budPrice, variableLim } from '@/lib/budprice';
@@ -186,52 +189,181 @@ function GoalBreakdown({ goalKey, title, ask }: { goalKey: string; title: string
 }
 
 const OVERVIEW_PERIODS: [string, string][] = [['today', 'Today'], ['yday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['year', 'This year'], ['last', 'Last month']];
+
+type FinanceDetail = { label: string; date?: string; note?: string; amount: number };
+type FinanceSection = { title: string; rows: FinanceDetail[] };
+type FinanceCard = {
+  label: string;
+  amount: number;
+  color?: string;
+  subtitle?: string;
+  period?: boolean;
+  details: () => FinanceSection[];
+};
+
+function cashActivity(list: (key: string) => any[]) {
+  const isCash = (row: any) => row.pay === 'Cash';
+  const income = list('inc').filter(isCash);
+  const expenses = list('exp').filter(isCash);
+  const refunds = list('rfd').filter(isCash);
+  const transfers = list('xfer').filter((row) => transferCash([row]) !== 0);
+  const adjustments = list('cashAdjustments');
+  const balance = sumOf(income, 'amt') - sumOf(expenses, 'amt') - sumOf(refunds, 'amt') + transferCash(transfers) + sumOf(adjustments, 'amt');
+  const saved = sumOf(list('sav'), 'saved', (row) => row.bank === CASH);
+  return { income, expenses, refunds, transfers, adjustments, balance, saved };
+}
+
+export function CashPage() {
+  const { list: all, add, readOnly } = useStore();
+  const [balanceInput, setBalanceInput] = useState<string | null>(null);
+  const scope = useScope();
+  const side: Side = scope === 'all' ? '*' : scope;
+  const { income, expenses, refunds, transfers, adjustments, balance, saved } = cashActivity((key) => all(key).filter((row) => onSide(row, side)));
+  const newBalance = Number(balanceInput);
+  const validBalance = balanceInput !== null && balanceInput.trim() !== '' && Number.isFinite(newBalance)
+    && newBalance >= 0 && Number.isSafeInteger(Math.round(newBalance * 100));
+  const transactions = [
+    ...adjustments.map((row) => ({ key: `adjustment:${row.id}`, date: row.date, type: 'Balance adjustment', detail: '', amount: +row.amt || 0 })),
+    ...income.map((row) => ({ key: `inc:${row.id}`, date: row.date, type: 'Money in', detail: row.notes || receivedFromName(all, row.con) || row.type, amount: +row.amt || 0 })),
+    ...expenses.map((row) => ({ key: `exp:${row.id}`, date: row.date, type: 'Expense', detail: row.desc || row.merch || row.cat, amount: -(+row.amt || 0) })),
+    ...refunds.map((row) => ({ key: `rfd:${row.id}`, date: row.date, type: 'Refund given', detail: row.notes || receivedFromName(all, row.con), amount: -(+row.amt || 0) })),
+    ...transfers.map((row) => {
+      const amount = transferCash([row]);
+      return { key: `xfer:${row.id}`, date: row.date, type: amount > 0 ? 'Cash withdrawal' : 'Cash deposit', detail: row.notes, amount };
+    }),
+  ].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const cashIn = transactions.reduce((sum, row) => sum + Math.max(0, row.amount), 0);
+  const cashOut = transactions.reduce((sum, row) => sum + Math.max(0, -row.amount), 0);
+  return <>
+    <Stats>
+      <Stat l="💵 Cash in hand" v={moneyFine(balance)} c={balance < 0 ? 'var(--rd)' : undefined} />
+      <Stat l="Cash in" v={moneyFine(cashIn)} />
+      <Stat l="Cash out" v={moneyFine(cashOut)} />
+      <Stat l="Cash set aside as savings" v={moneyFine(saved)} s="Included in cash in hand" />
+    </Stats>
+    {!readOnly && <button type="button" className="fclear" onClick={() => setBalanceInput(balance.toFixed(2))}>Change cash balance</button>}
+    {!readOnly && balanceInput !== null && <Popup title="Change cash balance" onClose={() => setBalanceInput(null)}>
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        if (!validBalance) return;
+        const amount = (Math.round(newBalance * 100) - Math.round(balance * 100)) / 100;
+        if (amount !== 0) add('cashAdjustments', {
+          id: crypto.randomUUID(), date: today(), amt: amount, ...sideDefaults(side),
+        });
+        setBalanceInput(null);
+      }}>
+        <label>Cash in hand <input type="number" min="0" step="0.01" required value={balanceInput}
+          onChange={(event) => setBalanceInput(event.target.value)} /></label>
+        <button type="submit" className="btn" disabled={!validBalance}>Save balance</button>
+      </form>
+    </Popup>}
+    <Card title="Cash activity">
+      {transactions.length ? <div className="tw">
+        <table>
+          <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Details</th><th scope="col">Cash in</th><th scope="col">Cash out</th></tr></thead>
+          <tbody>{transactions.map((row) => <tr key={row.key}>
+            <td>{row.date ? fmtDate(row.date) : '—'}</td>
+            <td>{row.type}</td>
+            <td>{row.detail || '—'}</td>
+            <td>{row.amount > 0 ? moneyFine(row.amount) : ''}</td>
+            <td>{row.amount < 0 ? moneyFine(-row.amount) : ''}</td>
+          </tr>)}</tbody>
+        </table>
+      </div> : <Empty>No cash transactions recorded.</Empty>}
+    </Card>
+  </>;
+}
+
 export function FinOverview() {
   const { list: all } = useStore();
-  // follows the switch at the top: 🗂️ All, 👤 Personal or 💼 Work (what's marked Both counts on each side)
   const scope = useScope();
   const side: Side = scope === 'all' ? '*' : scope;
   const list = (k: string): any[] => all(k).filter((r: any) => onSide(r, side));
-  // the period the money in and out below cover
   const [per, setPer] = useState('month');
+  const [selected, setSelected] = useState<string | null>(null);
   const [from, to] = periodRange(per), perLabel = OVERVIEW_PERIODS.find(([k]) => k === per)![1].toLowerCase();
   const inPer = (r: any) => String(r.date || '') >= from && String(r.date || '') <= to;
-  const inc = sumOf(list('inc'), 'amt', inPer);
-  // ↩️ refunds given (Money Out) come off earnings and savings; they aren't expenses
-  const refunds = sumOf(list('rfd'), 'amt', inPer);
-  const earnings = sumOf(list('inc'), 'amt', (r) => inPer(r) && r.type === 'Earning') - refunds;
-  const exp = sumOf(list('exp'), 'amt', inPer);
+  const income = list('inc'), expenses = list('exp'), refundRows = list('rfd');
+  const periodIncome = income.filter(inPer), periodExpenses = expenses.filter(inPer), periodRefunds = refundRows.filter(inPer);
+  const earned = periodIncome.filter((r) => r.type === 'Earning');
+  const inc = sumOf(periodIncome, 'amt'), exp = sumOf(periodExpenses, 'amt'), refunds = sumOf(periodRefunds, 'amt');
+  const earnings = sumOf(earned, 'amt') - refunds;
   const saved = inc - exp - refunds;
-  const assets = sumOf(list('inv'), 'val');
-  const debts = list('debt');
-  const owed = sumOf(debts.filter((r: any) => !r.direction || r.direction === 'Owed'), 'bal');
-  const lent = sumOf(debts.filter((r: any) => r.direction === 'Lent'), 'bal');
-  const bank = sumOf(list('bank'), 'bal');
-  // cash in hand: everything received in cash minus everything paid in cash (Payment method = Cash)
-  const cash = sumOf(list('inc'), 'amt', (r) => r.pay === 'Cash') - sumOf(list('exp'), 'amt', (r) => r.pay === 'Cash') - sumOf(list('rfd'), 'amt', (r) => r.pay === 'Cash') + transferCash(list('xfer'));
-  const cashSaved = sumOf(list('sav'), 'saved', (r) => r.bank === 'cash');
+  const investments = list('inv'), accounts = list('bank'), debts = list('debt');
+  const owedRows = debts.filter((r) => !r.direction || r.direction === 'Owed');
+  const lentRows = debts.filter((r) => r.direction === 'Lent');
+  const assets = sumOf(investments, 'val'), bank = sumOf(accounts, 'bal');
+  const owed = sumOf(owedRows, 'bal'), lent = sumOf(lentRows, 'bal');
+  const { income: cashIncome, expenses: cashExpenses, refunds: cashRefunds, transfers: cashTransfers, adjustments: cashAdjustments, balance: cash, saved: cashSaved } = cashActivity(list);
+  const netWorth = assets + bank + Math.max(0, cash) + lent - owed;
+
+  const summary = (...items: [string, number][]): FinanceSection => ({
+    title: 'Breakdown', rows: items.map(([label, amount]) => ({ label, amount })),
+  });
+  const transactions = (title: string, rows: any[], describe: (row: any) => string, sign = 1): FinanceSection => ({
+    title, rows: rows.map((r) => ({ label: describe(r), date: r.date, amount: sign * (+r.amt || 0) })),
+  });
+  const incomeDetails = (rows: any[], title = 'Money in') => transactions(title, rows, (r) => r.notes || receivedFromName(all, r.con) || r.type || 'Money in');
+  const expenseDetails = (rows: any[], sign = 1) => transactions('Expenses', rows, (r) => r.desc || r.merch || r.cat || 'Expense', sign);
+  const refundDetails = (rows: any[]) => transactions('Refunds given', rows, (r) => r.notes || receivedFromName(all, r.con) || 'Refund', -1);
+  const debtDetails = (title: string, rows: any[], sign = 1): FinanceSection => ({
+    title, rows: rows.map((r) => ({ label: r.name || debtName(r, all('con')), date: r.date, note: r.due ? `Due ${fmtDate(r.due)}` : undefined, amount: sign * (+r.bal || 0) })),
+  });
+
+  const cards: Record<string, FinanceCard> = {
+    income: { label: `💰 Money In (${perLabel})`, amount: inc, color: 'var(--ac)', period: true, details: () => [incomeDetails(periodIncome)] },
+    earnings: { label: `📈 Earnings (${perLabel})`, amount: earnings, color: 'var(--ac)', subtitle: refunds ? `after ${money(refunds)} refunded` : undefined, period: true,
+      details: () => [incomeDetails(earned, 'Earnings received'), refundDetails(periodRefunds)] },
+    expenses: { label: `💸 Expenses (${perLabel})`, amount: exp, color: 'var(--rd)', period: true, details: () => [expenseDetails(periodExpenses)] },
+    savings: { label: (saved < 0 ? '⚠️' : '🐖') + ' Savings', amount: saved, color: saved < 0 ? 'var(--rd)' : undefined, period: true,
+      details: () => [summary(['Money in', inc], ['Expenses', -exp], ['Refunds given', -refunds]), incomeDetails(periodIncome), expenseDetails(periodExpenses, -1), refundDetails(periodRefunds)] },
+    worth: { label: '🏛️ Net worth', amount: netWorth,
+      details: () => [summary(['Investments', assets], ['Bank balance', bank], ['Cash counted toward net worth', Math.max(0, cash)], ['Lent to others', lent], ['Owed to others', -owed])] },
+    bank: { label: '🏦 Bank balance', amount: bank, details: () => [{
+      title: 'Accounts', rows: accounts.map((r) => ({ label: `${r.bank || 'Bank'}${r.acc ? ' ••' + String(r.acc).slice(-4) : ''}`, note: r.atype, amount: +r.bal || 0 })),
+    }] },
+    cash: { label: '💵 Cash in hand', amount: cash, color: cash < 0 ? 'var(--rd)' : undefined,
+      subtitle: cashSaved ? `${money(cashSaved)} of it set aside as savings` : cashAdjustments.length ? 'Includes balance adjustments' : cash < 0 ? 'more paid in cash than received' : 'cash received − cash spent',
+      details: () => [incomeDetails(cashIncome, 'Cash received'), expenseDetails(cashExpenses, -1), refundDetails(cashRefunds), {
+        title: 'Cash transfers', rows: cashTransfers.map((r) => ({ label: r.notes || (r.to === CASH ? 'Cash withdrawal' : 'Cash deposit'), date: r.date, amount: transferCash([r]) })),
+      }, ...(cashAdjustments.length ? [transactions('Balance adjustments', cashAdjustments, () => 'Balance adjustment')] : [])] },
+    investments: { label: '💹 Investments', amount: assets, details: () => [{
+      title: 'Current values', rows: investments.map((r) => ({ label: r.name || 'Investment', note: r.type, amount: +r.val || 0 })),
+    }] },
+    owed: { label: '💳 Owed to others', amount: owed, color: owed ? 'var(--rd)' : undefined, details: () => [debtDetails('Outstanding debts', owedRows)] },
+    lent: { label: '🤝 Lent to others', amount: lent, details: () => [debtDetails('Amounts owed to you', lentRows)] },
+    debt: { label: '⚖️ Net debt', amount: owed - lent, color: owed > lent ? 'var(--rd)' : undefined, subtitle: 'owed minus lent',
+      details: () => [summary(['Owed to others', owed], ['Lent to others', -lent]), debtDetails('Outstanding debts', owedRows), debtDetails('Amounts owed to you', lentRows, -1)] },
+  };
+  const stat = (key: string) => {
+    const card = cards[key];
+    return <Stat l={card.label} v={money(card.amount)} c={card.color} s={card.subtitle} onClick={() => setSelected(key)} />;
+  };
+  const opened = selected ? cards[selected] : null;
+  const sections = opened?.details().filter((section) => section.rows.length) || [];
   return (
     <>
       <div className="sub" role="group" aria-label="Period">
         {OVERVIEW_PERIODS.map(([k, l]) => <button key={k} className={per === k ? 'on' : ''} onClick={() => setPer(k)}>{l}</button>)}
       </div>
       <Stats>
-        <Stat l={`💰 Money In (${perLabel})`} v={money(inc)} c="var(--ac)" />
-        <Stat l={`📈 Earnings (${perLabel})`} v={money(earnings)} c="var(--ac)" s={refunds ? `after ${money(refunds)} refunded` : undefined} />
-        <Stat l={`💸 Expenses (${perLabel})`} v={money(exp)} c="var(--rd)" />
-        <Stat l={(saved < 0 ? '⚠️' : '🐖') + ' Savings'} v={money(saved)} c={saved < 0 ? 'var(--rd)' : undefined} />
-        {scope !== 'work' ? <Stat l="🏛️ Net worth" v={money(assets + bank + Math.max(0, cash) + lent - owed)} /> : null}
+        {stat('income')}{stat('earnings')}{stat('expenses')}{stat('savings')}{scope !== 'work' ? stat('worth') : null}
       </Stats>
-      <Stats>
-        <Stat l="🏦 Bank balance" v={money(bank)} />
-        <Stat l="💵 Cash in hand" v={money(cash)} c={cash < 0 ? 'var(--rd)' : undefined} s={cash < 0 ? 'more paid in cash than received' : cashSaved ? `${money(cashSaved)} of it set aside as savings` : 'cash received − cash spent'} />
-        <Stat l="💹 Investments" v={money(assets)} />
-        <Stat l="💳 Owed to others" v={money(owed)} c={owed ? 'var(--rd)' : undefined} />
-      </Stats>
-      <Stats>
-        <Stat l="🤝 Lent to others" v={money(lent)} />
-        <Stat l="⚖️ Net debt" v={money(owed - lent)} c={owed > lent ? 'var(--rd)' : undefined} s="owed minus lent" />
-      </Stats>
+      <Stats>{stat('bank')}{stat('cash')}{stat('investments')}{stat('owed')}</Stats>
+      <Stats>{stat('lent')}{stat('debt')}</Stats>
+      {opened ? <Popup title={opened.label} onClose={() => setSelected(null)}>
+        <Stat l="Total" v={money(opened.amount)} c={opened.color} s={opened.period ? (from === to ? fmtDate(from) : `${fmtDate(from)} – ${fmtDate(to)}`) : opened.subtitle} />
+        {sections.length ? sections.map(({ title, rows }) => <section key={title}>
+          <h3>{title}</h3>
+          <div className="tw"><table aria-label={title}>
+            <thead><tr><th scope="col">Details</th><th scope="col">Amount</th></tr></thead>
+            <tbody>{rows.map((row, i) => <tr key={i}>
+              <td>{row.label}{row.date || row.note ? <div className="mu">{[row.date ? fmtDate(row.date) : '', row.note].filter(Boolean).join(' · ')}</div> : null}</td>
+              <td>{moneyFine(row.amount)}</td>
+            </tr>)}</tbody>
+          </table></div>
+        </section>) : <Empty>No entries to show.</Empty>}
+      </Popup> : null}
     </>
   );
 }
@@ -352,6 +484,8 @@ const previouslyBoughtBadge = <span className="tag budget-previously-bought">✓
 
 export function BudgetItemPage({ b, onClose, onEdit }: { b: any; onClose: () => void; onEdit?: () => void }) {
   const { list } = useStore();
+  const nav = useContext(NavCtx);
+  const activity = b.activityKey && b.activitySync !== false ? activityNamed(actLists(list), b.activityKey) : undefined;
   const budgets = list('bud');
   const all = budgetTransactions(b, list('exp'), budgets);
   const [period, setPeriod] = useState('all');
@@ -376,11 +510,17 @@ export function BudgetItemPage({ b, onClose, onEdit }: { b: any; onClose: () => 
         <Stat l="🎯 Spent on this item" v={money(sum(own))} s={`${own.length} transactions`} />
         <Stat l={`📅 Spent ${label}`} v={money(sum(currentOwn))} s="This item only" />
         <Stat l="💰 Budget amount" v={payType === 'Free' ? 'Free' : limit ? money(limit) : 'Not set'} s={payType === 'Free' ? 'No payment required' : limit ? `${money(Math.abs(limit - sum(currentOwn)))} ${sum(currentOwn) > limit ? 'over budget' : 'remaining'} ${label}` : undefined} />
+        {payType === 'EMI' && +b.emiDownPayment > 0 ? <Stat l="💰 Down payment paid" v={moneyFine(b.emiDownPayment)} /> : null}
         {emi ? <Stat l="💳 EMIs left" v={`${emi.left} of ${emi.total}`} s={+b.emiAmount > 0 ? `${moneyFine(b.emiAmount)} per EMI · ${moneyFine(emi.left * +b.emiAmount)} left` : undefined} /> : null}
       </Stats>
       <div className="card">
         <h3>📦 Item details</h3>
         <p>{[b.area, b.wcat, b.kind, b.nw, stockText(b)].filter(Boolean).join(' · ')}</p>
+        {activity ? <p>🧩 Activity list: <button type="button" className="lk" onClick={() => {
+          findInList('act', activity.name);
+          onClose();
+          nav('lists', 'act');
+        }}>{activity.name}</button></p> : null}
         {/* 🧾 one purchase unit's price: its value × the current price */}
         {+b.cur ? <p style={{ margin: '0 0 8px' }}>🛒 Current price: <b>{money(+b.cur)}</b>{b.baseUnit ? ` / ${b.baseUnit}` : ''}{+b.buyQty ? <> · 🧾 Purchase price: <b>{money(+b.buyQty * +b.cur)}</b> <span className="mu">({+b.buyQty} × {money(+b.cur)}{b.buyUnit ? ` a ${b.buyUnit}` : ''})</span></> : null}</p> : null}
         <CostBreakdown b={b} />
@@ -442,7 +582,7 @@ const PERIODS: [string, string][] = [['today', 'Today'], ['yday', 'Yesterday'], 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** [from, to] date strings (inclusive) for a period; '' means open-ended. */
-function periodRange(p: string): [string, string] {
+export function periodRange(p: string): [string, string] {
   const t = new Date(today() + 'T12:00'), y = t.getFullYear(), m = t.getMonth(), d = t.getDate();
   const monday = d - weekPos(t); // weeks start on the day chosen in Settings, as for weekly budgets
   if (p === 'today') return [today(), today()];
@@ -495,6 +635,7 @@ function FinanceCalendar({ rows, label, flow }: { rows: CalendarTransaction[]; l
   const [view, setView] = useState<CalendarView>('Month');
   const monthWise = view === 'Month Wise View';
   const [anchor, setAnchor] = useState(today);
+  const currentDay = today();
   const [selected, setSelected] = useState<string | null>(null);
   const dateAt = (year: number, month: number, day = 1) => new Date(year, month, day, 12);
   const current = new Date(anchor + 'T12:00');
@@ -531,7 +672,7 @@ function FinanceCalendar({ rows, label, flow }: { rows: CalendarTransaction[]; l
     const incoming = calendarAmount(total?.incoming), outgoing = calendarAmount(total?.outgoing);
     const description = bank ? `${fmtDate(date)} · In ${incoming} · Out ${outgoing}` : `${fmtDate(date)} · ${incoming}`;
     return (
-      <button type="button" key={date} className={`finance-calendar-day${total ? ' has-total' : ''}${date === today() ? ' is-today' : ''}`} data-date={date}
+      <button type="button" key={date} className={`finance-calendar-day${total ? ' has-total' : ''}${date === currentDay ? ' is-today' : ''}`} data-date={date} data-past={date < currentDay || undefined}
         aria-label={`View transactions for ${description}`} aria-haspopup="dialog" onClick={() => setSelected(date)}>
         <time dateTime={date}>{Number(date.slice(-2))}{view === 'Week' ? ` ${MON[Number(date.slice(5, 7)) - 1]}` : ''}</time>
         {bank ? <>
@@ -1264,20 +1405,38 @@ function IncomeSide({ side }: { side: Side }) {
   const { S, list, add, patch } = useStore();
   const ownerTransfers = side !== 'work' ? workIncomeRows(list, S.me?.name) : [];
   const debtFor = (r: any) => list('debt').find((d: any) => String(d.inc) === String(r.id));
-  const owe = (r: any, before?: any) => {
-    const d = debtFor(r);
-    if (!r.owe) { if (d) patch('debt', d.id, { inc: null }); return; } // unticked: the debt stays, just unlinked
-    const who = receivedFromName(list, r.con);
-    const name = `${who ? `Owed to ${who}` : r.type ? `Owed (${String(r.type).replace(' › ', ' ')})` : 'Money I owe'}${r.date ? ` · ${r.date}` : ''}`;
-    // already a debt: a changed amount moves its balance by the difference (repayments made since are kept)
-    if (d) patch('debt', d.id, { orig: Math.max(0, (+d.orig || +d.bal || 0) + (+r.amt || 0) - (before?.owe ? +before.amt || 0 : 0)), con: String(r.con || '').startsWith('ven:') ? '' : r.con || '', share: r.share || 'Personal', biz: bizIds(r), name, edited: new Date().toISOString() });
-    else add('debt', { id: Date.now() + 1, direction: 'Owed', name, con: String(r.con || '').startsWith('ven:') ? '' : r.con || '', share: r.share || 'Personal', biz: bizIds(r), orig: +r.amt || 0, bal: +r.amt || 0, rate: 0, pay: '', payType: 'One-time', inc: r.id, created: new Date().toISOString() });
+  const syncDebts = (pairs: [any, any][]) => {
+    const ids = new Set([...list('debt'), ...list('_trash').filter((entry) => entry.section === 'debt').map((entry) => entry.row)]
+      .filter(Boolean).map((debt) => String(debt.id)));
+    const edited = new Date().toISOString();
+    for (const [before, receipt] of pairs) {
+      const debt = debtFor(receipt);
+      if (!tracksIncomeDebt(receipt)) {
+        if (debt) patch('debt', debt.id, { inc: null, edited });
+        continue;
+      }
+      if (debt) {
+        const original = Number(debt.orig ?? debt.bal) || 0;
+        const previousAmount = Number(before?.amt ?? receipt.amt) || 0;
+        const { name, ...details } = incomeDebtDetails(receipt, list);
+        const rename = !debt.name || (before && debt.name === incomeDebtDetails(before, list).name);
+        patch('debt', debt.id, {
+          ...details,
+          ...(rename ? { name } : {}),
+          ...(before?.date !== receipt.date || !debt.date ? { date: receipt.date || '' } : {}),
+          orig: Math.max(0, original + (Number(receipt.amt) || 0) - previousAmount),
+          edited,
+        });
+      } else if (!tracksIncomeDebt(before)) {
+        add('debt', newIncomeDebt(receipt, list, ids));
+      }
+    }
   };
   return (
     <Tabbed label="💰 Money In" analytics={<MoneyInAnalytics side={side} />} main={
       <><Crud additionalRows={ownerTransfers} key={side} k="inc" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']}
         bulk={(rows, clear) => <BulkIncome rows={rows} onDone={(pairs) => {
-          pairs.forEach(([before, after]) => owe(after, before));
+          syncDebts(pairs);
           applyBankDeltas(incomeBulkBankDeltas(pairs, (r) => holderBank(list, r)), list('bank'), patch);
           clear();
         }} />}
@@ -1286,8 +1445,13 @@ function IncomeSide({ side }: { side: Side }) {
           key: row.id, date: row.date, amt: row.amt, name: row.type || 'Money in',
           detail: [row.receivedFrom || receivedFromName(list, row.con), row.notes].filter(Boolean).join(' · '),
         })))]}
-        onAdded={(r) => { owe(r); toBank('inc', null, r); }} onEdited={(b, r) => { owe(r, b); toBank('inc', b, r); }} onDeleted={(r) => { const d = debtFor(r); if (d) patch('debt', d.id, { inc: null }); toBank('inc', r, null); }}
-        extra={[{ l: 'Debt', ic: '🤝', cell: (r) => (r.owe && debtFor(r) ? <span className="tag" title="In Finance › Debts">🤝 I owe {money(+debtFor(r).bal || 0)}</span> : null) }]} /></>
+        onAdded={(r) => { syncDebts([[null, r]]); toBank('inc', null, r); }} onEdited={(b, r) => { syncDebts([[b, r]]); toBank('inc', b, r); }} onDeleted={(r) => { const d = debtFor(r); if (d) patch('debt', d.id, { inc: null }); toBank('inc', r, null); }}
+        extra={[{ l: 'Debt', ic: '🤝', cell: (r) => {
+          const debt = debtFor(r);
+          if (!debt) return null;
+          const status = debt.arch ? 'Archived' : debt.cleared || (+debt.orig > 0 && +debt.bal === 0) ? 'Cleared' : '';
+          return <span className="tag" title="In Finance › Debt">{status || `🤝 I owe ${money(+debt.bal || 0)}`}</span>;
+        } }]} /></>
     } />
   );
 }
@@ -1508,7 +1672,7 @@ export function Banks() {
             key={(biz || 'personal') + (archived ? '-arch' : '')}
             k="bank"
             filter={(b) => !!b.arch === archived && inTab(biz)(b)}
-            rowAct={archBtn}
+            rowAct={(b) => <><DownloadBankStatement b={b} compact />{archBtn(b)}</>}
             // ✋ drag accounts into your own order (↺ Reset order puts it back)
             reorderable
             defaults={biz && biz !== '*' ? { share: 'Work', biz: [biz] } : { share: 'Personal' }}
@@ -1601,6 +1765,59 @@ export function bankTxns(list: (k: string) => any[], bankId: any): BankTxn[] {
   return out.sort((a, b) => b.date.localeCompare(a.date) || a.key.localeCompare(b.key));
 }
 
+function bankBalancesAfter(txns: BankTxn[], balance: number) {
+  let running = balance;
+  const after = new Map<string, number>();
+  for (const txn of txns) {
+    after.set(txn.key, running);
+    running -= txn.dir === 'in' ? txn.amt : -txn.amt;
+  }
+  return after;
+}
+
+function DownloadBankStatement({ b, compact }: { b: any; compact?: boolean }) {
+  const { list } = useStore();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const download = async (format: 'CSV' | 'PDF') => {
+    setError('');
+    const txns = bankTxns(list, b.id);
+    const hasBalance = b.bal != null && b.bal !== '' && Number.isFinite(Number(b.bal));
+    const balances = bankBalancesAfter(txns, Number(b.bal));
+    const textCell = (value: string) => format === 'CSV' && (/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(value)) ? "'" + value : value;
+    const amountCell = (value: number) => format === 'PDF' ? moneyFine(value) : value;
+    const statement = {
+      name: `${b.bank || 'Bank'}${b.acc ? ' ending ' + String(b.acc).slice(-4) : ''} statement`,
+      head: ['Date', 'Type', 'Particulars', 'From / to', 'Money in', 'Money out', 'Balance after entry'],
+      rows: txns.map((txn) => [
+        textCell(txn.date), textCell(txn.kind), textCell(txn.what), textCell(txn.who),
+        txn.dir === 'in' ? amountCell(txn.amt) : '', txn.dir === 'out' ? amountCell(txn.amt) : '',
+        hasBalance ? amountCell(Number(balances.get(txn.key)?.toFixed(2))) : '',
+      ]),
+    };
+    if (format === 'CSV') { toCSV(statement); return; }
+    setBusy(true);
+    try {
+      await sheetToPDF(statement, 'No transactions recorded for this account.');
+    } catch {
+      setError('Could not download the PDF. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <>
+    {(['CSV', 'PDF'] as const).map((format) => {
+      const label = `Download bank statement (${format})`;
+      const icon = format === 'PDF' ? '📄' : '⬇️';
+      return <button key={format} type="button" className={compact ? 'x' : 'fclear'} title={label} aria-label={label} disabled={busy && format === 'PDF'} onClick={(event) => {
+        event.stopPropagation();
+        void download(format);
+      }}>{compact ? icon : `${icon} ${busy && format === 'PDF' ? 'Preparing PDF…' : label}`}</button>;
+    })}
+    {error ? <span role="status">{error}</span> : null}
+  </>;
+}
+
 function BankLedger({ b, onClose }: { b: any; onClose: () => void }) {
   const { list } = useStore();
   const [tab, setTab] = useState<'all' | 'in' | 'out'>('all');
@@ -1608,9 +1825,7 @@ function BankLedger({ b, onClose }: { b: any; onClose: () => void }) {
   const ins = txns.filter((t) => t.dir === 'in'), outs = txns.filter((t) => t.dir === 'out');
   const total = (ts: BankTxn[]) => ts.reduce((a, t) => a + t.amt, 0);
   // the balance after each entry, worked back from today's balance (newest first)
-  let run = +b.bal || 0;
-  const after = new Map<string, number>();
-  txns.forEach((t) => { after.set(t.key, run); run -= t.dir === 'in' ? t.amt : -t.amt; });
+  const after = bankBalancesAfter(txns, +b.bal || 0);
   const shown = tab === 'in' ? ins : tab === 'out' ? outs : txns;
   const name = `${b.bank || 'Bank'}${b.acc ? ' ••' + String(b.acc).slice(-4) : ''}`;
   return (
@@ -1620,6 +1835,7 @@ function BankLedger({ b, onClose }: { b: any; onClose: () => void }) {
         <Stat l="💰 Money in" v={money(total(ins))} c="var(--ac)" s={`${ins.length} entr${ins.length === 1 ? 'y' : 'ies'}`} />
         <Stat l="💸 Money out" v={money(total(outs))} c="var(--rd)" s={`${outs.length} entr${outs.length === 1 ? 'y' : 'ies'}`} />
       </Stats>
+      <DownloadBankStatement b={b} />
       <div className="sub" role="tablist" aria-label="Ledger">
         {([['all', `📒 Ledger (${txns.length})`], ['in', `💰 Money in (${ins.length})`], ['out', `💸 Money out (${outs.length})`]] as const).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
@@ -2134,14 +2350,17 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
     return { ...r, brands };
   };
   const placeSync = (before: any, after: any) => fromBudgetPlace(before, after, list('plc')).forEach(([id, items]) => patch('plc', id, { items }));
-  // 🎨 an item's variations follow it: everything but their own photo and colour (and theirs in turn)
+  // 🎨 Update shared details while preserving each variation's sizing.
   const varSync = (item: any, seen = new Set<string>()) => {
     if (seen.has(String(item.id))) return;
     seen.add(String(item.id));
     list('bud').filter((v: any) => String(v.varOf || '') === String(item.id)).forEach((v: any) => {
-      const same = Object.fromEntries(BUD_VAR_LOCK.map((n) => [n, item[n] ?? '']));
+      const same = {
+        ...Object.fromEntries(BUD_VAR_LOCK.map((n) => [n, item[n] ?? ''])),
+        buyPrice: item.kind === 'Service' || budgetPayType(item) === 'Free' ? '' : Math.round((+v.buyQty || 0) * (+item.cur || 0) * 100) / 100,
+      };
       const next = { ...v, ...same };
-      if (BUD_VAR_LOCK.some((n) => JSON.stringify(v[n] ?? '') !== JSON.stringify(item[n] ?? ''))) patch('bud', v.id, { ...same, edited: new Date().toISOString() });
+      if (Object.entries(same).some(([n, value]) => JSON.stringify(v[n] ?? '') !== JSON.stringify(value))) patch('bud', v.id, { ...same, edited: new Date().toISOString() });
       varSync(next, seen);
     });
   };
@@ -2159,6 +2378,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
     const catList = b.share === 'Both' ? bothCats(list) : list(b.share === 'Work' ? BIZ_CATS_KEY : FIN_CATS_KEY);
     const when = `${b.rec || 'Monthly'}${b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}${budgetWhen(b)}`;
     const facts: [string, ReactNode][] = [
+      ...(payType === 'EMI' && +b.emiDownPayment > 0 ? [['💰 Down payment paid', moneyFine(b.emiDownPayment)] as [string, ReactNode]] : []),
       ...(emi ? [['💳 EMIs left', `${emi.left} of ${emi.total}${+b.emiAmount > 0 ? ` · ${moneyFine(b.emiAmount)} per EMI` : ''}`] as [string, ReactNode]] : []),
       ...versions(b).map(([l, n, v, u]): [string, ReactNode] => [l, <>{versionText(n, u)}{+v ? ` · ${money(v)}` : ''}</>]),
       ...(priceRange(b) ? [['💰 Total price range', priceRange({ min: (+b.qty || 1) * +b.min, ideal: (+b.qty || 1) * +b.ideal })] as [string, ReactNode]] : []),
@@ -2279,7 +2499,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
     if (scope === 'work') return biz === '*' && work.length ? work : [{ biz: '', name: 'Work', share: 'Work' as const }];
     return biz === '*' && scope === 'all' ? [personal, ...work] : [personal];
   };
-  const budList = (mode: '' | 'asap' | 'today' | 'sheet' = '', biz?: string, archived = false): ReactNode => {
+  const budList = (mode: '' | 'asap' | 'today' | 'sheet' | 'unassigned-storage' = '', biz?: string, archived = false): ReactNode => {
     // this list's edit pop-up, for ✏️ Edit on an item's page
     let budgetApi: { edit: (row: any) => void } | undefined;
     // the category an item is filed by here: in a business's tab, an item for Both goes by its 💼 Category for work
@@ -2301,9 +2521,10 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
         onClick={(e) => { e.stopPropagation(); const ch = askHave(r); if (ch) patch('bud', r.id, { ...ch, edited: new Date().toISOString() }); }}>{r.stock ? '🟢' : '🔴'}</button>
     );
     const asap = mode === 'asap';
+    const unassignedStorage = mode === 'unassigned-storage';
     return (
     <>
-    {archived ? null : bagBar}
+    {archived || unassignedStorage ? null : bagBar}
     {mode === '' && biz && biz !== '*' && !archived ? <CustomerBar key={biz} value={+list('biz').find((b: any) => String(b.id) === biz)?.customers || 0} variable={buds.filter((b: any) => !b.arch && b.ctype === 'Variable cost' && inBiz(b, biz)).length} onSave={(n) => setCustomers(biz, n)} /> : null}
     {!editorOnly && mode === '' && !archived ? (
       <div style={{ margin: '0 0 8px' }}>
@@ -2376,7 +2597,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
             onOpen={(r) => openBudget(r, act.edit)}
             // ✋ dragged into another card, an item is paid that often instead
             onMove={(r, g) => patch('bud', r.id, g === 'Free'
-              ? { payType: 'Free', rec: '', lim: 0, min: '', cur: '', ideal: '', emiTotal: '', emiAmount: '', edited: new Date().toISOString() }
+              ? { payType: 'Free', rec: '', lim: 0, min: '', cur: '', ideal: '', emiDownPayment: '', emiTotal: '', emiAmount: '', edited: new Date().toISOString() }
               : { ...(budgetPayType(r) === 'Free' ? { payType: 'Cash' } : {}), rec: g === 'Not set' ? 'Monthly' : g, edited: new Date().toISOString() })}
             img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}{bought(r)}</>} onReorder={reorderBud} />
         ) },
@@ -2388,8 +2609,8 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
             extraGroups={['Cash', 'Free', 'EMI']} groupOrder={['Cash', 'Free', 'EMI']}
             onOpen={(r) => openBudget(r, act.edit)}
             onMove={(r, g) => patch('bud', r.id, g === 'Free'
-              ? { payType: 'Free', min: '', cur: '', ideal: '', lim: 0, buyPrice: '', minName: '', minUrl: '', minBrand: [], curName: '', curUrl: '', curBrand: [], idealName: '', idealUrl: '', idealBrand: [], ctype: '', cdir: '', emiTotal: '', emiAmount: '', rec: '', days: [], mday: '', ymon: '', due: '', edited: new Date().toISOString() }
-              : { payType: g, ...(g === 'Cash' ? { emiTotal: '', emiAmount: '' } : {}), ...(!r.rec ? { rec: 'Monthly' } : {}), edited: new Date().toISOString() })}
+              ? { payType: 'Free', min: '', cur: '', ideal: '', lim: 0, buyPrice: '', minName: '', minUrl: '', minBrand: [], curName: '', curUrl: '', curBrand: [], idealName: '', idealUrl: '', idealBrand: [], ctype: '', cdir: '', emiDownPayment: '', emiTotal: '', emiAmount: '', rec: '', days: [], mday: '', ymon: '', due: '', edited: new Date().toISOString() }
+              : { payType: g, ...(g === 'Cash' ? { emiDownPayment: '', emiTotal: '', emiAmount: '' } : {}), ...(!r.rec ? { rec: 'Monthly' } : {}), edited: new Date().toISOString() })}
             img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}{bought(r)}</>} onReorder={reorderBud} />
         ) },
       ]}
@@ -2398,9 +2619,9 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
       childIcon="🎨"
       titleSuffix={(r) => <><Look b={r} />{bought(r)}{String(r.hi || '').trim() ? <span className="mu" style={{ fontWeight: 400 }}> ({String(r.hi).trim()})</span> : null}<button type="button" className="lk budget-open-page" style={{ marginLeft: 8 }} onClick={() => openBudget(r, budgetApi?.edit)}>Open page →</button></>}
       freeze
-      empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
+      empty={unassignedStorage ? 'No budget items with unassigned storage.' : bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
       noAdd={editorOnly || archived}
-      filter={(r) => !editorOnly && !!r.arch === archived && inBudTab(r, biz) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || (buyToday(r) && (budgetEmi(r, exps)?.left ?? 1) > 0))}
+      filter={(r) => !editorOnly && !!r.arch === archived && inBudTab(r, biz) && (unassignedStorage ? !String(r.inBag ?? '').trim() && !inBags(r).length : bagOk(r)) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || (buyToday(r) && (budgetEmi(r, exps)?.left ?? 1) > 0))}
       editable
       duplicable
       reorderable={asap && 'asapOrder'}
@@ -2567,7 +2788,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
       main={<ListOrAnalytics list={budList()} analytics={budAnalytics('')} />}
       // always: 🗂️ All, then 👤 Personal, then each business (then Buy ASAP / Buy today)
       before={[['🗂️ All', <ListOrAnalytics key="all" list={budList('', '*')} analytics={budAnalytics('*')} />]]}
-      more={[...activeBiz.map((b: any) => [`🏢 ${b.name}`, <ListOrAnalytics key={b.id} list={budList('', String(b.id))} analytics={budAnalytics(String(b.id))} />] as [string, ReactNode]), ['📊 Monthly budget sheet', budList('sheet', '*')], ['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>], ['⚙️ Settings', <BudgetSettings key="settings" />]]}
+      more={[...activeBiz.map((b: any) => [`🏢 ${b.name}`, <ListOrAnalytics key={b.id} list={budList('', String(b.id))} analytics={budAnalytics(String(b.id))} />] as [string, ReactNode]), ['📊 Monthly budget sheet', budList('sheet', '*')], ['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>], ['📦 Unassigned Storage', budList('unassigned-storage', '*')], ['⚙️ Settings', <BudgetSettings key="settings" />]]}
     />
     {openBudgetItem ? <BudgetItemPage key={openBudgetId} b={openBudgetItem} onClose={() => setOpenBudgetId(null)} onEdit={editBudget ? () => { setOpenBudgetId(null); editBudget(openBudgetItem); } : undefined} /> : null}
     </>

@@ -213,3 +213,48 @@ it('Silent meditation plays nothing but the bell, and shows only time', async ()
   expect(starts.length).toBe(1);
   await act(async () => { await new Promise((r) => setTimeout(r, 1200)); root.unmount(); });
 });
+
+it('rings for Silent Meditation after a render at the deadline even if the bell file fails', async () => {
+  const { TimeTracker, RUN_KEY } = await import('@/components/pages/timer');
+  const now = new Date('2026-12-06T10:00:00Z');
+  const run = { task: '🤫 Silent meditation', cat: 'Other', plan: 1, med: true, start: now.toISOString() };
+  const ring = vi.fn();
+  const gain = { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} };
+  const ac = {
+    currentTime: 1, destination: {}, resume: async () => {}, close: async () => {},
+    createGain: () => ({ gain, connect() {} }),
+    createOscillator: () => ({ frequency: { value: 0 }, connect: () => ({ connect() {} }), start: ring, stop() {} }),
+  };
+  vi.stubGlobal('AudioContext', function () { return ac; });
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('Bell file unavailable'); }));
+  vi.useFakeTimers();
+  vi.setSystemTime(now);
+  const add = vi.fn();
+  store.add = add;
+  store.setKey = (key: string, value: any) => { store.S = { ...store.S, [key]: value }; };
+  localStorage.setItem('lifemgr-med-here', run.start);
+  store.S = { prof: {}, me: {}, [RUN_KEY]: run };
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  try {
+    await act(async () => root.render(h(TimeTracker)));
+    expect(store.S[RUN_KEY]).toEqual(run);
+    await act(async () => {
+      [...el.querySelectorAll('button')].find((button) => button.textContent?.includes('Silent meditation until the timer ends'))!.click();
+    });
+    expect(ring).not.toHaveBeenCalled();
+    vi.setSystemTime(now.getTime() + 60_000);
+    await act(async () => root.render(h(TimeTracker)));
+    await act(async () => vi.advanceTimersByTimeAsync(200));
+    expect(document.querySelector('.tt-breath')?.textContent).toContain('Time’s up');
+    expect(ring).toHaveBeenCalledTimes(3);
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(store.S[RUN_KEY]).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    localStorage.removeItem('lifemgr-med-here');
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

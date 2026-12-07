@@ -16,8 +16,23 @@ function mergeFields(base: any, local: any, remote: any) {
   return out;
 }
 
+// Two offline devices may each create and write in the same daily entry before their first sync.
+function mergeNewJournal(local: any, remote: any) {
+  if (!!local.edited !== !!remote.edited) return local.edited ? local : remote;
+  const merged = mergeFields(undefined, local, remote);
+  if (!local.edited) return merged;
+  if (local.html && remote.html && local.html !== remote.html) {
+    merged.html = [local.html, remote.html].sort().join('<p><br></p>');
+  }
+  const photos = [merged.photo, local.photo, remote.photo, ...(local.pics || []), ...(remote.pics || [])]
+    .filter(Boolean).filter((photo, index, all) => all.findIndex((other) => same(photo, other)) === index);
+  merged.photo = photos[0] || null;
+  merged.pics = photos.slice(1);
+  return merged;
+}
+
 /** What `local` and `remote` come to, given the `base` they both started from. Nothing either side added or edited is lost. */
-export function merge3(base: any, local: any, remote: any): any {
+export function merge3(base: any, local: any, remote: any, section?: string): any {
   if (same(local, remote)) return remote;
   if (base !== undefined && same(local, base)) return remote;
   if (base !== undefined && same(remote, base)) return local;
@@ -27,7 +42,14 @@ export function merge3(base: any, local: any, remote: any): any {
     const out: any[] = [];
     remote.forEach((r: any) => {
       const id = idOf(r), was = before.get(id), l = mine.get(id);
-      if (l) { out.push(mergeFields(was, l, r)); return; }
+      if (l) {
+        if (section === 'jr' && !was && l.date === r.date) {
+          out.push(mergeNewJournal(l, r));
+        } else {
+          out.push(mergeFields(was, l, r));
+        }
+        return;
+      }
       // you deleted it: it goes, unless they edited it since, which keeps their work
       if (was && same(was, r)) return;
       out.push(r);
@@ -66,7 +88,7 @@ export async function saveSection(db: SectionDb, key: string, base: Base | undef
     const r = await db.fetch(key);
     if (!r) { b = undefined; continue; } // it's gone: write it fresh
     const remote = await h.open(r.value);
-    h.apply(merge3(b?.value, h.current(), remote));
+    h.apply(merge3(b?.value, h.current(), remote, key));
     b = { value: remote, at: r.at };
   }
   throw new Error(`Could not save ${key}: it keeps changing.`);

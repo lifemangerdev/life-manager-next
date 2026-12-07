@@ -44,6 +44,7 @@ it.each([
     const calendar = host.querySelector<HTMLElement>(`[aria-label="${label} calendar"]`)!;
     const cell = calendar.querySelector<HTMLButtonElement>(`[data-date="${date}"]`)!;
     expect([...cell.querySelectorAll('span')].map((amount) => amount.textContent)).toEqual(amounts);
+    expect(cell.hasAttribute('data-past')).toBe(false);
     expect(calendar.dataset.flow).toBe(flow);
     expect(cell.querySelector(`.finance-calendar-${flow === 'bank' ? 'in' : flow}`)).toBeTruthy();
     await act(async () => cell.click());
@@ -57,6 +58,7 @@ it.each([
     expect(calendar.querySelector<HTMLInputElement>('input[type="month"]')?.value).toBe(date.slice(0, 7));
     await act(async () => calendar.querySelector<HTMLButtonElement>('[aria-label="Previous month"]')!.click());
     expect(calendar.querySelector(`[data-date="${date}"]`)).toBeNull();
+    expect(calendar.querySelector('button[data-date]:not([data-past])')).toBeNull();
     expect(calendar.querySelector('[data-date] span')?.textContent).toContain(money(0));
     await act(async () => calendar.querySelector<HTMLButtonElement>('button[data-date]')!.click());
     expect(host.querySelector('[role="dialog"]')?.textContent).toContain('No transactions for this day.');

@@ -30,8 +30,12 @@ it('the calendar shows events and goals by default, and the switches show or hid
   const toggles = [...el.querySelectorAll('.cal-tog')];
   expect(toggles.map((b) => [b.textContent?.replace('✓ ', ''), b.getAttribute('aria-pressed')])).toEqual([
     ['📅 Events', 'true'], ['🏔️ Goals', 'true'], ['🎊 Festivals & holidays', 'true'], ['☐ Todo', 'false'], ['🍽️ Meal plan', 'false'], ['🏋️ Workout plan', 'false'], ['🔁 Habits', 'false'], ['💳 Budget payments', 'true'],
+    ['🎂 Birthday', 'true'], ['💍 Marriage anniversary', 'true'], ['🕊️ Death anniversary', 'true'],
   ]);
   const week = () => el.querySelector('.wk')!.textContent || '';
+  expect(el.querySelector('.wk [data-date="2026-11-06"]')?.getAttribute('data-past')).toBe('true');
+  expect(el.querySelector('.wk [data-date="2026-11-07"]:not([data-past])')).toBeTruthy();
+  expect(el.querySelector('.wk [data-date="2026-11-08"]:not([data-past])')).toBeTruthy();
   expect(week()).toContain('Wedding');
   expect(week()).toContain('Run 10k');
   expect(week()).not.toContain('Pay rent');
@@ -72,4 +76,54 @@ it('the calendar’s ＋ Add event is at the top, by Today, and opens the form f
   await act(async () => { btn.click(); });
   const form = [...document.querySelectorAll('form')].pop()!;
   expect((form.querySelector('input[name="date"]') as HTMLInputElement)?.value).toBe(D);
+});
+
+it('independently toggles birthdays and anniversaries and remembers the choices', async () => {
+  const { Calendar } = await import('@/components/pages/planner');
+  const host = document.body.appendChild(document.createElement('div'));
+  let root = createRoot(host);
+  rows.con = [
+    { id: 8, name: 'Asha', bday: '2000-11-05' },
+    { id: 9, name: 'Nina', anniv: '2010-11-06' },
+    { id: 10, name: 'Dev', died: '2019-11-07' },
+  ];
+  store.S.me = { dob: '1990-11-08' };
+  localStorage.setItem('lifemgr-cal-show', JSON.stringify({ ev: true }));
+  localStorage.setItem('lifemgr-cal-view', 'week');
+  const week = () => host.querySelector('.wk')!.textContent;
+  const toggle = (name: string) => [...host.querySelectorAll<HTMLButtonElement>('.cal-tog')]
+    .find((button) => button.textContent?.includes(name))!;
+  try {
+    await act(async () => root.render(h(Calendar)));
+    expect(week()).toContain('Asha’s birthday');
+    expect(week()).toContain('Your birthday');
+    expect(week()).toContain('Nina’s anniversary');
+    expect(week()).toContain('Remembering Dev');
+
+    await act(async () => toggle('Birthday').click());
+    expect(week()).not.toContain('birthday');
+    expect(week()).toContain('Nina’s anniversary');
+    expect(week()).toContain('Remembering Dev');
+
+    await act(async () => toggle('Marriage anniversary').click());
+    expect(week()).not.toContain('Nina’s anniversary');
+    expect(week()).toContain('Remembering Dev');
+
+    await act(async () => toggle('Death anniversary').click());
+    expect(week()).not.toContain('Remembering Dev');
+    expect(week()).toContain('Wedding');
+
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await act(async () => root.render(h(Calendar)));
+    for (const name of ['Birthday', 'Marriage anniversary', 'Death anniversary']) {
+      expect(toggle(name).getAttribute('aria-pressed')).toBe('false');
+    }
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    delete rows.con;
+    store.S.me = {};
+    localStorage.removeItem('lifemgr-cal-show');
+  }
 });

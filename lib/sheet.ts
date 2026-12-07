@@ -4,8 +4,8 @@
  */
 
 /** w / h: a column's width and a row's height in pixels, where they've been dragged (else the usual). */
-/** fmt: a cell's look, by its name: fill, text colour and text styles. */
-export type CellFmt = { bg?: string; fg?: string; b?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; wrap?: boolean };
+/** fmt: a cell's look, by its name: fill, text colour, styles and alignment. */
+export type CellFmt = { bg?: string; fg?: string; b?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; wrap?: boolean; align?: 'left' | 'center' | 'right' };
 export type Sheet = { rows: number; cols: number; cells: Record<string, string>; w?: Record<string, number>; h?: Record<string, number>; fmt?: Record<string, CellFmt> };
 export const blankSheet = (rows = 20, cols = 8): Sheet => ({ rows, cols, cells: {} });
 
@@ -180,9 +180,32 @@ export function toCSV(sheet: Sheet): string {
   return out.join('\r\n');
 }
 
-/** Text pasted from Excel / Google Sheets (tab-separated rows) put in from a cell, growing the sheet if needed. */
+export function copyRange(sheet: Sheet, top: number, left: number, bottom: number, right: number): string {
+  return Array.from({ length: bottom - top + 1 }, (_, r) =>
+    Array.from({ length: right - left + 1 }, (_, c) => {
+      const value = sheet.cells[cellName(top + r, left + c)] ?? '';
+      return /["\t\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+    }).join('\t')
+  ).join('\n') + '\n';
+}
+
+/** Tab-separated clipboard text, including quoted cells with tabs or line breaks. */
 export function pasteInto(sheet: Sheet, at: { r: number; c: number }, text: string): Sheet {
-  const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map((l) => l.split('\t'));
+  const lines: string[][] = [[]];
+  const cell = /"((?:[^"]|"")*)"(?=[\t\r\n]|$)|[^\t\r\n]*/y;
+  let atChar = 0;
+  while (atChar <= text.length) {
+    cell.lastIndex = atChar;
+    const match = cell.exec(text)!;
+    lines[lines.length - 1].push(match[1] === undefined ? match[0] : match[1].replace(/""/g, '"'));
+    atChar = cell.lastIndex;
+    if (atChar === text.length) break;
+    const separator = text[atChar++];
+    if (separator === '\t') continue;
+    if (separator === '\r' && text[atChar] === '\n') atChar++;
+    if (atChar === text.length) break;
+    lines.push([]);
+  }
   const cells = { ...sheet.cells };
   lines.forEach((row, i) => row.forEach((v, j) => { const k = cellName(at.r + i, at.c + j); if (v === '') delete cells[k]; else cells[k] = v; }));
   return { ...sheet, rows: Math.max(sheet.rows, at.r + lines.length), cols: Math.max(sheet.cols, at.c + Math.max(...lines.map((l) => l.length))), cells };

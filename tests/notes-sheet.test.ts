@@ -12,6 +12,7 @@ vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => stor
 
 it('Notes › 📊 New sheet: a grid to type into, with formulas worked out and saved', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.setItem('lifemgr-sheet-full-width', '0');
   const { Notes } = await import('@/components/pages/notes');
   const el = document.createElement('div'); document.body.append(el);
   let root: any;
@@ -22,6 +23,8 @@ it('Notes › 📊 New sheet: a grid to type into, with formulas worked out and 
   await act(async () => { root.render(h(Notes)); });
   const cell = (k: string) => document.querySelector(`table.sheet input[aria-label="${k}"]`) as HTMLInputElement;
   expect(cell('A1')).toBeTruthy();
+  expect(cell('A1').closest('article')?.classList.contains('sheet-full-width')).toBe(true);
+  expect([...el.querySelectorAll('button')].some((b) => b.textContent === 'Full width')).toBe(false);
   const type = async (k: string, v: string) => {
     const box = cell(k);
     await act(async () => { box.focus(); box.dispatchEvent(new FocusEvent('focus', { bubbles: true })); });
@@ -36,6 +39,15 @@ it('Notes › 📊 New sheet: a grid to type into, with formulas worked out and 
   expect(cell('A3').value).toBe('350');
   await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
   expect(rows.note[0].sheet.cells).toMatchObject({ A1: '100', A2: '250', A3: '=SUM(A1:A2)' });
+  await act(async () => el.querySelector<HTMLButtonElement>('[aria-label="Close full page view"]')!.click());
+  const tableView = [...el.querySelectorAll<HTMLButtonElement>('[aria-label="View"] button')].find((button) => button.textContent?.includes('Table'))!;
+  await act(async () => tableView.click());
+  await act(async () => el.querySelector<HTMLButtonElement>('[aria-label="Open sheet Untitled sheet"]')!.click());
+  expect(cell('A1').closest('article')?.classList.contains('sheet-full-width')).toBe(true);
+  localStorage.removeItem('lifemgr-sheet-full-width');
+  localStorage.removeItem('lifemgr-notes-view');
+  await act(async () => root.unmount());
+  el.remove();
 });
 
 it('a sheet’s columns and rows can be resized by dragging their edge (and reset with a double-click)', async () => {
@@ -131,4 +143,76 @@ it('← → in a sheet’s cell move within the sheet, not to the previous / nex
   // outside a box they still turn the page
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
   expect(next).toHaveBeenCalled();
+});
+
+it('copies and pastes a selected range, including formulas, multiline cells and blanks', async () => {
+  const { SheetEditor } = await import('@/components/SheetEditor');
+  const save = vi.fn();
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => root.render(h(SheetEditor, {
+    sheet: { rows: 4, cols: 4, cells: { A1: '=1+2', B1: 'Line 1\n"Line 2"', D2: 'Replace me' } },
+    onChange: save,
+  })));
+  const cell = (key: string) => el.querySelector<HTMLInputElement>(`input[aria-label="${key}"]`)!;
+  const clipboard = { text: '', types: ['text/plain'], setData(_type: string, text: string) { this.text = text; }, getData() { return this.text; } };
+  const sendClipboard = (target: HTMLElement, type: string) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: clipboard });
+    target.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  };
+  try {
+    await act(async () => cell('A1').focus());
+    await act(async () => cell('B2').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, shiftKey: true })));
+    await act(async () => sendClipboard(cell('B2'), 'copy'));
+    expect(clipboard.text).toBe('=1+2\t"Line 1\n""Line 2"""\n\t\n');
+    await act(async () => {
+      cell('C1').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      cell('C1').focus();
+    });
+    await act(async () => sendClipboard(cell('C1'), 'paste'));
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+  }
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({
+    cells: { A1: '=1+2', B1: 'Line 1\n"Line 2"', C1: '=1+2', D1: 'Line 1\n"Line 2"' },
+  }));
+});
+
+it('aligns a selected range and preserves other cell formatting', async () => {
+  const { SheetEditor, SheetPreview } = await import('@/components/SheetEditor');
+  const save = vi.fn();
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  const sheet = { rows: 1, cols: 2, cells: { A1: 'Label', B1: '=2+3' }, fmt: { A1: { align: 'left' as const, wrap: true, b: true } } };
+  try {
+    await act(async () => root.render(h(SheetEditor, { sheet, onChange: save })));
+    const label = el.querySelector<HTMLTextAreaElement>('textarea[aria-label="A1"]')!;
+    const formula = el.querySelector<HTMLInputElement>('input[aria-label="B1"]')!;
+    const select = el.querySelector<HTMLSelectElement>('.sheet-align select')!;
+    const align = (value: string) => act(async () => {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(label.style.textAlign).toBe('left');
+    await act(async () => formula.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, shiftKey: true })));
+    expect(select.value).toBe('mixed');
+    await align('center');
+    expect(label.style.textAlign).toBe('center');
+    expect(formula.style.textAlign).toBe('center');
+    expect(label.style.fontWeight).toBe('700');
+    await act(async () => root.render(null));
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({
+      fmt: { A1: { align: 'center', wrap: true, b: true }, B1: { align: 'center' } },
+    }));
+    await act(async () => root.render(h(SheetPreview, { sheet: save.mock.lastCall![0] })));
+    expect([...el.querySelectorAll('td')].map((cell) => cell.style.textAlign)).toEqual(['center', 'center']);
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+  }
 });

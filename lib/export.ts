@@ -94,20 +94,23 @@ const titledFile = (title: string, ext: string) => `${title.replace(/[^\p{L}\p{N
 const saveUrl = (url: string, name: string) => { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); };
 
 /** Draws a copy off screen, on white, whatever the app's theme, and hands back a canvas. */
-async function drawn(piece: HTMLElement, title: string) {
+async function drawn(piece: HTMLElement, title: string, board = false) {
   const { toCanvas } = await import('html-to-image');
   const stage = document.createElement('div');
   stage.className = 'xstage';
   const h = document.createElement('h1');
   h.textContent = title;
   stage.append(h, piece);
+  if (board) stage.style.width = 'max-content';
   document.body.append(stage);
   try {
     const imgs = [...stage.querySelectorAll('img')];
     imgs.forEach((i) => i.removeAttribute('loading'));
-    await Promise.all(imgs.map((i) => i.decode().catch(() => {})));
+    await Promise.all(imgs.map((image) => board ? image.decode() : image.decode().catch(() => {})));
+    const ratio = board ? Math.min(2, 8192 / Math.max(stage.offsetWidth, stage.offsetHeight),
+      Math.sqrt(16_000_000 / (stage.offsetWidth * stage.offsetHeight))) : 2;
     // the stage sits off screen (left: -20000px); drawn as it is, that offset is copied into the picture, which comes out blank
-    return await toCanvas(stage, { pixelRatio: 2, backgroundColor: '#ffffff', skipFonts: true, style: { position: 'static', left: '0', top: '0' }, imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' });
+    return await toCanvas(stage, { pixelRatio: ratio, backgroundColor: '#ffffff', skipFonts: true, style: { position: 'static', left: '0', top: '0' }, imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' });
   } finally { stage.remove(); }
 }
 
@@ -122,13 +125,71 @@ export async function toPNG(root: HTMLElement, title: string) {
 
 /** The page as a PDF, as many A4 pages as it takes. */
 export async function toPDF(root: HTMLElement, title: string) {
+  await savePDF(printableCopy(root), title);
+}
+
+/** Keeps a spatial board on one page, scaled to fit without splitting its cards. */
+export async function downloadCanvasBoard(copy: HTMLElement, title: string, format: 'png' | 'pdf', assertAccount?: () => void) {
+  const canvas = await drawn(copy, title, true);
+  const image = canvas.toDataURL('image/png');
+  if (image === 'data:,') throw new Error('Could not render the board.');
+  if (format === 'png') {
+    assertAccount?.();
+    saveUrl(image, titledFile(title, format));
+    return;
+  }
+  const { jsPDF } = await import('jspdf');
+  const pdf = new jsPDF({ orientation: canvas.width > canvas.height ? 'landscape' : 'portrait', unit: 'pt', format: 'a4' });
+  const pageWidth = pdf.internal.pageSize.getWidth(), pageHeight = pdf.internal.pageSize.getHeight();
+  const scale = Math.min((pageWidth - 48) / canvas.width, (pageHeight - 48) / canvas.height);
+  const width = canvas.width * scale, height = canvas.height * scale;
+  pdf.addImage(image, 'PNG', (pageWidth - width) / 2, (pageHeight - height) / 2, width, height, undefined, 'FAST');
+  assertAccount?.();
+  pdf.save(titledFile(title, format));
+}
+
+/** A PDF table with complete columns, even when the account has only incoming or outgoing transactions. */
+export async function sheetToPDF(sheet: Sheet, empty = 'No entries.') {
+  const content = document.createElement('div');
+  const table = document.createElement('table');
+  table.style.width = '100%';
+  table.style.overflowWrap = 'anywhere';
+  const heading = table.createTHead().insertRow();
+  for (const label of sheet.head) {
+    const cell = document.createElement('th');
+    cell.scope = 'col';
+    cell.textContent = label;
+    heading.append(cell);
+  }
+  const body = table.createTBody();
+  for (const values of sheet.rows) {
+    const row = body.insertRow();
+    for (const value of values) row.insertCell().textContent = String(value);
+  }
+  if (!sheet.rows.length) {
+    const cell = body.insertRow().insertCell();
+    cell.colSpan = sheet.head.length;
+    cell.textContent = empty;
+  }
+  content.append(table);
+  await savePDF(content, sheet.name, 18);
+}
+
+async function savePDF(copy: HTMLElement, title: string, tableRowsPerPage?: number) {
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight(), M = 24;
   const inW = W - M * 2, inH = H - M * 2;
   let first = true;
-  for (const piece of splitForPages(printableCopy(root))) {
+  for (const piece of splitForPages(copy, tableRowsPerPage)) {
     const c = await drawn(piece, title);
+    if (tableRowsPerPage) {
+      const scale = Math.min(inW / c.width, inH / c.height);
+      if (!first) pdf.addPage();
+      first = false;
+      pdf.addImage(c.toDataURL('image/png'), 'PNG', M, M, c.width * scale, c.height * scale, undefined, 'FAST');
+      continue;
+    }
     const perPage = Math.floor((inH * c.width) / inW);
     for (let y = 0; y < c.height; y += perPage) {
       const h = Math.min(perPage, c.height - y), part = document.createElement('canvas');

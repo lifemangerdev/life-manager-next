@@ -1,8 +1,9 @@
 'use client';
+import { dayHorizon } from '@/lib/dayHorizon';
 import { Fragment, FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import { NavCtx } from '@/lib/navigation';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
-import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
+import { money, fmtDate, fmtTime, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartModeToggle, Empty, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, chipValues, copyAtt, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
 import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
@@ -377,26 +378,61 @@ export function FoodLogger() {
     if (pic) patch('meal', r.id, { photo: await copyAtt(pic, `meal-${r.id}-photo`) });
   };
   // each day apart; the macros are worked out for Today's totals, not shown on each meal
-  return <ListOrAnalytics list={<Crud k="meal" bulk={(rows, clear) => <BulkMeal rows={rows} onDone={clear} />} dayBreak="date" tableOrder={['*', 'time']} duplicable dupSameName dupReset={{ date: today(), time: (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })() }} hideCols={['carb', 'pro', 'fib', 'fat']} empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={(r) => { toDishes(r); timeLater(r); }} onEdited={(_, r) => toDishes(r)} />} analytics={<FoodAnalytics />} />;
+  const ranges = dayHorizon(S.prof?.dayHorizon);
+  const mealOptionLabel = (label: string) => {
+    const range = ranges.find((period) => period.label === label);
+    return range ? `${label} (${fmtTime(range.start)}–${fmtTime(range.end)})` : label;
+  };
+  return <ListOrAnalytics list={<Crud k="meal" fieldPatch={{ meal: { optionLabel: mealOptionLabel } }} bulk={(rows, clear) => <BulkMeal rows={rows} onDone={clear} />} dayBreak="date" tableOrder={['*', 'time']} duplicable dupSameName dupReset={{ date: today(), time: (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })() }} hideCols={['carb', 'pro', 'fib', 'fat']} empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={(r) => { toDishes(r); timeLater(r); }} onEdited={(_, r) => toDishes(r)} />} analytics={<FoodAnalytics />} />;
 }
 
 /** 📊 Food logger analytics, for a period: totals, meal times, homemade vs outside, what you eat most, and calories day by day. */
-const FOOD_PERIODS: [string, string, number][] = [['7', 'Last 7 days', 7], ['30', 'Last 30 days', 30], ['90', 'Last 90 days', 90], ['365', 'Last year', 365], ['all', 'All time', 0]];
+const FOOD_PERIODS = [
+  ['this-week', 'This week'],
+  ['last-week', 'Last week'],
+  ['this-month', 'This month'],
+  ['last-month', 'Last month'],
+  ['365', 'Last year'],
+  ['all', 'All time'],
+] as const;
+type FoodPeriod = typeof FOOD_PERIODS[number][0];
+
+function foodPeriodBounds(period: FoodPeriod, date: string): [from: string, before?: string] {
+  const current = new Date(date + 'T12:00');
+  const monthStart = (offset: number) => ld(new Date(current.getFullYear(), current.getMonth() + offset, 1));
+  switch (period) {
+    case 'this-week': return [weekStartOf(date)];
+    case 'last-week': {
+      const before = weekStartOf(date);
+      const start = new Date(before + 'T12:00');
+      start.setDate(start.getDate() - 7);
+      return [ld(start), before];
+    }
+    case 'this-month': return [monthStart(0)];
+    case 'last-month': return [monthStart(-1), monthStart(0)];
+    case '365':
+      current.setDate(current.getDate() - 364);
+      return [ld(current)];
+    case 'all': return [''];
+  }
+}
 export function FoodAnalytics() {
   const { S, list } = useStore();
-  const [per, setPerState] = useState('30');
-  useEffect(() => { try { const v = localStorage.getItem('lifemgr-food-an'); if (FOOD_PERIODS.some(([k]) => k === v)) setPerState(v!); } catch {} }, []);
-  const setPer = (v: string) => { setPerState(v); try { localStorage.setItem('lifemgr-food-an', v); } catch {} };
+  const [per, setPerState] = useState<FoodPeriod>('this-month');
+  useEffect(() => { try { const saved = FOOD_PERIODS.find(([key]) => key === localStorage.getItem('lifemgr-food-an')); if (saved) setPerState(saved[0]); } catch {} }, []);
+  const setPer = (v: FoodPeriod) => { setPerState(v); try { localStorage.setItem('lifemgr-food-an', v); } catch {} };
   const [mode, setMode] = useChartMode('meal');
-  const t = today(), days = FOOD_PERIODS.find(([k]) => k === per)![2];
-  const from = days ? (() => { const d = new Date(t + 'T12:00'); d.setDate(d.getDate() - days + 1); return ld(d); })() : '';
-  const meals = list('meal').filter((m: any) => m.date && m.date <= t && (!from || m.date >= from));
+  const t = today(), [from, before] = foodPeriodBounds(per, t);
+  const meals = list('meal').filter((m: any) => m.date && m.date <= t && m.date >= from && (!before || m.date < before));
   const dates = [...new Set(meals.map((m: any) => m.date))].sort();
   const kcal = sumOf(meals, 'cal'), goal = +S.calGoal || 2000;
   const cost = meals.reduce((a: number, m: any) => a + mealCost(m, list('dish'), list('bud')).cost, 0);
   const count = (key: (m: any) => string[]) => { const o: Record<string, number> = {}; meals.forEach((m: any) => key(m).forEach((k) => { if (k) o[k] = (o[k] || 0) + 1; })); return o; };
   const byMeal = count((m) => [m.meal || 'Other']);
   const bySource = count((m) => [m.source || 'Not said']);
+  const byHealth = count((m) => [
+    m.health === '🟢 Healthy' ? 'Healthy' : m.health === '🔴 Unhealthy' ? 'Unhealthy' : 'Unclassified',
+  ]);
   const byFood = count((m) => foodsOf(m));
   const kcalBy = (key: (m: any) => string) => { const o: Record<string, number> = {}; meals.forEach((m: any) => { const k = key(m); if (+m.cal) o[k] = (o[k] || 0) + +m.cal; }); return o; };
   const macro = (n: string) => Math.round(sumOf(meals, n));
@@ -420,6 +456,8 @@ export function FoodAnalytics() {
         </Stats>
         <div className="pie-grid">
           <Card><Pie title="🍽️ Meals by meal time" data={byMeal} mode={mode} /></Card>
+          <Card><Pie title="🥦 Healthy vs Unhealthy" data={byHealth} mode={mode}
+            colors={{ Healthy: 'var(--gn)', Unhealthy: 'var(--rd)', Unclassified: 'var(--mu)' }} /></Card>
           <Card><Pie title="🍳 Homemade or outside" data={bySource} mode={mode} /></Card>
           <Card><Pie title="🥗 What you eat most (times)" data={byFood} mode="bar" /></Card>
           {kcal ? <Card><Pie title="🔥 Calories by meal time" data={kcalBy((m) => m.meal || 'Other')} mode={mode} fmt={(v) => `${Math.round(v).toLocaleString('en-IN')} kcal`} /></Card> : null}
@@ -1457,7 +1495,7 @@ function SleepLog() {
       ) : (
         <p className="mu" style={{ fontSize: 13 }}>No sleep in the Time Tracker for the last 7 nights. Log it there with the 😴 Sleep category (e.g. 23:00 – 07:00).</p>
       )}
-      <button type="button" className="fclear" style={{ marginTop: 8 }} onClick={() => nav('timer', 'x')}>⏱️ Open Time Tracker</button>
+      <button type="button" className="fclear" style={{ marginTop: 8 }} onClick={() => nav('timer', 'x')}>⏱️ Open Time Logger</button>
     </section>
   );
 }

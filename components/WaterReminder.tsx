@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { releasePopup, takePopup } from '@/lib/popupTurn';
 import { WATER_GOAL, fmtWater } from '@/lib/config';
-import { dndOn } from '@/lib/dnd';
+import { remindersQuiet } from '@/lib/dnd';
 import { useStore } from '@/lib/store';
 import { today } from '@/lib/util';
 import { GLASS_ML, toMin, waterDue } from '@/lib/water';
@@ -33,12 +33,12 @@ export function WaterReminder() {
   ].filter((m): m is number => m !== null);
   const drunk = list('water').filter((w: any) => w.date === today()).reduce((a: number, w: any) => a + (+w.ml || 0), 0);
   const goal = +S.waterGoal || WATER_GOAL;
-  live.current = { wake, sleep, meals, drunk, goal, prof: S.prof };
+  live.current = { wake, sleep, meals, drunk, goal, prof: S.prof, run: S.ttRun };
   useEffect(() => {
     if (!on) return;
     const check = () => {
       const d = new Date(), now = minNow(d), L = live.current;
-      if (Date.now() < snooze.current || dndOn(L.prof)) return;
+      if (Date.now() < snooze.current || remindersQuiet(L.prof, L.run)) return;
       let last: number | null = null;
       try { const v = JSON.parse(localStorage.getItem(LAST) || 'null'); if (v?.day === today()) last = v.m; } catch {}
       const r = waterDue({ now, wake: L.wake, sleep: L.sleep, goal: L.goal, drunk: L.drunk, last, meals: L.meals });

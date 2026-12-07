@@ -13,6 +13,24 @@ export const updateItem = (x: string) => {
 
 export const UPDATES: Update[] = [
   {
+    date: '2026-12-02', title: 'December 2 app updates',
+    areas: ['Budget', 'Calendar', 'Debt', 'Finance', 'Journal', 'Notes', 'Places', 'Problems', 'Relationships', 'Schedule'],
+    items: [
+      '@2026-12-02 --:-- 💰 Finance: Expenses, Money In and Money Out show daily totals and transactions in Week, Month, Quarter and Year views. Month Wise View lists totals for January through December. Banks show money in and money out separately.',
+      '@2026-12-02 --:-- 📊 Finance › Sales Forecast: compare preset or custom orders per day in Table, Bar Graph, Graph and Pie views. Custom order counts are saved for later.',
+      '@2026-12-02 --:-- 🤝 Finance › Debt: Owed and Lent have Active and History tabs. Archive or restore debts, mark them cleared or reopen them, and see a countdown to the due date. The debt form suggests Budget item names and shows phone numbers in contact suggestions.',
+      '@2026-12-02 --:-- 🎯 Budget: see linked debts and EMI progress on item details. Items with linked expenses show Previously bought. Reorder Buy ASAP by dragging, and select multiple Product categories without reopening the picker.',
+      '@2026-12-02 --:-- 📅 Calendar: add one-time or recurring events and festivals with optional times. Weekly Budget payments appear on their selected weekdays.',
+      '@2026-12-02 --:-- 🗓️ Schedule: assign activities to Myself or another contact. Sub-activities keep their own completion status when the parent is ticked, and use less indentation on mobile.',
+      '@2026-12-02 --:-- 💼 Work Schedule: create and rename custom schedules per business or current job, with Activities and Day views.',
+      '@2026-12-02 --:-- 📓 Journal: switch lined paper on or off. You can edit entries that already share a date, and the editor flags conflicts when you move an entry to an occupied date.',
+      '@2026-12-02 --:-- 👥 Relationships: People logger has its own page beside My Contacts. An interaction’s time starts filled in and can be cleared.',
+      '@2026-12-02 --:-- 📍 Places: Places list and Place logger have separate pages. Place logger starts in List view and remembers your choice. Find libraries and study spaces under Co-study (Library).',
+      '@2026-12-02 --:-- 🗒️ Notes: drag notes into folders, pick from folder suggestions, and find notes without a folder under Unassigned.',
+      '@2026-12-02 --:-- 🧱 Problems: the optional severity choices are Low, Medium and High.',
+    ],
+  },
+  {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
       '@2026-11-24 13:10 📒 Place logger › 📍 Place: pick an organization / vendor (🏪) too, for one with a physical space; logging a visit ticks its 🏢 Office visited? and sets Visited on',

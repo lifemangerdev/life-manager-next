@@ -18,3 +18,10 @@ describe('finishing a resource', () => {
     expect(finishedOn(D, (k) => rows[k] || [])).toEqual([{ k: 'bk', label: '📖 Books', names: ['Atomic Habits'] }, { k: 'mus', label: '🎵 Music', names: ['Song'] }]);
   });
 });
+
+it('tracks when a word becomes mastered and clears the date when it is reopened', () => {
+  const mastered = withFinishDate('word', { status: 'Learning' }, { status: 'Mastered' }, '2026-12-04');
+  expect(mastered.doneOn).toBe('2026-12-04');
+  expect(withFinishDate('word', mastered, { ...mastered, meaning: 'A definition' }, '2026-12-05').doneOn).toBe('2026-12-04');
+  expect(withFinishDate('word', mastered, { ...mastered, status: 'Learning' }, '2026-12-05').doneOn).toBe('');
+});

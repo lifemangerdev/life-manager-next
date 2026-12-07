@@ -318,18 +318,19 @@ function ProjectTasks({ tasks, people, canEdit, onOpen, onEdit, onAdd, onQuickAd
   const ordered = view === 'board' ? [] : STATUSES.flatMap(([status]) => colOf(status));
   const statusLabel = (t: Task) => STATUSES.find(([status]) => status === taskStatus(t))?.[1] || '—';
   const dueLabel = (t: Task) => t.due_on ? fmtDate(t.due_on) : '—';
-  const cardDetails = (t: Task, showStatus = false) => (
-    <>
-      <span className="pb-title"><span className={`pb-check pb-${taskStatus(t)}`} aria-hidden="true" />{t.title}</span>
-      {t.notes ? <span className="pb-notes">{t.notes}</span> : null}
-      <span className="pb-meta">
-        {showStatus ? <span>{statusLabel(t)}</span> : null}
-        {t.priority !== 'Medium' ? <span className={`pb-pri ${t.priority.toLowerCase()}`} title={`${t.priority} priority`}>⚑ {t.priority}</span> : null}
-        {t.due_on ? <span className={'pb-due' + DUE_CLASS(t.due_on, t.status === 'done')}>📅 {fmtDate(t.due_on)}</span> : null}
-        {t.assignee ? <span className="pb-av" title={nameOf(t.assignee)} style={{ background: `hsl(${hue(t.assignee)} 55% 45%)` }}>{initials(nameOf(t.assignee))}</span> : null}
-      </span>
-    </>
-  );
+  const cardDetails = (t: Task, showStatus = false) => {
+    const priority = t.priority || 'Medium';
+    return <>
+        <span className="pb-title"><span className={`pb-check pb-${taskStatus(t)}`} aria-hidden="true" />{t.title}</span>
+        {t.notes ? <span className="pb-notes">{t.notes}</span> : null}
+        <span className="pb-meta">
+          {showStatus ? <span>{statusLabel(t)}</span> : null}
+          <span className={`pb-pri ${priority.toLowerCase()}`} title={`${priority} priority`}>⚑ {priority}</span>
+          {t.due_on ? <span className={'pb-due' + DUE_CLASS(t.due_on, t.status === 'done')}>📅 {fmtDate(t.due_on)}</span> : null}
+          {t.assignee ? <span className="pb-av" title={nameOf(t.assignee)} style={{ background: `hsl(${hue(t.assignee)} 55% 45%)` }}>{initials(nameOf(t.assignee))}</span> : null}
+        </span>
+    </>;
+  };
   return (
     <>
       <div className="pb-bar">

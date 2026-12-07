@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { activities, activityNamed, actLists, applyToSchedules, updateRoleActivityNames } from '@/lib/activityList';
 import { C, NAV } from '@/lib/config';
+import { daysAgo, today } from '@/lib/util';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const pic = { id: 'chk-1', url: 'https://img/brush.png' };
@@ -76,18 +77,104 @@ it('creates an unscheduled activity and makes it available in the Schedule picke
     const create = [...host.querySelectorAll('button')].find((item) => item.textContent?.includes('New activity'))!;
     await act(async () => create.click());
     const form = host.querySelector<HTMLFormElement>('.act-edit')!;
+    expect(form.querySelector<HTMLSelectElement>('select[name="rec"]')?.required).toBe(true);
     await act(async () => setFieldValue(form.querySelector('input')!, ' reading '));
     await act(async () => form.requestSubmit());
     expect(rows.act).toBeUndefined();
     await pickMyself(form);
     await act(async () => form.requestSubmit());
     await act(async () => render());
-    expect(rows.act).toEqual([expect.objectContaining({ name: 'reading', share: 'Personal', deleg: ['me'] })]);
+    expect(rows.act).toEqual([expect.objectContaining({ name: 'reading', share: 'Personal', deleg: ['me'], rec: 'Daily' })]);
     expect(host.querySelector('[aria-label="Start the timer on reading"]')).toBeTruthy();
     expect(C.sch.f.find((field) => field.n === 'title')?.opts?.((key: string) => rows[key] || [])).toContain('reading');
     expect(rows.sch).toHaveLength(1);
   } finally {
     delete rows.act;
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it('shares the repeat rule between Activity list, Habit Tracker and matching schedules', async () => {
+  const { ActivityList } = await import('@/components/pages/activities');
+  const { Crud } = await import('@/components/Crud');
+  const { habDueOn, occursOn } = await import('@/components/pages/planner');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const habit = { id: 35, name: 'Yoga practice', rec: 'Daily', deleg: ['me'] };
+  const work = { id: 36, title: 'Yoga practice', rec: 'Daily', share: 'Work', from: '18:30', to: '19:00' };
+  const schedule = { id: 37, title: 'Yoga practice', rec: 'Daily', from: '07:30', to: '08:00', deleg: ['me'] };
+  const catalog = { id: 38, name: 'Yoga practice', rec: 'Daily' };
+  const original = { ...rows };
+  Object.assign(rows, { hab: [habit], sch: [schedule], workScheduleActivity: [work], act: [catalog] });
+  const select = (form: HTMLFormElement, value: string) => act(async () => {
+    const rec = form.querySelector<HTMLSelectElement>('select[name="rec"]')!;
+    rec.value = value;
+    rec.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  try {
+    patch.mockClear();
+    await act(async () => root.render(h(ActivityList)));
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Edit Yoga practice"]')!.click());
+    const form = host.querySelector<HTMLFormElement>('form.act-edit')!;
+    await select(form, 'Weekly');
+    await act(async () => [...form.querySelectorAll('fieldset label')].find((label) => label.textContent?.trim() === 'Mon')!.querySelector('input')!.click());
+    await act(async () => form.requestSubmit());
+    for (const [k, id] of [['sch', 37], ['hab', 35], ['workScheduleActivity', 36], ['act', 38]] as const) {
+      expect(patch).toHaveBeenCalledWith(k, id, expect.objectContaining({ rec: 'Weekly', days: ['Mon'] }));
+    }
+    const weekly = patch.mock.calls.find(([k, id, update]) => k === 'hab' && id === 35 && update.rec === 'Weekly')![2];
+    expect(habDueOn({ ...habit, ...weekly }, '2026-12-07', [])).toBe(true);
+    expect(occursOn({ ...schedule, ...weekly }, '2026-12-08')).toBe(false);
+
+    patch.mockClear();
+    let edit: (row: any) => void = () => {};
+    await act(async () => root.render(h(Crud, { k: 'hab', editable: true, empty: '', controller: (api) => { edit = api.edit; } })));
+    await act(async () => edit(habit));
+    const habitForm = host.querySelector<HTMLFormElement>('.modal form')!;
+    await select(habitForm, 'Monthly');
+    await act(async () => habitForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    for (const [k, id] of [['sch', 37], ['workScheduleActivity', 36], ['act', 38]] as const) {
+      expect(patch).toHaveBeenCalledWith(k, id, expect.objectContaining({ rec: 'Monthly' }));
+    }
+
+    const { setFieldValue } = await import('@/components/Crud');
+    rows.hab = [{ ...habit, rec: 'Weekly', days: ['Mon'] }];
+    rows.act = [{ ...catalog, rec: 'Weekly', days: ['Mon'] }];
+    patch.mockClear();
+    await act(async () => edit(rows.hab[0]));
+    const weeklyForm = host.querySelector<HTMLFormElement>('.modal form')!;
+    await act(async () => weeklyForm.querySelector<HTMLInputElement>('[data-f="days"] .msall input')!.click());
+    await act(async () => weeklyForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(patch).toHaveBeenCalledWith('act', 38, expect.objectContaining({ rec: 'Weekly', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }));
+
+    patch.mockClear();
+    await act(async () => root.render(h(ActivityList)));
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Edit Yoga practice"]')!.click());
+    const clearDays = host.querySelector<HTMLFormElement>('form.act-edit')!;
+    await act(async () => [...clearDays.querySelectorAll('fieldset label')].find((label) => label.textContent?.trim() === 'Mon')!.querySelector('input')!.click());
+    await act(async () => clearDays.requestSubmit());
+    expect(patch).toHaveBeenCalledWith('hab', 35, expect.objectContaining({ rec: 'Weekly', days: [] }));
+
+    rows.act = [{ id: 39, name: 'Read poetry', rec: 'Weekly', days: ['Fri'] }];
+    await act(async () => root.render(h(Crud, { key: 'hab', k: 'hab', editable: true, empty: '' })));
+    await act(async () => host.querySelector<HTMLButtonElement>('.addbtn')!.click());
+    const newHabitForm = host.querySelector<HTMLFormElement>('.modal form')!;
+    await act(async () => setFieldValue(newHabitForm.querySelector<HTMLInputElement>('input[name="name"]')!, 'Read poetry'));
+    expect(newHabitForm.querySelector<HTMLSelectElement>('select[name="rec"]')?.value).toBe('Weekly');
+    expect(new FormData(newHabitForm).getAll('days')).toEqual(['Fri']);
+    await act(async () => newHabitForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(add).toHaveBeenCalledWith('hab', expect.objectContaining({ name: 'Read poetry', rec: 'Weekly', days: ['Fri'] }));
+    await act(async () => root.render(h(Crud, { key: 'sch', k: 'sch', editable: true, empty: '' })));
+    await act(async () => host.querySelector<HTMLButtonElement>('.addbtn')!.click());
+    const scheduleForm = host.querySelector<HTMLFormElement>('.modal form')!;
+    await act(async () => setFieldValue(scheduleForm.querySelector<HTMLInputElement>('input[name="title"]')!, 'Read poetry'));
+    await act(async () => scheduleForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(add).toHaveBeenCalledWith('sch', expect.objectContaining({ title: 'Read poetry', rec: 'Weekly', days: ['Fri'] }));
+  } finally {
+    delete rows.workScheduleActivity;
+    delete rows.act;
+    Object.assign(rows, original);
     await act(async () => root.unmount());
     host.remove();
   }
@@ -167,6 +254,28 @@ it('updates an already linked Word and keeps it when the activity is unlinked', 
   }
 });
 
+it('searches repeat values for activities and their sub-activities', async () => {
+  const { ActivityList } = await import('@/components/pages/activities');
+  const { setFieldValue } = await import('@/components/Crud');
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const original = rows.sch;
+  rows.sch = original.map((row) => ({ ...row, rec: 'Weekly', days: ['Mon'] }));
+  try {
+    await act(async () => root.render(h(ActivityList)));
+    const search = host.querySelector<HTMLInputElement>('[aria-label="Search activities"]')!;
+    await act(async () => setFieldValue(search, 'WeEkLy'));
+    expect(host.querySelector('[aria-label="Edit Morning routine"]')).toBeTruthy();
+    expect(host.querySelector('[aria-label="Edit Bath"]')).toBeTruthy();
+    expect(host.querySelector('[aria-label="Edit Night routine"]')).toBeNull();
+  } finally {
+    rows.sch = original;
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
 it('links an activity to an existing designation and updates the link on rename', async () => {
   const { ActivityList } = await import('@/components/pages/activities');
   const { setFieldValue } = await import('@/components/Crud');
@@ -205,32 +314,54 @@ it('opens an activity page and totals its recorded time and linked expenses', as
   document.body.append(host);
   const root = createRoot(host);
   rows.tt = [
-    { id: 31, date: '2026-11-28', task: 'Morning routine › Toothbrushing', todoId: 'schsub:1:Toothbrushing', mins: 4 },
-    { id: 32, date: '2026-11-29', task: 'Night routine › toothbrushing', todoId: 'schi:2', mins: 3 },
-    { id: 33, date: '2026-11-29', task: 'Toothbrushing', todoId: 'hab:6', start: '23:58', end: '00:03' },
-    { id: 34, date: '2026-11-30', task: 'Morning routine', todoId: 'sch:1', mins: 30 },
-    { id: 35, date: '2026-11-30', task: 'Toothbrushing', todoId: '', mins: 2 },
+    { id: 31, date: today(), task: 'Morning routine › Toothbrushing', todoId: 'schsub:1:Toothbrushing', mins: 4 },
+    { id: 32, date: daysAgo(2), task: 'Night routine › toothbrushing', todoId: 'schi:2', mins: 3 },
+    { id: 33, date: daysAgo(2), task: 'Toothbrushing', todoId: 'hab:6', start: '23:58', end: '00:03' },
+    { id: 34, date: daysAgo(1), task: 'Morning routine', todoId: 'sch:1', mins: 30 },
+    { id: 35, date: daysAgo(1), task: 'Toothbrushing', todoId: '', mins: 2 },
   ];
   rows.bud = [{ id: 41, activityKey: 'toothbrushing' }, { id: 42, varOf: '41' }, { id: 43 }];
   rows.exp = [
-    { id: 51, date: '2026-11-28', desc: 'Toothpaste', bud: '41', amt: 75 },
-    { id: 52, date: '2026-11-29', desc: 'Brush head', bud: '42', amt: 49.5 },
-    { id: 53, date: '2026-11-30', desc: 'Unrelated expense', bud: '43', amt: 900 },
+    { id: 51, date: today(), desc: 'Toothpaste', bud: '41', amt: 75 },
+    { id: 52, date: daysAgo(2), desc: 'Brush head', bud: '42', amt: 49.5 },
+    { id: 53, date: daysAgo(1), desc: 'Unrelated expense', bud: '43', amt: 900 },
   ];
+  const originalSoftware = rows.sw;
+  rows.act = [{ id: 61, name: 'Toothbrushing', uses: ['sw:62', 'bud:41', 'sw:999'] }];
+  rows.sw = [...originalSoftware, { id: 62, name: 'Brushing timer' }, { id: 63, name: 'Unlinked app' }];
+  rows.bud[0].name = 'Toothbrush';
   try {
     await act(async () => root.render(h(ActivityList)));
     await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Open Toothbrushing"]')!.click());
     const page = host.querySelector<HTMLElement>('[aria-label="Full page view"]')!;
-    expect(page.querySelector('h1')?.textContent).toBe('Toothbrushing');
+    expect(page.querySelector('.activity-detail-page h1')?.textContent).toBe('Toothbrushing');
+    expect(page.textContent).toContain('Related items');
+    expect(page.textContent).toContain('Brushing timer');
+    expect([...page.querySelectorAll('li')].find((row) => row.textContent?.includes('Toothbrush'))?.textContent).toContain('💰 Budget');
+    expect(page.textContent).not.toContain('Unlinked app');
     expect(page.textContent).toContain('Time spent14m');
     expect(page.textContent).toContain('Money spent₹124.5');
     expect(page.textContent).toContain('Brush head');
     expect(page.textContent).not.toContain('Unrelated expense');
     expect(page.querySelectorAll('tbody tr')).toHaveLength(6);
+    expect(page.querySelector('[aria-label^="Time Logger by"]')).not.toBeNull();
+    expect(page.querySelector('[aria-label^="Money Logger expenses by"]')).not.toBeNull();
+    const period = page.querySelector<HTMLSelectElement>('[aria-label="Activity analytics period"]')!;
+    await act(async () => {
+      period.value = 'today';
+      period.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(page.textContent).toContain('Time spent4m');
+    expect(page.textContent).toContain('Money spent₹75');
+    expect(page.querySelectorAll('tbody tr')).toHaveLength(2);
     await act(async () => page.querySelector<HTMLButtonElement>('[aria-label="Close full page view"]')!.click());
     await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Open Morning routine"]')!.click());
-    expect(host.querySelector('[aria-label="Full page view"]')?.textContent).toContain('Time spent30m');
+    const morningPage = host.querySelector('[aria-label="Full page view"]');
+    expect(morningPage?.textContent).toContain('Time spent30m');
+    expect(morningPage?.textContent).not.toContain('Related items');
   } finally {
+    delete rows.act;
+    rows.sw = originalSoftware;
     delete rows.tt;
     delete rows.bud;
     delete rows.exp;
@@ -432,6 +563,175 @@ it('syncs inline activity edits to the relevant schedules, habits and budget ite
   } finally {
     delete rows.bud;
     localStorage.removeItem('lifemgr-view-activity');
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it.each(['row', 'detail'])('opens and saves the Activity List popup from the Schedule sub-activity %s', async (entry) => {
+  await import('@/components/pages/activities');
+  const { ChecklistView, ListCtx, ScheduleSubActivityPage } = await import('@/components/Crud');
+  const { NavCtx } = await import('@/lib/navigation');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const onClose = vi.fn();
+  const nav = vi.fn();
+  patch.mockClear();
+  try {
+    const content = entry === 'row'
+      ? h(ListCtx.Provider, { value: { k: 'sch', scheduleSummary: true } }, h(ChecklistView, { v: rows.sch[0].sub }))
+      : h(ScheduleSubActivityPage, { item: { t: 'Bath' }, parent: 'Morning routine', onClose });
+    await act(async () => root.render(h(NavCtx.Provider, { value: nav }, content)));
+    const editButton = entry === 'row'
+      ? host.querySelector<HTMLButtonElement>('[aria-label="Edit Bath in Activity List"]')!
+      : [...document.querySelectorAll<HTMLButtonElement>('.fullv-bar button')].find((button) => button.textContent?.includes('Edit'))!;
+    await act(async () => editButton.click());
+    const form = document.querySelector<HTMLFormElement>('.schedule-sub-editor .act-edit')!;
+    expect(form.querySelector('input')?.value).toBe('Bath');
+    expect(nav).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => {
+      const notes = form.querySelector('textarea')!;
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(notes, 'Use warm water');
+      notes.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await pickMyself(form);
+    await act(async () => form.requestSubmit());
+    expect(patch).toHaveBeenCalledWith('sch', 1, expect.objectContaining({
+      sub: expect.arrayContaining([expect.objectContaining({ t: 'Bath', n: 'Use warm water' })]),
+    }));
+    expect(document.querySelector('.schedule-sub-editor')).toBeNull();
+    expect(entry === 'detail' ? document.querySelector('.activity-detail-page h1')?.textContent : host.textContent).toContain('Bath');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it('shows linked schedule steps and sub-habits on activity pages', async () => {
+  const { ActivityList } = await import('@/components/pages/activities');
+  const original = { ...rows };
+  rows.sch = [{ id: 1, title: 'Morning routine', sub: [
+    { t: 'Toothbrushing' }, { t: 'Rinse', s: 1 }, { t: 'Bath' },
+  ] }];
+  rows.hab = [
+    { id: 5, name: 'Morning routine' },
+    { id: 6, name: 'toothbrushing', parent: '5' },
+    { id: 7, name: 'Drink water', parent: '5' },
+    { id: 8, name: 'Archived step', parent: '5', arch: true },
+  ];
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const click = (selector: string) => act(async () => host.querySelector<HTMLButtonElement>(selector)!.click());
+  const subActivities = () => [...host.querySelectorAll<HTMLElement>('[aria-label="Full page view"] h3')]
+    .find((heading) => heading.textContent?.includes('Sub-activities'))?.parentElement;
+  try {
+    await act(async () => root.render(h(ActivityList)));
+    await click('[aria-label="Open Morning routine"]');
+    expect([...subActivities()!.querySelectorAll('li')].map((item) => item.textContent)).toEqual(['Toothbrushing', 'Bath', 'Drink water']);
+    await act(async () => subActivities()!.querySelector<HTMLButtonElement>('li button')!.click());
+    expect(host.querySelector('[aria-label="Full page view"] h1')?.textContent).toBe('Toothbrushing');
+    expect([...subActivities()!.querySelectorAll('li')].map((item) => item.textContent)).toEqual(['Rinse']);
+    await act(async () => subActivities()!.querySelector<HTMLButtonElement>('li button')!.click());
+    expect(subActivities()).toBeUndefined();
+  } finally {
+    Object.assign(rows, original);
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it('shows one Me choice and preserves older Myself assignments', async () => {
+  const { RefMany } = await import('@/components/Crud');
+  const { ASSIGNED_TO, delegName } = await import('@/lib/config');
+  const { exportCell } = await import('@/components/crud/listTools');
+  const original = rows.con;
+  rows.con = [{ id: 70, name: 'Me', self: true }, { id: 71, name: 'Asha' }];
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const picker = (initial: string[], key: string) => h('form', { key }, h(RefMany, { f: ASSIGNED_TO, initial }));
+  try {
+    await act(async () => root.render(picker([], 'new')));
+    await act(async () => host.querySelector<HTMLInputElement>('[aria-label="Search Assigned to"]')!.focus());
+    expect([...host.querySelectorAll('[role="option"]')].map((option) => option.textContent)).toEqual(['👤 Me', 'Asha', '💻 Checklist app']);
+    await act(async () => root.render(picker(['me', '70', '71'], 'existing')));
+    expect(new FormData(host.querySelector('form')!).getAll('deleg')).toEqual(['70', '71']);
+    expect(delegName(store.list, ['me', '70', '71'])).toBe('Me, Asha');
+    expect(exportCell(ASSIGNED_TO, { deleg: ['me', '70', '71'] }, store.list)).toBe('Me, Asha');
+  } finally {
+    if (original) rows.con = original; else delete rows.con;
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it('shows the delete confirmation actions in every Activity List view', async () => {
+  const { ActivityList } = await import('@/components/pages/activities');
+  const original = rows.act;
+  rows.act = [{ id: 74, name: 'Delete candidate' }];
+  const del = vi.spyOn(store, 'del');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const open = () => act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Delete Delete candidate from Activity list"]')!.click());
+  try {
+    await act(async () => root.render(h(ActivityList)));
+    for (const view of ['List', 'Table', 'Gallery']) {
+      await act(async () => [...host.querySelectorAll<HTMLButtonElement>('[aria-label="View"] button')]
+        .find((button) => button.textContent?.endsWith(view))!.click());
+      await open();
+      const actions = host.querySelector('[role="dialog"] .modal-act')!;
+      expect([...actions.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Cancel', 'Delete from Activity list']);
+      await act(async () => actions.querySelector<HTMLButtonElement>('button')!.click());
+      expect(del).not.toHaveBeenCalled();
+    }
+    await open();
+    await act(async () => host.querySelector<HTMLButtonElement>('[role="dialog"] .modal-act .btn')!.click());
+    expect(del).toHaveBeenCalledWith('act', 74);
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+  } finally {
+    if (original) rows.act = original; else delete rows.act;
+    del.mockRestore();
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it('shows saved activity details, descriptions and Rebirth Notes on the activity page', async () => {
+  const { ActivityList } = await import('@/components/pages/activities');
+  const original = { ...rows };
+  rows.act = [{
+    id: 80, name: 'Visit the workshop', cat: 'Work', share: 'Work', biz: ['21'], deleg: ['22'],
+    rec: 'Weekly', days: ['Mon', 'Wed'], start: '2026-12-01', minDur: 45, plc: ['10'], delegatable: true,
+    why: 'Check the equipment', notes: 'Bring the tool kit',
+    notesHtml: '<p><strong>Inspect the drill first</strong></p><script>invalid</script>',
+  }];
+  rows.biz = [{ id: 21, name: 'Workshop Co' }];
+  rows.con = [{ id: 22, name: 'Asha' }];
+  rows.role = [{ id: 23, name: 'Technician', activities: ['Visit the workshop'] }];
+  rows.bud = [{ id: 24, name: 'Workshop visit budget', activityKey: 'visit the workshop', rec: 'Monthly' }];
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(ActivityList)));
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Open Visit the workshop"]')!.click());
+    const page = host.querySelector('.activity-detail-page')!;
+    const details = Object.fromEntries([...page.querySelectorAll('dt')].map((label) =>
+      [label.textContent, label.nextElementSibling?.textContent]));
+    expect(details).toMatchObject({
+      'Related to': 'Work', 'Business or job': 'Workshop Co', 'Roles / designations': 'Technician',
+      'Assigned to': 'Asha', 'Delegatable': 'Yes', 'Repeats': 'Weekly · Mon, Wed',
+      'Planned duration': '45m', 'Places': 'Studio', 'Why': 'Check the equipment',
+      'Linked budget items': 'Workshop visit budget', 'Payment frequency': 'Monthly',
+    });
+    expect(details['Life area']).toContain('Work');
+    expect(page.textContent).toContain('Bring the tool kit');
+    expect(page.querySelector('.rt strong')?.textContent).toBe('Inspect the drill first');
+    expect(page.querySelector('script')).toBeNull();
+  } finally {
+    for (const key of ['act', 'biz', 'con', 'role', 'bud']) {
+      if (original[key]) rows[key] = original[key];
+      else delete rows[key];
+    }
     await act(async () => root.unmount());
     host.remove();
   }

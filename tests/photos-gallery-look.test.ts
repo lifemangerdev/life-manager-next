@@ -36,3 +36,49 @@ it('🖼️ like Google / Apple Photos: grouped by day, whole photos in rows; �
   expect(puts.length).toBe(1);
   expect(document.body.textContent).toContain('1 added ✓ · 1 not added: bad.heic is in a format');
 });
+
+it('suggests existing albums in Add photos and accepts a new album name', async () => {
+  const { Photos } = await import('@/components/pages/photos');
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  store.S.albumList = ['Empty album'];
+  const openAdd = async () => {
+    const button = [...host.querySelectorAll('button')].find((entry) => /Add photos/.test(entry.textContent || ''))!;
+    await act(async () => { button.click(); });
+    return host.querySelector<HTMLFormElement>('form:has(input[name="album"])')!;
+  };
+  const setText = (input: HTMLInputElement, value: string) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  try {
+    await act(async () => root.render(h(Photos)));
+    const form = await openAdd();
+    const album = form.querySelector<HTMLInputElement>('input[name="album"]')!;
+    await act(async () => { album.focus(); });
+    expect([...form.querySelectorAll('[role="option"]')].map((option) => option.textContent)).toEqual(['Empty album', 'Family']);
+    await act(async () => { setText(album, 'fam'); });
+    const family = form.querySelector('[role="option"]')!;
+    expect(family.textContent).toBe('Family');
+    await act(async () => { family.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); });
+    expect(album.value).toBe('Family');
+    await act(async () => {
+      setText(form.querySelector<HTMLInputElement>('[name="url"]')!, 'https://example.test/photo.jpg');
+      form.requestSubmit();
+    });
+    expect(puts.at(-1)).toMatchObject({ album: 'Family' });
+
+    const next = await openAdd();
+    await act(async () => {
+      setText(next.querySelector<HTMLInputElement>('[name="album"]')!, 'Winter trip');
+      setText(next.querySelector<HTMLInputElement>('[name="url"]')!, 'https://example.test/second.jpg');
+      next.requestSubmit();
+    });
+    expect(puts.at(-1)).toMatchObject({ album: 'Winter trip' });
+  } finally {
+    delete store.S.albumList;
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});

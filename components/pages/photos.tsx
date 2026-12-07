@@ -1,13 +1,15 @@
 'use client';
-import { FormEvent, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fullPhoto, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
-import { fmtDate, today } from '@/lib/util';
+import { fmtDate, ld, today } from '@/lib/util';
 import { AddPopup, Card, CopyBtn, Empty, Popup, SelBar, useSelection } from '../ui';
-import { Chips, isUrl, LinkText } from '../Crud';
+import { Chips, Combo, isUrl, LinkText } from '../Crud';
 import { NavCtx } from '@/lib/navigation';
 import { captureAccount } from '@/lib/accountSession';
+import { photoColorTerm, usePhotoColors } from '@/lib/photoColors';
 import { useScope } from '@/lib/scope';
 import { bizIds, jobLabel, inBiz, type Field } from '@/lib/config';
+import { placeManyIn, usePointerSort } from '../PointerSort';
 
 /** 👤 / 💼 which side a photo is on: Work (or a business's / job's), Both, else personal (older photos with nothing set). */
 export const photoSide = (x: any): 'life' | 'work' | 'both' => (x?.share === 'Both' ? 'both' : x?.share === 'Work' || bizIds(x).length ? 'work' : 'life');
@@ -15,6 +17,83 @@ export const photoSide = (x: any): 'life' | 'work' | 'both' => (x?.share === 'Bo
 export const photoInScope = (x: any, scope: string) => scope === 'all' || photoSide(x) === 'both' || photoSide(x) === scope;
 /** 📌 pinned photos first, then newest first. */
 const photoOrder = (a: any, b: any) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.date).localeCompare(String(a.date)) || b.id - a.id;
+
+const ALBUM_ORDER_KEY = 'albumPhotoOrder';
+type AlbumPhotoOrders = Record<string, number[]>;
+
+const PHOTO_SORTS = [
+  ['az', 'A to Z'],
+  ['custom', 'Custom'],
+  ['created-asc', 'Date created (ascending)'],
+  ['created-desc', 'Date created (descending)'],
+  ['edited-asc', 'Last edited/updated (ascending)'],
+  ['edited-desc', 'Last edited/updated (descending)'],
+] as const;
+type PhotoSort = typeof PHOTO_SORTS[number][0];
+
+function photoCreated(photo: any) {
+  const epoch = Number(photo.id);
+  return Date.parse(photo.created) || (epoch >= 946684800000 ? epoch : 0) || Date.parse(photo.date) || 0;
+}
+
+function photoUpdated(photo: any, updated: Record<string, string>) {
+  return Math.max(Date.parse(photo.edited) || 0, Date.parse(updated[String(photo.id)]) || 0) || photoCreated(photo);
+}
+
+const photoSortName = (photo: any) => String(photo.caption || '').trim() || String(photo.name || '').trim();
+
+function albumPhotoOrder(photos: any[], order: readonly number[]) {
+  const rank = new Map(order.map((id, index) => [id, index]));
+  return photos.slice().sort((a, b) =>
+    Number(!!b.pinned) - Number(!!a.pinned)
+    || (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity)
+    || photoOrder(a, b));
+}
+
+function AlbumPhotoReorder({ album, photos, onMove, onClose }: {
+  album: string; photos: any[]; onMove: (id: number, index: number) => void; onClose: () => void;
+}) {
+  const groups = [{ key: 'pinned', rows: photos.filter((photo) => photo.pinned) }, { key: 'photos', rows: photos.filter((photo) => !photo.pinned) }];
+  const sort = usePointerSort((id, group, index) => {
+    const target = groups.find((entry) => entry.key === group);
+    if (!target?.rows.some((photo) => String(photo.id) === id)) return;
+    onMove(Number(id), index);
+  });
+  return (
+    <Popup title={`Rearrange photos · ${album}`} onClose={onClose}>
+      <p className="mu">Drag photos or use the arrows. Changes save as you go.</p>
+      {groups.filter((group) => group.rows.length).map(({ key, rows }) => {
+        const ids = rows.map((row) => String(row.id));
+        return (
+          <section key={key} aria-label={key === 'pinned' ? 'Pinned photos' : 'Album photos'}>
+            {key === 'pinned' ? <h4>📌 Pinned</h4> : null}
+            <div {...sort.zone(key, rows.length)}>
+              {rows.map((photo, index) => {
+                const name = photo.caption || `Photo from ${fmtDate(photo.date)}`;
+                return (
+                  <div key={photo.id}>
+                    {sort.showsAt(key, index, ids) ? <div className="goal-drop-ph" aria-hidden="true">Drop here</div> : null}
+                    <div className="row album-sort-row" {...sort.item(String(photo.id), key, index)}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img className="logo" src={photo.th || photo.data || photo.url} alt="" draggable={false} referrerPolicy="no-referrer" />
+                      <span>{name}</span>
+                      <div className="acts" onPointerDown={(event) => event.stopPropagation()}>
+                        <button type="button" className="fclear" aria-label={`Move ${name} earlier`} disabled={index === 0} onClick={() => onMove(photo.id, index - 1)}>↑</button>
+                        <button type="button" className="fclear" aria-label={`Move ${name} later`} disabled={index === rows.length - 1} onClick={() => onMove(photo.id, index + 2)}>↓</button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              {sort.showsAt(key, rows.length, ids) ? <div className="goal-drop-ph" aria-hidden="true">Drop here</div> : null}
+            </div>
+          </section>
+        );
+      })}
+      <div className="modal-act"><button type="button" className="btn" onClick={onClose}>Done</button></div>
+    </Popup>
+  );
+}
 
 /** 🏷️ A photo's tags read from its form: each picked tag (and any typed with commas), without a leading #. */
 const tagsFrom = (fd: FormData) => [...new Set(fd.getAll('tags').flatMap((v) => String(v).split(',')).map((t) => t.trim().replace(/^#+/, '')).filter(Boolean))];
@@ -300,9 +379,28 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
   const passport = !!fixedAlbum && !social;
   const [postSt, setPostSt] = useState('');
   const { photos, reload, updatePhoto } = usePhotos();
-  const { S, list: listOf } = useStore();
+  const { S, list: listOf, setKey, readOnly } = useStore();
   const nav = useContext(NavCtx);
   const [album, setAlbum] = useState(startAlbum);
+  const [rearranging, setRearranging] = useState(false);
+  const [photoSort, setPhotoSort] = useState<PhotoSort>(() => {
+    try {
+      const saved = localStorage.getItem('lifemgr-photo-sort');
+      return PHOTO_SORTS.find(([key]) => key === saved)?.[0] || 'custom';
+    } catch { return 'custom'; }
+  });
+  const changeSort = (sort: PhotoSort) => {
+    setPhotoSort(sort);
+    try { localStorage.setItem('lifemgr-photo-sort', sort); } catch {}
+  };
+  const [updatedDates, setUpdatedDates] = useState<Record<string, string>>({});
+  const sortByEdited = photoSort.startsWith('edited-');
+  useEffect(() => {
+    if (!sortByEdited || !photos?.length) return;
+    let current = true;
+    photoDB.updatedAt().then((dates) => { if (current) setUpdatedDates(dates); }).catch(() => {});
+    return () => { current = false; };
+  }, [sortByEdited, photos]);
   const [tag, setTag] = useState('');
   const [q, setQ] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -327,7 +425,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
       const image = await shrinkImage(file);
       account.assert();
       const { url, _lite, ...details } = photo;
-      const updated = { ...details, ...image };
+      const updated = { ...details, ...image, edited: new Date().toISOString() };
       await photoDB.put(updated);
       account.assert();
       updatePhoto(updated);
@@ -347,7 +445,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
       const png = await removeBg(whole.data || whole.url, setBg);
       const s = await shrinkImage(new File([png], 'cutout.png', { type: 'image/png' }));
       const id = Date.now();
-      const { url, _lite, ...rest } = cur;
+      const { url, _lite, created, edited, ...rest } = cur;
       await photoDB.put({ ...rest, id, date: today(), caption: cur.caption ? `${cur.caption} (no background)` : 'No background', data: s.data, th: s.th });
       await reload();
       setOpen(id);
@@ -373,7 +471,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
       let i = 0;
       for (const file of files) {
         const s = await shrinkImage(file);
-        await photoDB.put({ id: Date.now() + i++, date: today(), album: albumName, caption: '', tags: [], data: s.data, th: s.th });
+        await photoDB.put({ id: Date.now() + i++, date: today(), album: albumName, name: file.name, caption: '', tags: [], data: s.data, th: s.th });
       }
       setMsg(`${i} photo${i > 1 ? 's' : ''} added ✓`);
       await reload();
@@ -415,24 +513,63 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
     return () => document.removeEventListener('paste', onPaste, true);
   }, [album, askDel, fixedAlbum, open, pastePhotos]);
 
-  // hooks must run before the early return below
+  // 👤 / 💼 the switch: only this side's photos (passport photos are always yours)
+  const sided = useMemo(() => (photos || []).filter((photo) => fixedAlbum || (biz ? inBiz(photo, biz) : photoInScope(photo, scope))), [photos, fixedAlbum, biz, scope]);
+  const pool = fixedAlbum ? sided.filter((photo) => photo.album === fixedAlbum) : sided;
+  const candidates = useMemo(() => sided.filter((photo) =>
+    (!(fixedAlbum || album) || photo.album === (fixedAlbum || album))
+    && (!tag || (photo.tags || []).includes(tag))
+    && (!social || !postSt || (photo.pstatus || 'Idea') === postSt)),
+  [sided, fixedAlbum, album, tag, social, postSt]);
+  const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean).map((word) => ({ word, color: photoColorTerm(word) }));
+  const { scanning, hasColor } = usePhotoColors(candidates, terms.some((term) => !!term.color));
   const curSrc = useFullSrc(open && photos ? photos.find((x) => x.id === open && (!fixedAlbum || x.album === fixedAlbum)) || null : null);
   if (photos === null) return <Empty>Loading photos…</Empty>;
 
-  // 👤 / 💼 the switch: only this side's photos (passport photos are always yours)
-  const sided = fixedAlbum ? photos : photos.filter((x) => (biz ? inBiz(x, biz) : photoInScope(x, scope)));
-  const pool = fixedAlbum ? sided.filter((x) => x.album === fixedAlbum) : sided;
   const albums = [...new Set([...sided.map((x) => x.album), ...(scope === 'work' ? [] : S[ALBUMS_KEY] || [])])].sort();
   const tags = [...new Set(pool.flatMap((x) => x.tags || []))].sort();
   // 🏷️ suggested when tagging: every tag on your photos
   const allTags = [...new Set(photos.flatMap((x) => x.tags || []))].map(String).sort((a, b) => a.localeCompare(b));
-  const list = pool
-    .filter((x) => fixedAlbum || !album || x.album === album)
-    .filter((x) => !tag || (x.tags || []).includes(tag))
-    // 🔍 the search: caption, album, tags, file name, date, post text
-    .filter((x) => { const w = q.trim().toLowerCase(); if (!w) return true; const hay = [x.caption, x.notes, x.album, ...(x.tags || []), x.name, x.date, x.date ? fmtDate(x.date) : '', x.pstatus].filter(Boolean).join(' ').toLowerCase(); return w.split(/\s+/).every((t) => hay.includes(t)); })
-    .filter((x) => !social || !postSt || (x.pstatus || 'Idea') === postSt)
-    .sort(photoOrder);
+  const albumName = fixedAlbum || album;
+  const orderKey = albumName ? `album:${albumName}` : 'all-photos';
+  const savedOrder = (S[ALBUM_ORDER_KEY] as AlbumPhotoOrders | undefined)?.[orderKey];
+  const reorderablePhotos = albumName ? pool.filter((photo) => photo.album === albumName) : pool;
+  const timestamp = sortByEdited ? (photo: any) => photoUpdated(photo, updatedDates) : photoCreated;
+  const orderPhotos = (rows: any[]) => {
+    if (photoSort === 'custom') return albumPhotoOrder(rows, savedOrder || []);
+    const dir = photoSort.endsWith('-desc') ? -1 : 1;
+    return rows.slice().sort((a, b) => {
+      const pins = Number(!!b.pinned) - Number(!!a.pinned);
+      if (pins) return pins;
+      if (photoSort === 'az') {
+        const left = photoSortName(a), right = photoSortName(b);
+        return Number(!left) - Number(!right) || left.localeCompare(right, undefined, { sensitivity: 'base', numeric: true }) || photoOrder(a, b);
+      }
+      return dir * (timestamp(a) - timestamp(b)) || photoOrder(a, b);
+    });
+  };
+  const moveInAlbum = (id: number, index: number) => {
+    if (readOnly) return;
+    const chosen = reorderablePhotos.find((photo) => photo.id === id);
+    if (!chosen) return;
+    setKey(ALBUM_ORDER_KEY, (all: AlbumPhotoOrders = {}) => {
+      const current = all[orderKey] || [];
+      const group = reorderablePhotos.filter((photo) => !!photo.pinned === !!chosen.pinned);
+      const sorted = albumPhotoOrder(group, current);
+      const moved = placeManyIn(sorted, [chosen], index);
+      if (moved.every((photo, at) => photo.id === sorted[at].id)) return all;
+      const active = new Set(group.map((photo) => photo.id));
+      const present = new Set(current);
+      const remaining = [...current, ...albumPhotoOrder(reorderablePhotos, current).map((photo) => photo.id).filter((id) => !present.has(id))];
+      let next = 0;
+      return { ...all, [orderKey]: remaining.map((id) => active.has(id) ? moved[next++].id : id) };
+    });
+  };
+  const list = orderPhotos(candidates.filter((photo) => {
+    if (!terms.length) return true;
+    const text = [photo.caption, photo.notes, photo.album, ...(photo.tags || []), photo.name, photo.date, photo.date ? fmtDate(photo.date) : '', photo.pstatus].filter(Boolean).join(' ').toLowerCase();
+    return terms.every(({ word, color }) => text.includes(word) || (color && hasColor(photo, color)));
+  }));
   const cur = open ? pool.find((x) => x.id === open) : null;
   const at = cur ? list.findIndex((x) => x.id === cur.id) : -1;
   stepRef.current = (d: number) => { if (at < 0) return; const next = list[at + d]; if (next) setOpen(next.id); };
@@ -465,7 +602,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
       for (const file of Array.from(files || [])) {
         try {
           const s = await shrinkImage(file);
-          await photoDB.put({ id: Date.now() + i++, ...meta(), data: s.data, th: s.th });
+          await photoDB.put({ id: Date.now() + i++, ...meta(), name: file.name, data: s.data, th: s.th });
         } catch (err: any) { failed.push(err?.message || `${file.name}: couldn’t be added`); }
       }
       await reload();
@@ -478,11 +615,11 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
   };
 
   const move = async (photo: any, album: string) => {
-    await photoDB.put({ ...photo, album });
+    await photoDB.put({ ...photo, album, edited: new Date().toISOString() });
     await reload();
   };
   // a photo's details changed (pinned, Personal / Work…), saved as it is otherwise
-  const savePhoto = async (photo: any, ch: Record<string, any>) => { await photoDB.put({ ...photo, ...ch }); await reload(); };
+  const savePhoto = async (photo: any, ch: Record<string, any>) => { await photoDB.put({ ...photo, ...ch, edited: new Date().toISOString() }); await reload(); };
 
   const removeMany = async () => {
     for (const x of list.filter((x) => pick.has(x.id))) await photoDB.remove(x.id);
@@ -513,8 +650,8 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
           {fixedAlbum ? null : (
             <label>
               📁 Album
-              <input name="album" list="albl" placeholder="e.g. Family" defaultValue={album} />
-              <datalist id="albl">{albums.map((a) => <option key={a} value={a} />)}</datalist>
+              <Combo k="photos" initial={album}
+                f={{ n: 'album', l: 'Album', ic: '📁', t: 'combo', o: albums, from: [], opt: true, ph: 'Search albums or type a new name' }} />
             </label>
           )}
           <label>💬 {social ? 'Post copy / caption' : fixedAlbum ? 'Size / purpose' : 'Caption'}<input name="caption" placeholder={passport ? 'e.g. 35×45 mm, white background' : ''} /></label>
@@ -546,10 +683,14 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
         </div>
       ) : null}
       {pool.length ? (
-        <div className="lbar">
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Search photos: caption, notes, album, tag, date…" aria-label="Search photos" style={{ flex: '1 1 200px', maxWidth: 340 }} />
+        <div className="lbar" style={{ flexWrap: 'wrap' }}>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Search photos, including colors…" aria-label="Search photos" style={{ flex: '1 1 200px', maxWidth: 340 }} />
           {tags.length ? <button type="button" className={'fclear' + (tag ? ' set' : '')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>🔎 Filter{tag ? ' (active)' : ''}</button> : null}
           <div style={{ flex: 1 }} />
+          <select aria-label="Sort photos" value={photoSort} onChange={(e) => changeSort(e.target.value as PhotoSort)} style={{ width: 'auto', maxWidth: '100%' }}>
+            {PHOTO_SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          {!readOnly && reorderablePhotos.length > 1 ? <button type="button" className="fclear" onClick={() => { changeSort('custom'); setRearranging(true); }}>Rearrange photos</button> : null}
           {list.length ? <button type="button" className="fclear slide-btn" onClick={() => setShow(0)} title="Play the photos shown, one after another">▶ Slideshow</button> : null}
           <div className="vtog" role="group" aria-label="Photo size" style={{ marginLeft: 'auto' }}>
             {([['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']] as const).map(([v, l]) => (
@@ -570,12 +711,18 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
         </div>
       ) : null}
 
+      {scanning ? <p className="mu" role="status">Checking photo colors…</p> : null}
       {pick.some ? <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><button type="button" className="fclear" onClick={async () => { for (const x of list.filter((p) => pick.has(p.id))) { await downloadPhoto(x); await new Promise((r) => setTimeout(r, 350)); } }}>⬇️ Download {list.filter((x) => pick.has(x.id)).length}</button></div> : null}
       <SelBar n={list.filter((x) => pick.has(x.id)).length} total={list.length} noun="photo" onAll={() => list.forEach((x) => { if (!pick.has(x.id)) pick.toggle(x.id); })} onClear={pick.clear} onDelete={removeMany} />
       {list.length ? (
         // 🖼️ like Google Photos / Apple Photos: by day, each photo whole (its own shape) in rows that fill the width
         <div className={`jg-wrap ${size}` + (pick.some ? ' selmode' : '')}>
-          {dayGroups(list).map(([label, xs]) => (
+          {(photoSort === 'az' || (photoSort === 'custom' && savedOrder?.length)
+            ? [['📌 Pinned', list.filter((photo) => photo.pinned)], [albumName || 'All photos', list.filter((photo) => !photo.pinned)]] as [string, any[]][]
+            : dayGroups(list, photoSort === 'custom' ? undefined : (photo) => {
+                const stamp = timestamp(photo);
+                return stamp ? ld(new Date(stamp)) : '';
+              })).filter(([, photos]) => photos.length).map(([label, xs]) => (
             <section key={label} className="jg-day">
               <h4>{label} <span className="mu">· {xs.length}</span></h4>
               <div className="jg">
@@ -601,9 +748,10 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
           ))}
         </div>
       ) : (
-        <div className="card empty">{album ? `No photos in “${album}” yet — add some with the button above.` : 'No photos yet — upload your first one above.'}</div>
+        scanning ? null : <div className="card empty">{terms.length ? 'No photos match your search.' : album ? `No photos in “${album}” yet — add some with the button above.` : 'No photos yet — upload your first one above.'}</div>
       )}
 
+      {rearranging ? <AlbumPhotoReorder album={albumName || 'All photos'} photos={albumPhotoOrder(reorderablePhotos, savedOrder || [])} onMove={moveInAlbum} onClose={() => setRearranging(false)} /> : null}
       {show != null && list.length ? <Slideshow photos={list} start={show} onClose={() => setShow(null)} /> : null}
       {cur ? (
         <div className="lbw">
@@ -666,13 +814,13 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
 /** Row height for Small / Medium / Large. */
 const ROW_H: Record<string, number> = { sm: 120, md: 190, lg: 280 };
 /** 📅 Photos by day, newest first ("Today", "Yesterday", "Mon, 3 Nov 2026"), 📌 pinned ones first on their own. */
-function dayGroups(list: any[]): [string, any[]][] {
+function dayGroups(list: any[], dateOf = (photo: any) => String(photo.date || '')): [string, any[]][] {
   const t = today(), y = new Date(Date.now() - 864e5); const yd = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
   const out: [string, any[]][] = [];
   const pinned = list.filter((x) => x.pinned);
   if (pinned.length) out.push(['📌 Pinned', pinned]);
   for (const x of list.filter((p) => !p.pinned)) {
-    const d = String(x.date || '');
+    const d = dateOf(x);
     const label = d === t ? 'Today' : d === yd ? 'Yesterday' : d ? new Date(d + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : 'No date';
     const last = out[out.length - 1];
     if (last && last[0] === label) last[1].push(x); else out.push([label, [x]]);
@@ -756,6 +904,7 @@ function Albums({ covers, setCovers, saved, setSaved, onOpen }: {
   covers: Record<string, number>; setCovers: (c: Record<string, number>) => void; saved: string[]; setSaved: (l: string[]) => void; onOpen: (album: string) => void;
 }) {
   const { photos: everyPhoto, reload } = usePhotos();
+  const { setKey } = useStore();
   const scope = useScope();
   // 👤 / 💼 the switch: only this side's photos and albums
   const photos = everyPhoto === null ? null : everyPhoto.filter((x) => photoInScope(x, scope));
@@ -773,7 +922,19 @@ function Albums({ covers, setCovers, saved, setSaved, onOpen }: {
     const to = name.trim();
     if (!to || to === from) { setRenaming(''); return; }
     if (albums.includes(to) && !confirm(`An album called “${to}” already exists. Move all photos from “${from}” into it?`)) return;
-    for (const x of inAlbum(from)) await photoDB.put({ ...x, album: to });
+    const movingPhotos = inAlbum(from);
+    const edited = new Date().toISOString();
+    for (const x of movingPhotos) await photoDB.put({ ...x, album: to, edited });
+    setKey(ALBUM_ORDER_KEY, (orders: AlbumPhotoOrders = {}) => {
+      const sourceKey = `album:${from}`, targetKey = `album:${to}`;
+      const source = orders[sourceKey] || [], target = orders[targetKey] || [];
+      if (!source.length && !target.length) return orders;
+      const movingIds = new Set(movingPhotos.map((photo) => photo.id));
+      const remaining = source.filter((id) => !movingIds.has(id));
+      const next = { ...orders, [targetKey]: [...new Set([...target, ...inAlbum(to).map((photo) => photo.id), ...albumPhotoOrder(movingPhotos, source).map((photo) => photo.id)])] };
+      if (remaining.length) next[sourceKey] = remaining; else delete next[sourceKey];
+      return next;
+    });
     if (saved.includes(from)) setSaved([...new Set(saved.map((a) => (a === from ? to : a)))]);
     const next = { ...covers };
     if (next[from] && !next[to]) next[to] = next[from];

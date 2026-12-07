@@ -15,6 +15,7 @@ export function bulkChanges(v: Record<string, string>) {
     const t = String(x ?? '').trim();
     if (t === KEEP) return;
     if (k === 'stock') out.stock = t === 'In stock';
+    else if (k === 'important' || k === 'urgent') out[k] = t === 'Yes';
     else if (k === 'merch' || k === 'season') out[k] = t === CLEAR ? [] : [t];
     else if (k === 'color' || k === 'material') out[k] = t === CLEAR ? [] : t.split(',').map((c) => c.trim()).filter((c, i, a) => c && a.findIndex((x) => x.toLowerCase() === c.toLowerCase()) === i);
     else if (k === 'sub') return;
@@ -28,10 +29,10 @@ export function bulkChanges(v: Record<string, string>) {
     Object.assign(out, {
       min: '', cur: '', ideal: '', lim: 0, buyPrice: '',
       minName: '', minUrl: '', minBrand: [], curName: '', curUrl: '', curBrand: [], idealName: '', idealUrl: '', idealBrand: [],
-      ctype: '', cdir: '', emiTotal: '', emiAmount: '', rec: '', days: [], mday: '', ymon: '', due: '',
+      ctype: '', cdir: '', emiDownPayment: '', emiTotal: '', emiAmount: '', rec: '', days: [], mday: '', ymon: '', due: '',
     });
   } else if (v.payType === 'Cash') {
-    Object.assign(out, { emiTotal: '', emiAmount: '' });
+    Object.assign(out, { emiDownPayment: '', emiTotal: '', emiAmount: '' });
   }
   return out;
 }
@@ -39,7 +40,7 @@ export function bulkChanges(v: Record<string, string>) {
 const opts = (n: string) => (C.bud.f.find((f) => f.n === n)?.o || []) as string[];
 const FIELDS: [string, string, string[]][] = [
   ['payType', '💳 Payment type', opts('payType')], ['ctype', '📐 Cost type', opts('ctype')], ['cdir', '🧭 Direct / Indirect', opts('cdir')], ['rec', '🔁 Payment recurring', opts('rec')], ['use', '♻️ Usage recurring', opts('use')],
-  ['nw', '⚖️ Need / Want', opts('nw')], ['kind', '📦 Service / Goods', opts('kind')], ['stock', '📦 Stock', ['In stock', 'Out of stock']], ['season', '🌦️ Season', opts('season')], ['gender', '🚻 For which gender', opts('gender')],
+  ['nw', '⚖️ Need / Want', opts('nw')], ['important', '📌 Important?', ['Yes', 'No']], ['urgent', '🚨 Urgent?', ['Yes', 'No']], ['kind', '📦 Service / Goods', opts('kind')], ['stock', '📦 Stock', ['In stock', 'Out of stock']], ['season', '🌦️ Season', opts('season')], ['gender', '🚻 For which gender', opts('gender')],
 ];
 
 /** ✏️ Change the ticked budget items together. */
@@ -88,7 +89,7 @@ export function BulkBudget({ rows, onDone }: { rows: any[]; onDone: (pairs: [any
             {subs.length && v.cat !== CLEAR ? select('sub', '🗂️ Sub-category', subs, false) : null}
             {text('material', '🧵 Material types (comma-separated)', 'Don’t change, or e.g. Cotton, Steel')}
             {text('color', '🎨 Colours (comma-separated)', 'Don’t change, or e.g. Black, White')}
-            {FIELDS.map(([k, l, o]) => select(k, l, o, k !== 'rec' && k !== 'stock' && k !== 'payType'))}
+            {FIELDS.map(([k, l, o]) => select(k, l, o, !['rec', 'stock', 'payType', 'important', 'urgent'].includes(k)))}
           </div>
           <div className="modal-act">
             <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setOpen(false)}>Cancel</button>

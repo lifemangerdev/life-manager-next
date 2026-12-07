@@ -1,4 +1,5 @@
 import { notADish, seedDishes } from './dishes';
+import { backfillIncomeDebts } from './incomeDebts';
 import { WORD_SUBJECTS } from './config';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
 
@@ -33,6 +34,7 @@ export function upgrade(raw: any) {
   if (Array.isArray(raw.pw) && raw.pw.some((r: any) => !r.email && looksEmail(r.user))) raw.pw = raw.pw.map((r: any) => (!r.email && looksEmail(r.user) ? { ...r, email: String(r.user).trim(), user: '' } : r));
   // a debt's balance became worked out: what it stands at today is where existing ones start
   if (Array.isArray(raw.debt) && raw.debt.some((d: any) => d.orig === undefined)) raw.debt = raw.debt.map((d: any) => (d.orig === undefined ? { ...d, orig: +d.bal || 0 } : d));
+  backfillIncomeDebts(raw);
   // goals had more statuses and a progress figure before: what's left is not started, in progress, completed
   const GOAL_STATUS: Record<string, string> = { Achieved: 'Completed', 'On hold': 'Not started', Dropped: 'Not started' };
   if (Array.isArray(raw.goal) && raw.goal.some((g: any) => GOAL_STATUS[g.status])) raw.goal = raw.goal.map((g: any) => (GOAL_STATUS[g.status] ? { ...g, status: GOAL_STATUS[g.status] } : g));

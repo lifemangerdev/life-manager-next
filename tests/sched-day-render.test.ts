@@ -23,6 +23,7 @@ it("📅 Today's schedule: the ideal activities with today's own times, and a st
   expect(el.textContent).not.toContain('Shifted day');
   const start = el.querySelector('input[aria-label="Gym: start"]') as HTMLInputElement;
   expect(start.value).toBe('09:00');
+  expect(start.closest('.daytime-today')).not.toBeNull();
   expect((el.querySelector('input[aria-label="Gym: duration in minutes"]') as HTMLInputElement).value).toBe('60');
   expect(el.textContent).toContain('↺ Ideal');
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
@@ -47,7 +48,40 @@ it("📅 Today's schedule: the ideal activities with today's own times, and a st
   expect((el2.querySelector('.lines input[aria-label="Gym: start"]') as HTMLInputElement).value).toBe('09:00');
   expect(el2.querySelector('.lines input[aria-label="Gym: end"]')).not.toBeNull();
   expect(el2.querySelector('.lines input[aria-label="Gym: duration in minutes"]')).not.toBeNull();
+  await act(async () => {
+    ([...el2.querySelectorAll<HTMLButtonElement>('.sched-which button')].find((button) => button.textContent?.includes('Tomorrow’s schedule'))!).click();
+  });
+  const tomorrowStart = el2.querySelector('input[aria-label="Gym: start"]');
+  expect(tomorrowStart).not.toBeNull();
+  expect(tomorrowStart?.closest('.daytime-today')).toBeNull();
   // the ideal tab still lists the ideal time
   await act(async () => { (([...el.querySelectorAll('button')].find((b) => b.textContent === '✨ Ideal schedule (early morning)')) as HTMLButtonElement).click(); });
   expect(el.querySelector('input[aria-label="Gym: start"]')).toBeNull();
+});
+
+it('shows duration only in the activity sentence on mobile Today, with the editor available tomorrow', async () => {
+  const original = window.matchMedia;
+  window.matchMedia = (media) => ({
+    media, matches: media === '(max-width: 700px)', onchange: null,
+    addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
+    dispatchEvent: () => true,
+  });
+  localStorage.setItem('lifemgr-sched-day', 'today');
+  localStorage.setItem('lifemgr-schi-mode', 'list');
+  localStorage.setItem('lifemgr-view-m-schi', 'list');
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  try {
+    await act(async () => root.render(h(ScheduleIdeal)));
+    expect(el.querySelector('.lines')?.textContent).toContain('for 60 min (1 hr)');
+    expect(el.querySelector('[aria-label="Gym: duration in minutes"]')).toBeNull();
+    await act(async () => [...el.querySelectorAll<HTMLButtonElement>('.sched-which button')]
+      .find((button) => button.textContent?.includes('Tomorrow’s schedule'))!.click());
+    expect(el.querySelector('[aria-label="Gym: duration in minutes"]')).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    window.matchMedia = original;
+    el.remove();
+  }
 });

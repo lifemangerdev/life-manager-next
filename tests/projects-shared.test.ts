@@ -182,6 +182,8 @@ it('switches project tasks among Gallery, Table, List and the drag-and-drop Boar
     expect(el.querySelector('.prj-taskpage')).toBeTruthy();
     await selectView('Board');
     expect(el.querySelectorAll('.pb-card[data-sort-id]')).toHaveLength(2);
+    expect(el.querySelector('.pb-todo .pb-card [title="Medium priority"]')?.textContent).toBe('⚑ Medium');
+    expect(el.querySelector('.pb-done .pb-card [title="High priority"]')?.textContent).toBe('⚑ High');
   } finally {
     await act(async () => root.unmount());
     el.remove();

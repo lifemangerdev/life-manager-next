@@ -25,7 +25,7 @@ export function breathAt(elapsed: number, steps: MedStep[] = BREATH) {
 
 export const BELL = '/sounds/bell.m4a';
 /** While a session is open it ends the running timer itself, with the bell, so the timer's alarm waits (Reminders). */
-export const breathSession = { on: false };
+export const breathSession = { on: false, silent: false };
 
 /** What's left of a session with an end: whole rounds that still fit or are under way, and the time as "m:ss" (with hours when long). */
 export function medLeft(endAt: number, now: number, steps: MedStep[] = BREATH) {

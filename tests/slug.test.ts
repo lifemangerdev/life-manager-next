@@ -17,6 +17,14 @@ describe('addresses', () => {
       expect(parseRoute(p)).toEqual({ tab: n.k, sub: s.k });
     }
   });
+  it('uses the Time Logger address and keeps old Time Tracker bookmarks working', () => {
+    expect(routePath('timer', 'x')).toBe('/time-logger');
+    for (const prefix of [[], ['personal'], ['work']]) {
+      const oldRoute = [...prefix, 'time-tracker'];
+      expect(allRoutes()).toContainEqual(oldRoute);
+      expect(parseRoute('/' + oldRoute.join('/'))).toEqual({ tab: 'timer', sub: 'x' });
+    }
+  });
   it('do not clash with the other pages, and unknown ones mean nothing', () => {
     const tops = allRoutes().map((r) => r[0]);
     for (const x of ['landing', 'shared', 'api', 'download']) expect(tops).not.toContain(x);

@@ -5,7 +5,7 @@ import { linkHtml } from '@/lib/links';
 import { attDB, useStore } from '@/lib/store';
 import { VoiceClip, VoicePlayer, VoiceRecorder } from '../VoiceNotes';
 import { SheetEditor, SheetPreview } from '../SheetEditor';
-import { blankSheet, cellName, evaluate, showValue, toCSV, type Sheet } from '@/lib/sheet';
+import { blankSheet, cellName, evaluate, showValue, toCSV } from '@/lib/sheet';
 import { AddPopup, CopyBtn, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
 import { BIZ_F, bizIds, Field, inBiz, jobLabel } from '@/lib/config';
 import { createdIso, fmtStamp, RefMany, Stamps, useDropdown } from '../Crud';
@@ -100,8 +100,13 @@ function NoteForm({ note, folders, onDone, which = '*', defaultTag = '', defFold
   // 💾 Save keeps the note open (a new note becomes that note, so saving again updates it); Save & exit closes it
   const [id, setId] = useState<number | null>(note?.id ?? null);
   const [saved, setSaved] = useState('');
+  const createdAt = note ? createdIso(note) : '';
+  const [updatedAt, setUpdatedAt] = useState<string>(note?.edited || createdAt);
   const [clips, setClips] = useState<VoiceClip[]>(note?.voice || []);
   const [saving, setSaving] = useState(false);
+  const [color, setColor] = useState<string>(note?.color || '');
+  const savedColor = useRef(color);
+  const previewColor = NOTE_COLORS.some(([key]) => key && key === color) ? `var(--nc-${color})` : undefined;
   const edRef = (el: HTMLDivElement | null) => {
     ed.current = el;
     if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = note?.html ? cleanHtml(note.html) : ''; }
@@ -127,10 +132,17 @@ function NoteForm({ note, folders, onDone, which = '*', defaultTag = '', defFold
     setClips(voice);
     const gone = ((note?.voice || []) as VoiceClip[]).filter((c) => !voice.some((x) => x.id === c.id));
     gone.forEach((c) => attDB.remove(c.id).catch(() => {}));
-    const v = { voice, share, biz: work ? fd.getAll('biz').map(String) : [], title, folder: String(fd.get('folder') || '').trim(), tags: tagsOf(String(fd.get('tags') || '')), pin: !!fd.get('pin'), html, pageLayout, font };
+    const v = { ...(color !== savedColor.current ? { color } : {}), voice, share, biz: work ? fd.getAll('biz').map(String) : [], title, folder: String(fd.get('folder') || '').trim(), tags: tagsOf(String(fd.get('tags') || '')), pin: !!fd.get('pin'), html, pageLayout, font };
     const now = new Date().toISOString();
-    if (id != null) patch('note', id, { ...v, edited: now });
-    else { const nid = Date.now(); add('note', { id: nid, ...v, created: now }); setId(nid); }
+    if (id != null) {
+      patch('note', id, { ...v, edited: now });
+      setUpdatedAt(now);
+    } else {
+      const nid = Date.now();
+      add('note', { id: nid, ...v, created: now });
+      setId(nid);
+    }
+    savedColor.current = color;
     setErr('');
     if (!stay) { onDone(); return; }
     setSaved(`Saved ✓ ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`);
@@ -146,6 +158,11 @@ function NoteForm({ note, folders, onDone, which = '*', defaultTag = '', defFold
   return (
     <form className="note-form" onSubmit={save}>
       {note ? actions : null}
+      {note ? <div className="mu" role="group" aria-label="Note timestamps"
+        style={{ gridColumn: '1 / -1', display: 'flex', flexWrap: 'wrap', gap: '4px 16px', fontSize: 12 }}>
+        <span>Created {createdAt ? <time dateTime={createdAt}>{fmtStamp(createdAt)}</time> : '—'}</span>
+        <span>Last updated {updatedAt ? <time dateTime={updatedAt}>{fmtStamp(updatedAt)}</time> : '—'}</span>
+      </div> : null}
       <label>
         👥 Related to
         <select name="share" value={share} onChange={(e) => setShare(e.target.value)}>
@@ -169,13 +186,16 @@ function NoteForm({ note, folders, onDone, which = '*', defaultTag = '', defFold
       <FontPicker value={font} onChange={setFont} />
       <label className="fcheck"><input type="checkbox" name="pin" defaultChecked={!!note?.pin} /><span>📌 Pin to top</span></label>
       <div style={{ flexBasis: '100%', gridColumn: '1 / -1', fontSize: 12, color: 'var(--mu)' }}>
-        🗒️ Note
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span>🗒️ Note</span>
+          {note ? <NoteColor color={color} onPick={setColor} /> : null}
+        </div>
         <div className="tb">
           {TOOLBAR.map(([cmd, label, title, arg]) => (
             <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
           ))}
         </div>
-        <div className={`ed rt note-layout-${pageLayout}`} style={{ fontFamily: noteFontFamily(font) }} ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write your note…" onKeyDown={(e) => { tabIndent(e); }} />
+        <div className={`ed rt note-layout-${pageLayout}`} style={{ backgroundColor: previewColor, fontFamily: noteFontFamily(font) }} ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write your note…" onKeyDown={(e) => { tabIndent(e); }} />
       </div>
       <div className="voice-list" style={{ flexBasis: '100%', gridColumn: '1 / -1' }}>
         <VoiceRecorder onDone={(c) => setClips((x) => [...x, c])} />
@@ -193,8 +213,7 @@ export const NOTE_COLORS: [string, string][] = [['', 'Default'], ['red', 'Red'],
 const noteBg = (n: any) => (NOTE_COLORS.some(([k]) => k && k === n?.color) ? ` nc-${n.color}` : '');
 
 /** 🎨 The colour button on a note: a row of swatches to pick its background. */
-function NoteColor({ n }: { n: any }) {
-  const { patch } = useStore();
+function NoteColor({ color = '', onPick }: { color?: string; onPick: (color: string) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <span className="nc-wrap" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
@@ -202,8 +221,8 @@ function NoteColor({ n }: { n: any }) {
       {open ? (
         <span className="nc-pop" role="group" aria-label="Pick a background colour">
           {NOTE_COLORS.map(([k, l]) => (
-            <button key={k || 'none'} type="button" className={'nc-sw' + (k ? ` nc-${k}` : ' nc-none') + ((n.color || '') === k ? ' on' : '')} title={l} aria-label={l} aria-pressed={(n.color || '') === k}
-              onClick={() => { patch('note', n.id, { color: k, edited: new Date().toISOString() }); setOpen(false); }}>{(n.color || '') === k ? '✓' : ''}</button>
+            <button key={k || 'none'} type="button" className={'nc-sw' + (k ? ` nc-${k}` : ' nc-none') + (color === k ? ' on' : '')} title={l} aria-label={l} aria-pressed={color === k}
+              onClick={() => { onPick(k); setOpen(false); }}>{color === k ? '✓' : ''}</button>
           ))}
         </span>
       ) : null}
@@ -227,13 +246,6 @@ export function MarketingNotes() {
 }
 
 /** Free-form notes: pinned first, then most recently changed; search, folder and tag filters. */
-function InlineNoteSheet({ sheet, title }: { sheet?: Sheet; title?: string }) {
-  const [value, setValue] = useState(() => sheet || blankSheet());
-  return <>
-    <SheetEditor sheet={value} onChange={setValue} name={title || 'sheet'} />
-    <input type="hidden" name="value" value={JSON.stringify(value)} />
-  </>;
-}
 function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }) {
   // 🗂️ All follows the switch at the top: in 💼 Work mode no personal notes, in 👤 Personal no work ones
   const appScope = useScope();
@@ -251,7 +263,6 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
   const [pendingDel, setPendingDel] = useState<any>(null);
   const [viewId, setViewId] = useState<number | null>(null);
   useEffect(() => {
-    if (tagged) return;
     const take = () => { const target = takeFindInList('note'); if (target?.id != null) { setQ(''); setFolder(''); setTag(''); setViewId(target.id); } };
     take(); window.addEventListener('lm-find', take); return () => window.removeEventListener('lm-find', take);
   }, [tagged]);
@@ -323,7 +334,7 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
   };
   const sheetHtml = (n: any) => {
     const sh = n.sheet || blankSheet(), v = evaluate(sh), esc = (x: any) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
-    return `<table>${Array.from({ length: sh.rows }, (_, r) => `<tr>${Array.from({ length: sh.cols }, (_, c) => `<td${(() => { const f = (sh.fmt || {})[cellName(r, c)]; return f ? ` style="${f.bg ? `background:${esc(f.bg)};` : ''}${f.fg ? `color:${esc(f.fg)};` : ''}${f.b ? 'font-weight:700;' : ''}"` : ''; })()}>${esc(showValue(v[cellName(r, c)] ?? ''))}</td>`).join('')}</tr>`).join('')}</table>`;
+    return `<table>${Array.from({ length: sh.rows }, (_, r) => `<tr>${Array.from({ length: sh.cols }, (_, c) => `<td${(() => { const f = (sh.fmt || {})[cellName(r, c)]; return f ? ` style="${f.bg ? `background:${esc(f.bg)};` : ''}${f.fg ? `color:${esc(f.fg)};` : ''}${f.b ? 'font-weight:700;' : ''}${f.align && /^(left|center|right)$/.test(f.align) ? `text-align:${f.align};` : ''}"` : ''; })()}>${esc(showValue(v[cellName(r, c)] ?? ''))}</td>`).join('')}</tr>`).join('')}</table>`;
   };
   const print = (n: any) => printRich(n.title || 'Untitled', [n.folder ? `📁 ${n.folder}` : '', ...(n.tags || []).map((t: string) => '#' + t), n.edited ? `Edited ${fmtStamp(n.edited)}` : createdIso(n) ? `Created ${fmtStamp(createdIso(n))}` : ''].filter(Boolean).join(' · '), n.kind === 'sheet' ? sheetHtml(n) : cleanHtml(n.html || ''), {
     pageSize: noteLayout(n.pageLayout) === 'a4' ? 'a4' : undefined,
@@ -352,13 +363,17 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
   };
   // 🖱️ one click opens a note to read, a double-click opens it to edit (the single click waits a moment to tell them apart)
   const clickTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const editOrOpenSheet = (n: any) => {
+    if (n.kind === 'sheet') setViewId(n.id);
+    else { setViewId(null); setEditing(n); }
+  };
   const openOrEdit = (n: any) => ({
     onClick: (e: React.MouseEvent) => { if (tick(n)(e)) return; clearTimeout(clickTimer.current); clickTimer.current = setTimeout(() => setViewId(n.id), 230); },
-    onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); clearTimeout(clickTimer.current); setViewId(null); setEditing(n); },
+    onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); clearTimeout(clickTimer.current); editOrOpenSheet(n); },
   });
 
   const startCell = () => { clearTimeout(clickTimer.current); setViewId(null); };
-  const saveCell = (id: number, field: 'title' | 'folder' | 'tags' | 'html' | 'sheet', form: HTMLFormElement) => {
+  const saveCell = (id: number, field: 'title' | 'folder' | 'tags' | 'html', form: HTMLFormElement) => {
     const note = list('note').find((row: any) => row.id === id);
     if (!note) return 'This note was deleted.';
     const value = field === 'html' ? cleanHtml(form.querySelector('[contenteditable]')?.innerHTML || '')
@@ -367,7 +382,7 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
       && !plain(field === 'html' ? value : note.html) && !note.voice?.length && note.kind !== 'sheet') {
       return 'Give the note a title or write something.';
     }
-    patch('note', id, { [field]: field === 'tags' ? tagsOf(value) : field === 'sheet' ? JSON.parse(value) : value, edited: new Date().toISOString() });
+    patch('note', id, { [field]: field === 'tags' ? tagsOf(value) : value, edited: new Date().toISOString() });
   };
 
   return (
@@ -447,16 +462,19 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
                       save={readOnly ? undefined : (form) => saveCell(n.id, 'title', form)}>
                       {n.pin ? '📌 ' : ''}{n.title || 'Untitled'}
                     </InlineTableCell>
-                    <InlineTableCell label="Note" className="mu" style={{ maxWidth: 360, fontFamily: noteFontFamily(n.font) }} onBegin={startCell}
-                      editor={n.kind === 'sheet' ? <InlineNoteSheet sheet={n.sheet} title={n.title} /> : <>
-                        <div className="tb">{TOOLBAR.map(([cmd, label, title, arg]) => <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); runTool(cmd, arg); }}>{label}</button>)}</div>
-                        <div className="ed rt" role="textbox" aria-label="Note" contentEditable suppressContentEditableWarning
-                          ref={(el) => { if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml(n.html || ''); el.focus(); } }}
-                          onKeyDown={tabIndent} />
-                      </>}
-                      save={readOnly ? undefined : (form) => saveCell(n.id, n.kind === 'sheet' ? 'sheet' : 'html', form)}>
-                      {(n.voice || []).length ? `🎙️ ${n.voice.length} · ` : ''}{txt.length > 90 ? txt.slice(0, 89) + '…' : txt || '—'}
-                    </InlineTableCell>
+                    {n.kind === 'sheet' ? <td><button type="button" className="lk" aria-label={`Open sheet ${n.title || 'Untitled'}`}
+                      onClick={(e) => { e.stopPropagation(); clearTimeout(clickTimer.current); setViewId(n.id); }}>{txt}</button></td> : (
+                      <InlineTableCell label="Note" className="mu" style={{ maxWidth: 360, fontFamily: noteFontFamily(n.font) }} onBegin={startCell}
+                        editor={<>
+                          <div className="tb">{TOOLBAR.map(([cmd, label, title, arg]) => <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); runTool(cmd, arg); }}>{label}</button>)}</div>
+                          <div className="ed rt" role="textbox" aria-label="Note" contentEditable suppressContentEditableWarning
+                            ref={(el) => { if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml(n.html || ''); el.focus(); } }}
+                            onKeyDown={tabIndent} />
+                        </>}
+                        save={readOnly ? undefined : (form) => saveCell(n.id, 'html', form)}>
+                        {(n.voice || []).length ? `🎙️ ${n.voice.length} · ` : ''}{txt.length > 90 ? txt.slice(0, 89) + '…' : txt || '—'}
+                      </InlineTableCell>
+                    )}
                     <InlineTableCell label="Folder" onBegin={startCell}
                       editor={<NoteFolderInput folders={folders} name="value" initial={n.folder || ''} autoFocus />}
                       save={readOnly ? undefined : (form) => saveCell(n.id, 'folder', form)}>
@@ -471,9 +489,9 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
                     <td className="mu" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{n.edited ? fmtStamp(n.edited) : '—'}</td>
                     <td className="ract" style={{ whiteSpace: 'nowrap' }}>
                       <button className="x" title={n.pin ? 'Unpin' : 'Pin to top'} onClick={(e) => { e.stopPropagation(); patch('note', n.id, { pin: !n.pin }); }}>{n.pin ? '📌' : '📍'}</button>
-                      <NoteColor n={n} />
+                      <NoteColor color={n.color || ''} onPick={(color) => patch('note', n.id, { color, edited: new Date().toISOString() })} />
                       <CopyBtn text={noteText(n)} label="Copy note" /><button className="x" title="Print" onClick={(e) => { e.stopPropagation(); print(n); }}>🖨️</button>
-                <button className="x" title="Edit" onClick={(e) => { e.stopPropagation(); setEditing(n); }}>✏️</button>
+                <button className="x" title="Edit" onClick={(e) => { e.stopPropagation(); clearTimeout(clickTimer.current); editOrOpenSheet(n); }}>✏️</button>
                       <button className="x" title="Delete" onClick={(e) => { e.stopPropagation(); setPendingDel(n); }}>✕</button>
                     </td>
                   </tr>
@@ -490,9 +508,9 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
               <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(n.id)} onClick={stop} onKeyDown={stop} onChange={() => pick.toggle(n.id)} />
               <div className="cact">
                 <button className="x" title={n.pin ? 'Unpin' : 'Pin to top'} onClick={(e) => { e.stopPropagation(); patch('note', n.id, { pin: !n.pin }); }}>{n.pin ? '📌' : '📍'}</button>
-                <NoteColor n={n} />
+                <NoteColor color={n.color || ''} onPick={(color) => patch('note', n.id, { color, edited: new Date().toISOString() })} />
                 <CopyBtn text={noteText(n)} label="Copy note" /><button className="x" title="Print" onClick={(e) => { e.stopPropagation(); print(n); }}>🖨️</button>
-                <button className="x" title="Edit" onClick={(e) => { e.stopPropagation(); setEditing(n); }}>✏️</button>
+                <button className="x" title="Edit" onClick={(e) => { e.stopPropagation(); clearTimeout(clickTimer.current); editOrOpenSheet(n); }}>✏️</button>
                 <button className="x" title="Delete" onClick={(e) => { e.stopPropagation(); setPendingDel(n); }}>✕</button>
               </div>
               <h4 className="note-t" style={{ fontFamily: noteFontFamily(n.font) }} title={n.title || 'Untitled'}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</h4>
@@ -514,7 +532,7 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
       {shown.length < rows.length ? <p className="mu">Showing {shown.length} of {rows.length} notes. <button type="button" className="fclear" onClick={() => setLimit((n) => n + 60)}>Show more notes</button></p> : null}
       {view ? (
         <FullView
-          pageClassName={`note-layout-${noteLayout(view.pageLayout)}`}
+          pageClassName={view.kind === 'sheet' ? 'sheet-full-width' : `note-layout-${noteLayout(view.pageLayout)}`}
           title={view.kind === 'sheet' ? <>{view.pin ? '📌 ' : ''}<input key={view.id} className="sheet-title-input" aria-label="Sheet title" defaultValue={view.title || 'Untitled sheet'} onBlur={(e) => {
             const title = e.currentTarget.value.trim() || 'Untitled sheet';
             e.currentTarget.value = title;

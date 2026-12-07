@@ -585,7 +585,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return next;
     }, 'changing');
   }, [commit]);
-  const add = useCallback((k: string, row: any) => commit((s) => ({ ...s, [k]: [...(s[k] || []), withFinishDate(k, undefined, row, today())] }), 'adding'), [commit]);
+  const add = useCallback((k: string, row: any) => commit((s) => {
+    const rows = s[k] || [];
+    if (k === 'jr' && rows.some((r: any) => r.id === row.id || r.date === row.date)) return s;
+    return { ...s, [k]: [...rows, withFinishDate(k, undefined, row, today())] };
+  }, 'adding'), [commit]);
   // 🗑️ deleted rows go to Deleted items (restore or remove for good from there)
   const del = useCallback((k: string, id: number) => commit((s) => {
     const row = (s[k] || []).find((r: any) => r.id === id);
@@ -603,14 +607,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!entry) return s;
     const restored = restoreRelated(s, entry.changes || []);
     const rows = [...(restored[entry.section] || [])];
-    if (rows.some((r: any) => String(r.id) === String(entry.row.id))) return s;
+    if (rows.some((r: any) => String(r.id) === String(entry.row.id)
+      || (entry.section === 'jr' && r.date === entry.row.date))) return s;
     rows.splice(Math.min(entry.index, rows.length), 0, entry.row);
     return { ...restored, [entry.section]: rows, _trash: s._trash.filter((x: any) => x.id !== id) };
   }, 'restoring'), [commit]);
   const purgeDeleted = useCallback((id: string) => commit((s) => ({ ...s, _trash: (s._trash || []).filter((x: any) => x.id !== id) })), [commit]);
   const patch = useCallback(
     (k: string, id: number, changes: any) =>
-      commit((s) => ({ ...s, [k]: (s[k] || []).map((r: any) => (r.id === id ? withFinishDate(k, r, { ...r, ...changes }, today()) : r)) }), 'the change'),
+      commit((s) => {
+        const rows = s[k] || [];
+        if (k === 'jr' && changes.date !== undefined) {
+          const previous = rows.find((r: any) => r.id === id);
+          if (previous?.date !== changes.date && rows.some((r: any) => r.date === changes.date)) return s;
+        }
+        return { ...s, [k]: rows.map((r: any) => r.id === id ? withFinishDate(k, r, { ...r, ...changes }, today()) : r) };
+      }, 'the change'),
     [commit]
   );
   const undo = useCallback(() => {
@@ -825,6 +837,20 @@ export async function sendPendingFiles() {
 
 export const photoDB = {
   ...files('p'),
+  /** Last update times for the photo sort without downloading any images. */
+  updatedAt: async (): Promise<Record<string, string>> => {
+    const account = captureAccount();
+    const dates: Record<string, string> = {};
+    for (let from = 0; ; from += PAGE) {
+      account.assert();
+      const { data, error } = await supabase.from('user_files').select('id,updated_at')
+        .eq('user_id', account.id).eq('store', 'p').order('id').range(from, from + PAGE - 1);
+      account.assert();
+      if (error) throw error;
+      for (const row of data) dates[String(row.id)] = row.updated_at;
+      if (data.length < PAGE) return dates;
+    }
+  },
   /** Every photo without its full image (`_lite`, with its thumbnail): what lists need, a fraction of the download. */
   // `onPage`: what has arrived so far, after each page (so the first photos show before the rest have come)
   thumbs: async (onPage?: (sofar: any[]) => void): Promise<any[]> => {

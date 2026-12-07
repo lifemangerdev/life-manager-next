@@ -118,3 +118,72 @@ it.each(['gallery', 'table'])('suggests existing folders and saves a selection w
     patch.mockRestore();
   }
 });
+
+it('previews, saves, and cancels a note background colour in the editor', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.setItem('lifemgr-notes-view', 'gallery');
+  const { Notes } = await import('@/components/pages/notes');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const patch = vi.spyOn(store, 'patch');
+  const dialog = () => host.querySelector<HTMLElement>('[aria-labelledby="note-edit-title"]')!;
+  const choose = async (color: string) => {
+    await act(async () => dialog().querySelector<HTMLButtonElement>('[aria-label="Background colour"]')!.click());
+    await act(async () => dialog().querySelector<HTMLButtonElement>(`[aria-label="${color}"]`)!.click());
+  };
+  try {
+    await act(async () => root.render(h(Notes)));
+    const card = [...host.querySelectorAll('.ccard.note')].find((n) => n.textContent?.includes('Groceries'))!;
+    await act(async () => card.querySelector<HTMLButtonElement>('[title="Edit"]')!.click());
+    await choose('Teal');
+    expect(dialog().querySelector<HTMLElement>('.ed')?.style.backgroundColor).toBe('var(--nc-teal)');
+    expect(patch).not.toHaveBeenCalled();
+    await act(async () => dialog().querySelector<HTMLButtonElement>('button[value="stay"]')!.click());
+    expect(patch).toHaveBeenLastCalledWith('note', 1, expect.objectContaining({ color: 'teal' }));
+    await choose('Default');
+    await act(async () => dialog().querySelector<HTMLButtonElement>('button[value="stay"]')!.click());
+    expect(patch).toHaveBeenLastCalledWith('note', 1, expect.objectContaining({ color: '' }));
+    await choose('Pink');
+    await act(async () => dialog().querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click());
+    expect(patch).toHaveBeenCalledTimes(2);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    localStorage.removeItem('lifemgr-notes-view');
+    patch.mockRestore();
+  }
+});
+
+it('shows the created and last updated timestamps in Edit note and refreshes the updated timestamp on Save', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.setItem('lifemgr-notes-view', 'gallery');
+  const { Notes } = await import('@/components/pages/notes');
+  const { fmtStamp } = await import('@/components/Crud');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const patch = vi.spyOn(store, 'patch');
+  const [original] = rows.note;
+  const created = '2026-12-04T08:15:00.000Z';
+  const edited = '2026-12-05T09:30:00.000Z';
+  rows.note[0] = { ...original, created, edited };
+  try {
+    await act(async () => root.render(h(Notes)));
+    const card = [...host.querySelectorAll('.ccard.note')].find((note) => note.textContent?.includes('Groceries'))!;
+    await act(async () => card.querySelector<HTMLButtonElement>('[title="Edit"]')!.click());
+    const editor = host.querySelector('[aria-labelledby="note-edit-title"]')!;
+    const timestamps = editor.querySelector('[aria-label="Note timestamps"]')!;
+    const times = () => [...timestamps.querySelectorAll('time')];
+    expect(timestamps.textContent).toContain(`Created ${fmtStamp(created)}`);
+    expect(timestamps.textContent).toContain(`Last updated ${fmtStamp(edited)}`);
+    await act(async () => editor.querySelector<HTMLButtonElement>('button[value="stay"]')!.click());
+    expect(patch).toHaveBeenLastCalledWith('note', 1, expect.objectContaining({ edited: times()[1].dateTime }));
+    expect(times()[0].dateTime).toBe(created);
+    expect(times()[1].dateTime).not.toBe(edited);
+  } finally {
+    rows.note[0] = original;
+    await act(async () => root.unmount());
+    host.remove();
+    localStorage.removeItem('lifemgr-notes-view');
+    patch.mockRestore();
+  }
+});

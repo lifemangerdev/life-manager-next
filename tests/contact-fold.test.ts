@@ -38,3 +38,33 @@ it('🎭 Known as is a searchable dropdown (Figures)', async () => {
   expect(wrap.querySelector('input[type="search"]')).toBeTruthy();
   expect(wrap.querySelectorAll('input[type="checkbox"]').length).toBe(0);
 });
+
+it('asks for an organization only when the contact was met through one', async () => {
+  const { Crud } = await import('@/components/Crud');
+  const { C } = await import('@/lib/config');
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  let api: any;
+  try {
+    await act(async () => { root.render(h(Crud as any, { k: 'con', empty: '', editable: true, controller: (a: any) => (api = a) })); });
+    await act(async () => { api.add(); });
+    const form = el.querySelector('form')!;
+    const source = form.elements.namedItem('meetSource') as HTMLSelectElement;
+    const organization = form.querySelector<HTMLElement>('[data-f="meetOrg"]')!;
+    const field = C.con.f.find((f) => f.n === 'meetOrg')!;
+    expect([...source.options].map((option) => option.value)).toEqual(['', 'Person', 'Organization', 'Random']);
+    expect(organization.hidden).toBe(true);
+    for (const value of ['Organization', 'Person', 'Random']) {
+      await act(async () => {
+        source.value = value;
+        source.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(organization.hidden).toBe(value !== 'Organization');
+      expect(field.needWhen?.(new FormData(form))).toBe(value === 'Organization');
+    }
+    expect(field.ref).toBe('ven');
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+  }
+});

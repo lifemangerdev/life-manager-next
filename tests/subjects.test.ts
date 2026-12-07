@@ -39,3 +39,32 @@ it('a subject put on a word joins the Subjects list at once, without repeats', a
   const same = { word: [{ id: 1, subj: ['Gone'] }], wsub: [] };
   expect(withSubjects(same, { ...same, wsub: [] }).wsub).toEqual([]);
 });
+
+it('assigns a parent to an existing subject and nests it under that parent', async () => {
+  const { Subjects } = await import('@/components/pages/lists');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const previous = subs;
+  subs = [...subs, { id: 101, name: 'Macroeconomics' }];
+  localStorage.setItem('lifemgr-view-wsub', 'table');
+  const render = () => act(async () => root.render(h(Subjects)));
+  const row = (name: string) => [...host.querySelectorAll('tbody tr')].find((node) => node.textContent?.includes(name))!;
+  try {
+    await render();
+    await act(async () => row('Macroeconomics').querySelector<HTMLButtonElement>('button[title="Edit"]')!.click());
+    const form = host.querySelector<HTMLFormElement>('[role="dialog"] form')!;
+    await act(async () => form.querySelector<HTMLInputElement>('[aria-label="Parent subject"]')!.focus());
+    const option = [...form.querySelectorAll('li')].find((node) => node.textContent?.trim() === 'Economics')!;
+    await act(async () => option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })));
+    await act(async () => form.requestSubmit());
+    expect(subs.find((subject) => subject.id === 101)?.parent).toBe('2');
+    await render();
+    expect(row('Macroeconomics').querySelector('.subarrow')).toBeTruthy();
+    expect(row('Macroeconomics').previousElementSibling).toBe(row('Economics'));
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    subs = previous;
+    localStorage.removeItem('lifemgr-view-wsub');
+  }
+});

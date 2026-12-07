@@ -1,5 +1,5 @@
 /* When a book, film, course or video was finished, so a day's journal can show it. Music has no status: a song counts on the day it's added. */
-const DONE: Record<string, string> = { bk: 'Finished', mv: 'Watched', dcm: 'Watched', crs: 'Completed', video: 'Watched', blog: 'Read' };
+const DONE: Record<string, string> = { bk: 'Finished', mv: 'Watched', dcm: 'Watched', crs: 'Completed', video: 'Watched', blog: 'Read', word: 'Mastered' };
 /** A row with its finish date kept up to date; one it can't say about is returned as it is. */
 export function withFinishDate(k: string, before: any, beforeAfter: any, today: string) {
   const after = withOverdueSince(k, before, beforeAfter, today);

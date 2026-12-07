@@ -38,3 +38,41 @@ it('a habit’s sub-habits fold away in the tracker, one or all at once', async 
   await act(async () => { btn((b) => /Collapse all/.test(b.textContent || '')).click(); });
   expect(shows('Drink water')).toBe(false);
 });
+
+it('collapses and expands all sub-habits in Manage', async () => {
+  localStorage.clear();
+  const { Habits } = await import('@/components/pages/planner');
+  rows.hab.push({ id: 5, name: 'Rinse', rec: 'Daily', parent: 2, log: {} });
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  const click = (label: RegExp) => act(async () => {
+    [...el.querySelectorAll('button')].find((button) => label.test(button.textContent ?? ''))!.click();
+  });
+  try {
+    await act(async () => root.render(h(Habits)));
+    await click(/Manage/);
+    const table = () => el.querySelector('tbody')?.textContent;
+    expect(table()).toContain('Brush teeth');
+    expect(table()).toContain('Rinse');
+    await click(/Collapse all/);
+    expect(table()).toContain('Morning routine');
+    expect(table()).toContain('Read');
+    expect(table()).not.toContain('Brush teeth');
+    expect(table()).not.toContain('Drink water');
+    expect(table()).not.toContain('Rinse');
+    await click(/Expand all/);
+    expect(table()).toContain('Brush teeth');
+    expect(table()).toContain('Drink water');
+    expect(table()).toContain('Rinse');
+    await act(async () => { el.querySelector<HTMLButtonElement>('[aria-label="Open habit: Brush teeth"]')!.click(); });
+    const page = el.querySelector('.activity-detail-page')!;
+    expect(page.querySelector('h1')?.textContent).toBe('Brush teeth');
+    expect(page.querySelector('.activity-detail-sections')?.textContent).toContain('Rinse');
+    await act(async () => { page.querySelector<HTMLButtonElement>('.act-page-link')!.click(); });
+    expect(page.querySelector('h1')?.textContent).toBe('Rinse');
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    rows.hab.pop();
+  }
+});

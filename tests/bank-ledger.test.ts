@@ -2,6 +2,7 @@
 import { createElement as h, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
+import { moneyFine } from '@/lib/util';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const rows: Record<string, any[]> = {
@@ -28,6 +29,35 @@ it('opens as its own page from the Banks list', async () => {
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => /3 entries/.test(b.textContent || '')) as HTMLElement).click(); });
   expect(document.body.textContent).toContain('HDFC Bank ••5678 · Ledger');
   expect(document.body.textContent).toContain('Order cancelled');
+
+  const exporter = await import('@/lib/export');
+  const download = vi.spyOn(exporter, 'toCSV').mockImplementation(() => {});
+  const pdf = vi.spyOn(exporter, 'sheetToPDF').mockResolvedValue();
+  try {
+    const statement = [...document.querySelectorAll('button')].find((button) => button.textContent?.includes('Download bank statement (CSV)'));
+    expect(statement).toBeDefined();
+    await act(async () => { statement?.click(); });
+    expect(download).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'HDFC Bank ending 5678 statement',
+      rows: [
+        ['2026-11-04', '↩️ Refund given', 'Order cancelled', '', '', 300, 10000],
+        ['2026-11-03', '🧾 Expense', 'Groceries', 'Blinkit', '', 700, 10300],
+        ['2026-11-01', '💰 Earning', 'Earning', '', 5000, '', 11000],
+      ],
+    }));
+    const pdfButton = el.querySelector<HTMLButtonElement>('.fullv [aria-label="Download bank statement (PDF)"]')
+      || [...el.querySelectorAll<HTMLButtonElement>('[aria-label="Download bank statement (PDF)"]')].find((button) => button.textContent?.includes('PDF'));
+    expect(pdfButton).toBeDefined();
+    await act(async () => pdfButton?.click());
+    expect(pdf).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'HDFC Bank ending 5678 statement',
+      rows: expect.arrayContaining([['2026-11-04', '↩️ Refund given', 'Order cancelled', '', '', moneyFine(300), moneyFine(10000)]]),
+    }), expect.any(String));
+  } finally {
+    pdf.mockRestore();
+    download.mockRestore();
+  }
+
   // balances worked back: 10000 now, 10300 before the refund, 11000 before the groceries
   expect(document.body.textContent).toMatch(/11,000/);
   await act(async () => { root.unmount(); });

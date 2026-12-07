@@ -3,6 +3,7 @@ import { createElement as h, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { buckets, curvePath, highLow, ticks } from '@/lib/curve';
+import { today } from '@/lib/util';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const rows = [
@@ -86,7 +87,7 @@ it('adds up by week, from the day weeks start on', async () => {
 
 it('expense analytics has a sub-category chart, and the curve a Week option', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-  const store: any = { S: { prof: {}, me: {} }, list: (k: string) => (k === 'exp' ? [{ id: 1, date: '2026-11-02', amt: 100, cat: 'Food › Snacks' }, { id: 2, date: '2026-11-02', amt: 50, cat: 'Food' }] : []), add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+  const store: any = { S: { prof: {}, me: {} }, list: (k: string) => (k === 'exp' ? [{ id: 1, date: today(), amt: 100, cat: 'Food › Snacks' }, { id: 2, date: today(), amt: 50, cat: 'Food' }] : []), add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
   vi.doMock('@/lib/store', async (o: any) => ({ ...(await o()), useStore: () => store }));
   // (All mode shows the category charts once, by side: checked on the Personal side)
   vi.doMock('@/lib/scope', async (o: any) => ({ ...(await o()), useScope: () => 'life' }));

@@ -20,8 +20,21 @@ it('🗺️ Schedule › Overview: a card per schedule tab, each opening its tab
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });
   expect(el.querySelector('.sched-which button')?.textContent).toBe('🗺️ Overview');
-  const cards = [...el.querySelectorAll('.hg .hc h3')].map((x) => x.textContent);
-  expect(cards).toEqual(expect.arrayContaining(['📅 Today’s schedule', '🌅 Tomorrow’s schedule', '✨ Ideal schedule (all)', '🌅 Ideal schedule (early morning)', '🦉 Ideal schedule (night owl)', '⚙️ Settings']));
+  const overview = el.querySelector('.schedule-overview')!;
+  expect([...overview.children].map((group) => {
+    if (group.tagName === 'HR') return 'Divider';
+    return [...group.querySelectorAll('h2, .hc h3')].map((heading) => heading.textContent);
+  })).toEqual([
+    ['📅 Today’s schedule', '🌅 Tomorrow’s schedule'],
+    'Divider',
+    ['✨ Ideal schedule (all)', '🌅 Ideal schedule (early morning)', '🦉 Ideal schedule (night owl)'],
+    'Divider',
+    ['Assisted', '🤝 Ideal schedule (early morning) (assisted)'],
+    'Divider',
+    ['Self-dependent', '💪 Ideal schedule (early morning) (self-dependent)', '🌙 Ideal schedule (night owl) (self-dependent)'],
+    'Divider',
+    ['⚙️ Settings'],
+  ]);
   const early = [...el.querySelectorAll('.hg .hc')].find((c) => /Ideal schedule \(early morning\)$/.test(c.querySelector('h3')?.textContent || '')) as HTMLElement;
   expect(early.textContent).toContain('9.5 h');
   await act(async () => { early.click(); });

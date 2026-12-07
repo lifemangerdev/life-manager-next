@@ -59,8 +59,14 @@ it('creates, updates and unlinks a role budget through the role and budget forms
       photo: { url: 'https://example.com/chef.jpg' },
     });
 
+    rows.role.push({ id: 99, name: 'Kitchen manager', biz: ['wk:1'] });
     await draw('bud');
     await act(async () => el.querySelector<HTMLButtonElement>('[aria-label="Edit Head chef"]')!.click());
+    await act(async () => setFieldValue(field('name'), 'Kitchen manager'));
+    await submit();
+    expect(el.textContent).toContain('already exists as a role / designation');
+    expect(budget.name).toBe('Head chef');
+    expect(role.name).toBe('Head chef');
     await act(async () => {
       setFieldValue(field('name'), 'Kitchen lead');
       setFieldValue(field('cur'), '35000');
@@ -91,6 +97,12 @@ it('creates, updates and unlinks a role budget through the role and budget forms
     await submit();
     expect(role.bud).toBe(String(budget.id));
     expect(rows.bud).toEqual([expect.objectContaining({ role: String(role.id), cur: 36000, lim: 36000 })]);
+
+    await act(async () => el.querySelector<HTMLButtonElement>('.addbtn')!.click());
+    await act(async () => setFieldValue(field('name'), 'Kitchen lead'));
+    await submit();
+    expect(el.textContent).toContain('“Kitchen lead” already exists');
+    expect(rows.role.filter((item) => item.name === 'Kitchen lead')).toHaveLength(1);
   } finally {
     await act(async () => root.unmount());
     el.remove();

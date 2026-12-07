@@ -23,7 +23,7 @@ it('the Activity list knows each activity’s category (a sub-activity’s own, 
   expect(activityNamed(rows, 'Swim')).toBeUndefined();
 });
 
-it('🧩 adding an activity already in the Activity list fills its category as you type, and its photo once saved', async () => {
+it('🧩 adding an activity already in the Activity list fills its category when picked, and its photo once saved', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Crud } = await import('@/components/Crud');
   const { useActivityFill } = await import('@/components/activityFill');
@@ -33,7 +33,15 @@ it('🧩 adding an activity already in the Activity list fills its category as y
   await act(async () => { ([...document.querySelectorAll('button')].find((b) => /Add/.test(b.textContent || '')) as HTMLElement).click(); });
   const form = document.querySelector('.modal-bg form') as HTMLFormElement;
   const name = form.elements.namedItem('name') as HTMLInputElement;
-  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'gym'); name.dispatchEvent(new Event('input', { bubbles: true })); name.dispatchEvent(new Event('change', { bubbles: true })); });
+  await act(async () => {
+    name.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'gy');
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const suggestion = [...form.querySelectorAll('[data-f="name"] [role="option"]')].find((option) => option.textContent?.includes('Gym'));
+  expect(suggestion?.textContent).toContain('Activity list');
+  await act(async () => { suggestion!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); });
+  expect(name.value).toBe('Gym');
   expect((form.elements.namedItem('cat') as HTMLSelectElement).value).toBe('Health');
   // 💭 Why is required for a habit
   const why = form.elements.namedItem('why') as HTMLInputElement | HTMLTextAreaElement;
@@ -41,6 +49,6 @@ it('🧩 adding an activity already in the Activity list fills its category as y
   await act(async () => { form.requestSubmit(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const saved = rows.hab.at(-1);
-  expect(saved).toMatchObject({ name: 'gym', cat: 'Health' });
+  expect(saved).toMatchObject({ name: 'Gym', cat: 'Health' });
   expect(patch.mock.calls.find((c) => c[0] === 'hab' && c[1] === saved.id)?.[2]).toMatchObject({ photo: { url: pic.url } });
 });

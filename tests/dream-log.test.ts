@@ -17,3 +17,15 @@ it('🌙 Sleep dream log: a personal list whose dreams fill that morning’s jou
   const typed = '<h3>💭 What dream did I have last night?</h3><p>A cat</p>';
   expect(addDreams(typed, '2026-11-21', dreams)).toBe(typed);
 });
+
+it('marks the empty dream section Missed starting the next day and replaces it when a dream is logged', () => {
+  const entry = '<h3>💭 What dream did I have last night?</h3><p><br></p><h3>Other notes</h3><p>Keep this</p>';
+  const day = '2026-11-20';
+  expect(addDreams(entry, day, [], day)).toBe(entry);
+  expect(addDreams(entry, day, [], '2026-11-21')).toBe(
+    '<h3>💭 What dream did I have last night?</h3><p class="jr-missed">❌ Missed</p><h3>Other notes</h3><p>Keep this</p>',
+  );
+  const logged = addDreams(entry, day, [{ date: day, title: 'Flying over the sea' }], '2026-11-21');
+  expect(logged).toContain('Flying over the sea');
+  expect(logged).not.toContain('Missed');
+});

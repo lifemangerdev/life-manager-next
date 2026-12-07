@@ -164,6 +164,23 @@ it('creates and saves a custom schedule and its activities under the selected bu
     expect(data.workSchedule[0]).toMatchObject({ id, owner: 'biz:1', name: 'Client meetings' });
     expect(button('Client meetings').getAttribute('aria-selected')).toBe('true');
     expect(el.textContent).toContain('Client calls');
+    Object.assign(data.workScheduleActivity[0], { rec: 'Daily', from: '10:00', to: '11:00', done: true, ticks: { '2026-12-03': true } });
+    await click('📋 Duplicate tab');
+    const duplicate = el.querySelector('form')!;
+    expect(duplicate.querySelector('input')?.value).toBe('Client meetings copy');
+    await act(async () => duplicate.requestSubmit());
+    expect(data.workSchedule).toMatchObject([
+      { id, name: 'Client meetings' },
+      { owner: 'biz:1', name: 'Client meetings copy' },
+    ]);
+    expect(button('Client meetings copy').getAttribute('aria-selected')).toBe('true');
+    const [original, copy] = data.workScheduleActivity;
+    expect(copy).toMatchObject({ title: 'Client calls', rec: 'Daily', from: '10:00', to: '11:00', scheduleId: String(data.workSchedule[1].id) });
+    expect(copy.id).not.toBe(original.id);
+    expect(copy.done).toBeUndefined();
+    expect(copy.ticks).toBeUndefined();
+    expect(original.done).toBe(true);
+    await click('Client meetings');
     await click('All');
     expect(el.textContent).toContain('Client calls');
     expect(el.querySelector('.ideal-both')).toBeNull();
@@ -178,5 +195,214 @@ it('creates and saves a custom schedule and its activities under the selected bu
     store.patch = originalPatch;
     data.schi = originalSchedules;
     for (const key of ['biz', 'wk', 'workSchedule', 'workScheduleActivity']) delete data[key];
+  }
+});
+
+it('confirms deletion and removes only the selected custom schedule and its activities', async () => {
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const { setScope } = await import('@/lib/scope');
+  const { del, patchProfile, transaction } = store;
+  const profile = store.S.prof;
+  store.S.prof = { activeWorkSchedules: { 'biz:1': '31', 'biz:2': '32' } };
+  store.del = (key: string, id: number) => { data[key] = data[key].filter((row) => row.id !== id); };
+  store.patchProfile = (changes: object) => { store.S.prof = { ...store.S.prof, ...changes }; };
+  store.transaction = vi.fn((action: () => void) => action());
+  data.biz = [{ id: 1, name: 'Studio', status: 'Active' }, { id: 2, name: 'Shop', status: 'Active' }];
+  data.workSchedule = [{ id: 31, owner: 'biz:1', name: 'Office days' }, { id: 32, owner: 'biz:2', name: 'Shop hours' }];
+  data.workScheduleActivity = [
+    { id: 41, scheduleId: '31', title: 'Office call', share: 'Work' },
+    { id: 42, scheduleId: 31, title: 'Inactive call', share: 'Work', off: true },
+    { id: 43, scheduleId: '32', title: 'Open shop', share: 'Work' },
+  ];
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  const button = (label: string) => [...el.querySelectorAll('button')].find((item) => item.textContent?.trim() === label);
+  const click = (label: string) => act(async () => button(label)!.click());
+  try {
+    await act(async () => { setScope('work'); root.render(h(ScheduleIdeal)); });
+    await click('🏢 Studio');
+    await click('Office days');
+    await click('🗑️ Delete tab');
+    expect(el.textContent).toContain('“Office days” and its 2 activities');
+    await click('Cancel');
+    expect(data.workSchedule).toHaveLength(2);
+    expect(data.workScheduleActivity).toHaveLength(3);
+    await click('🗑️ Delete tab');
+    await click('Delete tab');
+    expect(store.transaction).toHaveBeenCalledTimes(1);
+    expect(data.workSchedule.map((row) => row.id)).toEqual([32]);
+    expect(data.workScheduleActivity.map((row) => row.id)).toEqual([43]);
+    expect(store.S.prof.activeWorkSchedules).toEqual({ 'biz:2': '32' });
+    expect(button('Office days')).toBeUndefined();
+    expect(button('All')?.getAttribute('aria-selected')).toBe('true');
+  } finally {
+    await act(async () => { root.unmount(); setScope('all'); });
+    history.replaceState(null, '', window.location.pathname);
+    el.remove();
+    Object.assign(store, { del, patchProfile, transaction });
+    store.S.prof = profile;
+    for (const key of ['biz', 'workSchedule', 'workScheduleActivity']) delete data[key];
+  }
+});
+
+it('filters All work activities and the day view with one checkbox per custom tab', async () => {
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const { setScope } = await import('@/lib/scope');
+  data.biz = [{ id: 1, name: 'Studio', status: 'Active' }, { id: 2, name: 'Shop', status: 'Active' }];
+  data.workSchedule = [{ id: 31, owner: 'biz:1', name: 'Office days' }, { id: 32, owner: 'biz:2', name: 'Shop hours' }];
+  data.workScheduleActivity = [
+    { id: 41, scheduleId: '31', title: 'Office call', share: 'Work', rec: 'Daily', from: '09:00', to: '10:00' },
+    { id: 42, scheduleId: '32', title: 'Open shop', share: 'Work', rec: 'Daily', from: '11:00', to: '12:00' },
+  ];
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  const button = (label: string) => [...el.querySelectorAll('button')].find((item) => item.textContent?.trim() === label)!;
+  const click = (label: string) => act(async () => button(label).click());
+  try {
+    await act(async () => { setScope('work'); root.render(h(ScheduleIdeal)); });
+    const controls = [...el.querySelectorAll('fieldset')].find((field) => field.querySelector('legend')?.textContent === 'Show schedules')!;
+    const [office, shop] = controls.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    expect([office.checked, shop.checked]).toEqual([true, true]);
+    expect(office.labels?.[0].textContent).toContain('Office days');
+    expect(shop.labels?.[0].textContent).toContain('Shop hours');
+    expect(el.textContent).toContain('Office call');
+    expect(el.textContent).toContain('Open shop');
+    await act(async () => office.click());
+    expect(el.textContent).not.toContain('Office call');
+    expect(el.textContent).toContain('Open shop');
+    await click('🕒 Day');
+    const blocks = () => [...el.querySelectorAll('.dayv-card b')].map((card) => card.textContent);
+    expect(blocks()).toEqual(['Open shop']);
+    await act(async () => shop.click());
+    expect(blocks()).toEqual([]);
+    await act(async () => office.click());
+    expect(blocks()).toEqual(['Office call']);
+  } finally {
+    await act(async () => { root.unmount(); setScope('all'); });
+    history.replaceState(null, '', window.location.pathname);
+    el.remove();
+    for (const key of ['biz', 'workSchedule', 'workScheduleActivity']) delete data[key];
+  }
+});
+
+it('toggles Personal and Work schedule reminders individually and together', async () => {
+  const { ScheduleSettings } = await import('@/components/pages/planner');
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  const saved = store.S.prof;
+  const patchProfile = store.patchProfile;
+  store.S.prof = {};
+  store.patchProfile = (changes: Record<string, unknown>) => {
+    store.S.prof = { ...store.S.prof, ...changes };
+    root.render(h(ScheduleSettings));
+  };
+  const switches = () => [...el.querySelectorAll<HTMLInputElement>('[aria-label="Schedule reminders"] input')];
+  const checked = () => switches().map((control) => control.checked);
+  try {
+    await act(async () => root.render(h(ScheduleSettings)));
+    expect(checked()).toEqual([true, true, true]);
+    await act(async () => switches()[2].click());
+    expect(checked()).toEqual([false, true, false]);
+    await act(async () => switches()[0].click());
+    expect(checked()).toEqual([true, true, true]);
+    await act(async () => switches()[0].click());
+    expect(checked()).toEqual([false, false, false]);
+    await act(async () => switches()[2].click());
+    expect(checked()).toEqual([false, false, true]);
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    store.S.prof = saved;
+    store.patchProfile = patchProfile;
+  }
+});
+
+it('opens Schedule in the Activities view chosen in Settings after a temporary Day view switch', async () => {
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const savedProfile = store.S.prof;
+  const savedPatchProfile = store.patchProfile;
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  const render = () => root.render(h(ScheduleIdeal));
+  const viewButtons = () => [...el.querySelectorAll<HTMLButtonElement>('[aria-label="Schedule view"] button')];
+  store.S.prof = {};
+  store.patchProfile = (changes: Record<string, unknown>) => {
+    store.S.prof = { ...store.S.prof, ...changes };
+    render();
+  };
+  localStorage.setItem('lifemgr-sched-day', 'today');
+  localStorage.setItem('lifemgr-schi-mode', 'day');
+  try {
+    await act(async () => render());
+    await act(async () => [...el.querySelectorAll<HTMLButtonElement>('.sched-which button')]
+      .find((button) => button.textContent?.includes('Settings'))!.click());
+    const openings = [...el.querySelectorAll<HTMLButtonElement>('[aria-label="Schedule opening view"] button')];
+    expect(openings[0].getAttribute('aria-pressed')).toBe('true');
+    await act(async () => openings[1].click());
+    expect(store.S.prof.scheduleOpeningView).toBe('list');
+    expect(openings[1].getAttribute('aria-pressed')).toBe('true');
+    await act(async () => [...el.querySelectorAll<HTMLButtonElement>('.sched-which button')]
+      .find((button) => button.textContent?.includes('Today’s schedule'))!.click());
+    expect(viewButtons().find((button) => button.getAttribute('aria-pressed') === 'true')?.textContent).toContain('Activities');
+    await act(async () => viewButtons().find((button) => button.textContent?.includes('Day'))!.click());
+    expect(viewButtons().find((button) => button.getAttribute('aria-pressed') === 'true')?.textContent).toContain('Day');
+    await act(async () => root.render(null));
+    await act(async () => render());
+    expect(viewButtons().find((button) => button.getAttribute('aria-pressed') === 'true')?.textContent).toContain('Activities');
+  } finally {
+    await act(async () => root.unmount());
+    store.S.prof = savedProfile;
+    store.patchProfile = savedPatchProfile;
+    el.remove();
+  }
+});
+
+it('applies the saved collapse or expand default in Day and Activities views', async () => {
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  (Element.prototype as any).scrollIntoView ||= () => {};
+  const previousProfile = store.S.prof;
+  const previousPatchProfile = store.patchProfile;
+  const previousSchedule = data.schi;
+  data.schi = [{ id: 1, title: 'Morning routine', from: '05:00', to: '07:00', rec: 'Daily', sub: [{ t: 'Warm up' }, { t: 'Stretch', s: 1 }] }];
+  store.S.prof = {};
+  localStorage.setItem('lifemgr-sched-day', 'today');
+  localStorage.setItem('lifemgr-schi-mode', 'day');
+  localStorage.setItem('lifemgr-view-schi', 'list');
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  const render = () => root.render(h(ScheduleIdeal));
+  const click = (selector: string, label: string) => act(async () => {
+    [...el.querySelectorAll<HTMLButtonElement>(selector)].find((button) => button.textContent?.includes(label))!.click();
+  });
+  const toggle = () => el.querySelector<HTMLInputElement>('.dayv-subtog input')!;
+  store.patchProfile = (changes: Record<string, unknown>) => {
+    store.S.prof = { ...store.S.prof, ...changes };
+    render();
+  };
+  try {
+    await act(async () => render());
+    await click('.sched-which button', 'Settings');
+    await click('[aria-label="Default sub-activity action"] button', 'Collapse all');
+    expect(store.S.prof.scheduleFoldDefault).toBe('collapse');
+    await click('.sched-which button', 'Today’s schedule');
+    expect(toggle().checked).toBe(false);
+    await act(async () => toggle().click());
+    expect(el.querySelector('.dayv-subs')?.textContent).toContain('Stretch');
+    await act(async () => root.render(null));
+    await act(async () => render());
+    expect(toggle().checked).toBe(false);
+    await click('[aria-label="Schedule view"] button', 'Activities');
+    expect(el.querySelector('.chk-folded')).not.toBeNull();
+    await click('.sched-which button', 'Settings');
+    await click('[aria-label="Default sub-activity action"] button', 'Expand all');
+    expect(store.S.prof.scheduleFoldDefault).toBe('expand');
+    await click('.sched-which button', 'Today’s schedule');
+    expect(el.querySelector('.chk-schedule-list .chk-nested')?.textContent).toContain('Stretch');
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    data.schi = previousSchedule;
+    store.S.prof = previousProfile;
+    store.patchProfile = previousPatchProfile;
   }
 });

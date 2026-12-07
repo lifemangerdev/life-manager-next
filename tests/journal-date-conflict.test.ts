@@ -5,17 +5,18 @@ import { expect, it, vi } from 'vitest';
 import { Journal } from '@/components/pages/planner';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-const entries = [
+const entries: { id: number; date: string; html: string; photo?: { id: string } }[] = [
   { id: 1, date: '2026-11-20', html: '<p>First entry</p>' },
   { id: 2, date: '2026-11-20', html: '<p>Second entry</p>' },
   { id: 3, date: '2026-11-21', html: '<p>Following day</p>' },
 ];
 const patch = vi.fn();
+const del = vi.fn();
 vi.mock('@/lib/store', async (original) => ({
   ...(await original<any>()),
   useStore: () => ({
     S: { prof: {}, me: {} }, list: (key: string) => key === 'jr' ? entries : [],
-    add() {}, del() {}, patch, setKey() {}, vault: 'off',
+    add() {}, del, patch, transaction: (action: () => void) => action(), setKey() {}, vault: 'off',
   }),
 }));
 
@@ -55,6 +56,30 @@ it('saves an existing entry on a shared date and opens the target for an occupie
     await act(async () => open.click());
     expect(host.querySelector('.modal')).toBeNull();
     expect(host.querySelector('[aria-label="Full page view"]')?.textContent).toContain('Following day');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it('merges a duplicate date into one entry while retaining the writing and photos', async () => {
+  patch.mockClear();
+  del.mockClear();
+  entries[0].photo = { id: 'first-photo' };
+  entries[1].photo = { id: 'second-photo' };
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(createElement(Journal)));
+    const merge = [...host.querySelectorAll('button')].find((button) => button.textContent?.includes('Merge entries for'))!;
+    await act(async () => merge.click());
+    expect(patch).toHaveBeenCalledWith('jr', 2, expect.objectContaining({
+      html: expect.stringMatching(/Second entry.*First entry/),
+      photo: { id: 'second-photo' },
+      pics: [{ id: 'first-photo' }],
+    }));
+    expect(del).toHaveBeenCalledExactlyOnceWith('jr', 1);
   } finally {
     await act(async () => root.unmount());
     host.remove();

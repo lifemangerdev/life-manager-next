@@ -51,7 +51,7 @@ it('replaces the opened image and keeps the photo record and album cover', async
 
     await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
     const { _lite, ...details } = photo;
-    expect(put).toHaveBeenCalledExactlyOnceWith({ ...details, data: 'new-full', th: 'new-thumb' });
+    expect(put).toHaveBeenCalledExactlyOnceWith({ ...details, data: 'new-full', th: 'new-thumb', edited: expect.any(String) });
     expect(lightbox.querySelector('img')?.getAttribute('src')).toBe('new-full');
     expect(host.querySelector('button.th img')?.getAttribute('src')).toBe('new-thumb');
   } finally {

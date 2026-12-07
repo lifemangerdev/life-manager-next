@@ -30,3 +30,37 @@ it('⚡ Buy ASAP (All tab) leaves out scheduled items: they show on their day, o
   expect(sec(/TODAY/).textContent).toContain('Buy Milk');
   expect(sec(/✅ Todo/).textContent).toContain('Buy Gift');
 });
+
+it('reorders Buy ASAP using the Budget order and preserves a scheduled purchase’s slot', async () => {
+  const { GoalsOverview } = await import('@/components/pages/goals');
+  const original = data.bud;
+  data.bud = [
+    { id: 1, name: 'Printer ink', important: true, urgent: true, asapOrder: 2, ord: 10 },
+    { id: 2, name: 'Milk', important: true, urgent: true, asapOrder: 1, due: today() },
+    { id: 3, name: 'Paper', important: true, urgent: true, asapOrder: 0, ord: 12 },
+  ];
+  const patch = vi.spyOn(store, 'patch').mockImplementation((key, id, fields) => {
+    data[String(key)] = data[String(key)].map((row) => row.id === id ? { ...row, ...(fields as object) } : row);
+  });
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const render = () => act(async () => root.render(h(GoalsOverview, { open() {} })));
+  const items = () => Array.from(host.querySelectorAll('[data-sort-group="buy-asap"] .ov-open'));
+  try {
+    await render();
+    expect(items().map((button) => button.textContent)).toEqual(['⚡ Paper', '⚡ Printer ink']);
+    await act(async () => {
+      items()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }));
+    });
+    expect(data.bud.map(({ asapOrder }) => asapOrder)).toEqual([0, 1, 2]);
+    expect(patch).not.toHaveBeenCalledWith('bud', 2, expect.anything());
+    expect(data.bud.map(({ ord }) => ord)).toEqual([10, undefined, 12]);
+    await render();
+    expect(items().map((button) => button.textContent)).toEqual(['⚡ Printer ink', '⚡ Paper']);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    patch.mockRestore();
+    data.bud = original;
+  }
+});

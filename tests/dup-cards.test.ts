@@ -5,8 +5,8 @@ import { expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const rows: Record<string, any[]> = {
-  goal: [{ id: 1, title: 'Run a marathon', share: 'Personal', horizon: '1 year', status: 'In progress' }],
-  todo: [{ id: 2, text: 'Buy shoes', cat: 'Health', horizon: '1 week', status: 'Not started' }],
+  goal: [{ id: 1, title: 'Run a marathon', share: 'Personal', horizon: '1 hour', status: 'In progress' }],
+  todo: [{ id: 2, text: 'Buy shoes', cat: 'Health', horizon: '1 hour', status: 'Not started' }],
   bud: [{ id: 3, name: 'Plain T-shirt', share: 'Personal', cat: 'Clothing' }],
 };
 const add = vi.fn((k: string, r: any) => rows[k].push(r));
