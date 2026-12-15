@@ -80,17 +80,17 @@ it('within one card: dropped in a gap between cards it lands there (not at the e
   expect(order.pop()).toEqual(['Rice', 'Bread', 'Milk']);
 });
 
-it('By status is always one row of three: Not started, In progress, Completed (Todo and Goals), and a dropped task takes the status', async () => {
+it('By status shows all four Todo statuses, and a dropped task takes the status', async () => {
   await new Promise((r) => setTimeout(r, 100));
   const { readFileSync } = await import('node:fs');
-  expect(readFileSync('app/globals.css', 'utf8')).toContain('.st-grid3,.goal-group-grid.st-grid3{grid-template-columns:repeat(3,minmax(0,1fr))!important}');
+  expect(readFileSync('app/globals.css', 'utf8')).toContain('.st-grid4,.goal-group-grid.st-grid4{grid-template-columns:repeat(4,minmax(0,1fr))!important}');
   const { Todo } = await import('@/components/pages/planner');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Todo)); });
   await act(async () => { ([...el.querySelectorAll('[aria-label="Todo view"] button')].find((b) => /By status/.test(b.textContent || '')) as HTMLElement).click(); });
   await act(async () => { ([...el.querySelectorAll('[aria-label="View"] button')].find((b) => /Gallery/.test(b.textContent || '')) as HTMLElement).click(); });
-  const grid = el.querySelector('.st-grid3')!;
-  expect([...grid.querySelectorAll('.tcat-h b')].map((b) => b.textContent)).toEqual(['○ Not started', '🔄 In progress', '✅ Completed']);
+  const grid = el.querySelector('.st-grid4')!;
+  expect([...grid.querySelectorAll('.tcat-h b')].map((b) => b.textContent)).toEqual(['○ Not started', '🔄 In progress', '⏸️ On hold', '✅ Completed']);
   const task = [...grid.querySelectorAll('.tcat-list > li')].find((li) => (li.textContent || '').includes('Alpha')) as HTMLElement;
   (document as any).elementFromPoint = () => [...grid.querySelectorAll('.tcat')][1].querySelector('.tcat-h');
   patch.mockClear();

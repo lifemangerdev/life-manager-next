@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { scheduleTimerMatches, stopTimer, RUN_KEY } from '@/lib/timerCore';
 import { scheduleDayMinute } from '@/lib/shiftSchedule';
 import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ACTIVITY_USING, ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, jobLabel, inScope, LEARNING_RESOURCES, monthlyLabel, placeTitle, PRODCAT_KEY, type RefCreateTarget, timeOfDay, workDefaults } from '@/lib/config';
+import { ACTIVITY_USING, ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, jobLabel, inScope, LEARNING_RESOURCES, monthlyLabel, placeTitle, PRODCAT_KEY, type RefCreateTarget, timeOfDay, workDefaults, workOptionLogo } from '@/lib/config';
 import { shortUrl, splitLinks } from '@/lib/links';
 import { goalToTodo, todoToGoal } from '@/lib/convertTask';
 import { MEAL_SLOTS } from '@/lib/meals';
@@ -21,6 +21,9 @@ import { budgetPayType, emiCount } from '@/lib/budgetEmi';
 import { budgetAreaChanges } from '@/lib/budgetAreaSync';
 import { budgetRoleFields, linkedBudgetRole, roleBudgetFields } from '@/lib/roleBudget';
 import { placeManyIn, usePointerSort } from './PointerSort';
+import { useGroupedRowDrag } from './GroupedRowDrag';
+import { isWordDocument } from '@/lib/docWord';
+import { WORD_BUDGET_LABEL, wordBudgetAttachmentIds } from '@/lib/wordBudget';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { isMapsLink, parseMapsLink } from '@/lib/geo';
 import { nameKey, PROD_CATS_KEY, prodCatNames, prodIcon, prodLabel, uniqByName } from '@/lib/categories';
@@ -31,7 +34,7 @@ import { ActivityDetailView, Card, CopyBtn, Empty, LinkOut, MaskCell, Popup, Sel
 import { GroupByView, groupsBy } from './crud/GroupedCards';
 import { activities, activityNamed, activityRepeat, activityRepeatTargets, ACTIVITY_SCHEDULE_KEYS, actLists, budgetActivityDetails, norm as actKey, REMOVED_ACTIVITY_KEYS, SCHED_KEYS, subActivitySources, type Activity } from '@/lib/activityList';
 import { matchingSoftware, softwareNameKey, softwareVendorName } from '@/lib/software';
-import { scheduleSentencePlaces, ScheduleSentence } from './ScheduleSentence';
+import { ActivityColorDot, scheduleSentencePlaces, ScheduleSentence } from './ScheduleSentence';
 import { FilterBar, type OwnView, UNASSIGNED, applyFilters, exportCell, filterCount, isHiddenBy, isUnassigned, orderColumns, valIn, refLabel, sortRows, totalLabel } from './crud/listTools';
 
 export * from './crud/GroupedCards';
@@ -141,10 +144,10 @@ export const linkName = (u: string) => {
  * Read a 'file' field from submitted form data: a new upload (stored in the attachment store under `id`), a pasted link,
  * a removal, or the unchanged `old` value. Used by every list and by the Profile page.
  */
-export async function readFileField(f: Field, fd: FormData, old: any, id: string): Promise<{ v: any } | { err: string }> {
+export async function readFileField(f: Field, fd: FormData, old: any, id: string, retained?: Set<string>): Promise<{ v: any } | { err: string }> {
   const file = fd.get(f.n) as File | null;
   const url = String(fd.get(`${f.n}__url`) || '').trim();
-  const dropOld = () => old && !old.url && attDB.remove(old.id).catch(() => {});
+  const dropOld = () => old && !old.url && !retained?.has(String(old.id)) && attDB.remove(old.id).catch(() => {});
   if (!file || !file.size) {
     if (fd.get(`${f.n}__rm`)) { dropOld(); return { v: null }; }
     if (url) {
@@ -161,8 +164,9 @@ export async function readFileField(f: Field, fd: FormData, old: any, id: string
   if (isPdf && file.size > MAX_PDF) return { err: 'PDF is too large (max 5 MB).' };
   try {
     const data = isPdf ? await readDataUrl(file) : (await shrinkImage(file)).data;
-    const meta = { id, name: file.name, type: isPdf || file.type === 'image/png' ? file.type : 'image/jpeg' };
-    await attDB.put({ ...meta, data }); // same id as the old upload, so this replaces it
+    const attachmentId = retained?.has(id) ? `${id}-${crypto.randomUUID()}` : id;
+    const meta = { id: attachmentId, name: file.name, type: isPdf || file.type === 'image/png' ? file.type : 'image/jpeg' };
+    await attDB.put({ ...meta, data });
     return { v: meta };
   } catch {
     return { err: 'Could not read that attachment.' };
@@ -173,7 +177,7 @@ export async function readFileField(f: Field, fd: FormData, old: any, id: string
  * More photos on a row, after its main one: those kept, plus new uploads and links. Each upload gets its own id, so
  * adding or removing one leaves the others alone.
  */
-export async function readMorePics(fd: FormData, old: any[] | undefined, idBase: string): Promise<{ v: any[] } | { err: string }> {
+export async function readMorePics(fd: FormData, old: any[] | undefined, idBase: string, retained?: Set<string>): Promise<{ v: any[] } | { err: string }> {
   const kept = fd.getAll('__pics_keep').map((x) => JSON.parse(String(x)));
   const out = [...kept];
   const now = Date.now();
@@ -189,7 +193,7 @@ export async function readMorePics(fd: FormData, old: any[] | undefined, idBase:
     }
   }
   const still = new Set(out.map((a) => a.id));
-  (old || []).forEach((a) => { if (!a.url && !still.has(a.id)) attDB.remove(a.id).catch(() => {}); });
+  (old || []).forEach((a) => { if (!a.url && !still.has(a.id) && !retained?.has(String(a.id))) attDB.remove(a.id).catch(() => {}); });
   return { v: out };
 }
 
@@ -402,7 +406,7 @@ const fieldMark = (f: Field) => f.needWhen ? (f.showWhen ? <span className="fiel
   ? <span className="field-mark optional">(optional)</span>
   : <span className="field-mark required" title="Required">*</span>;
 
-type Sug = { v: string; hint?: string; img?: any; rank?: number; after?: string; docId?: string };
+type Sug = { v: string; hint?: string; img?: any; rank?: number; after?: string; docId?: string; sourceId?: string };
 /** 🎨 a round swatch of a colour's name, beside the text (nothing for a name that isn't a colour). */
 export const Swatch = ({ c }: { c: any }) => { const bg = colourCss(c); return bg ? <span className="swatch" style={{ background: bg }} aria-hidden="true" /> : null; };
 
@@ -418,10 +422,13 @@ function useSuggestions(f: Field, k: string): Sug[] {
   (f.from || [[k, f.n]]).forEach(([c, n, label, after], i) =>
     list(c).forEach((r: any) =>
       [].concat(r[n] || []).forEach((v: string) => {
+        if (f.suggestionLink && r.arch) return;
         const name = nameKey(v);
         const docId = k === 'exp' && f.n === 'desc' && c === 'cdoc' ? String(r.id) : undefined;
-        const key = docId === undefined ? name : `cdoc:${docId}`;
-        if (name && !out.has(key)) out.set(key, { v, docId, hint: f.sl ? f.sl(r, c) : label, rank: i, after: after?.(r, list) || undefined });
+        const sourceId = f.suggestionLink && r.id != null ? `${c}:${r.id}` : undefined;
+        const key = sourceId ?? (docId === undefined ? name : `cdoc:${docId}`);
+        const photoField = f.suggestionPhotos?.[c];
+        if (name && !out.has(key)) out.set(key, { v, docId, sourceId, img: photoField ? r[photoField] : undefined, hint: f.sl ? f.sl(r, c) : label, rank: i, after: after?.(r, list) || undefined });
       })
     )
   );
@@ -475,7 +482,7 @@ export function useDropdown(items: Sug[], q: string, onPick: (v: string, as?: st
       <ul className="sug-list" role="listbox">
         {shown.map((s, i) => (
           <li
-            key={(s.docId === undefined ? s.v : `cdoc:${s.docId}`) + (s.as ? `|${s.as[0]}` : '')}
+            key={(s.sourceId ?? (s.docId === undefined ? s.v : `cdoc:${s.docId}`)) + (s.as ? `|${s.as[0]}` : '')}
             role="option"
             aria-selected={i === hi}
             className={i === hi ? 'on' : ''}
@@ -619,7 +626,7 @@ export function AddressInput({ f, initial }: { f: Field; initial: string }) {
 }
 
 /** Text input with suggestions; picking one fires a normal input event so the form's onChange sees it. */
-export function Combo({ f: field, k, initial }: { f: Field; k: string; initial: string }) {
+export function Combo({ f: field, k, initial, initialLink = '' }: { f: Field; k: string; initial: string; initialLink?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   // with `oBy`, follow another field in the same form (e.g. the state) and suggest what it maps to (its cities)
   const [dep, setDep] = useState('');
@@ -638,6 +645,14 @@ export function Combo({ f: field, k, initial }: { f: Field; k: string; initial: 
   const f = field.oBy ? { ...field, o: depKey ? field.oBy[1][depKey] : [], ph: depKey ? `Cities in ${depKey}` : field.ph } : field;
   const items = useSuggestions(f, k);
   const [q, setQ] = useState(initial);
+  const [linkedSource, setLinkedSource] = useState(initialLink);
+  const sourceBox = useRef<HTMLInputElement>(null);
+  const previousSource = useRef(linkedSource);
+  useEffect(() => {
+    if (previousSource.current === linkedSource) return;
+    previousSource.current = linkedSource;
+    sourceBox.current?.dispatchEvent(new CustomEvent('chips:changed', { bubbles: true, detail: field.suggestionLink }));
+  }, [linkedSource, field.suggestionLink]);
   // `create` (e.g. 'merchant'): a name that isn't one of the suggestions is offered as "＋ Create merchant “…”"
   const { list: lst, add: addRow } = useStore();
   const scope = useScope();
@@ -646,6 +661,7 @@ export function Combo({ f: field, k, initial }: { f: Field; k: string; initial: 
   const pickAs = (v: string, as?: string, suggestion?: Sug) => {
     const input = ref.current!;
     setFieldValue(input, v);
+    if (f.suggestionLink) setLinkedSource(suggestion?.sourceId || '');
     if (expenseName) input.dataset.documentChoice = suggestion?.docId ?? '';
     const n = v.trim(), low = n.toLowerCase();
     if (!as || !n) return;
@@ -669,9 +685,10 @@ export function Combo({ f: field, k, initial }: { f: Field; k: string; initial: 
         autoComplete="off"
         required={!f.opt}
         {...dd.inputProps}
-        onChange={(e) => { if (expenseName) delete e.currentTarget.dataset.documentChoice; setQ(e.target.value); dd.setHi(0); }}
+        onChange={(e) => { if (expenseName) delete e.currentTarget.dataset.documentChoice; if (f.suggestionLink) setLinkedSource(''); setQ(e.target.value); dd.setHi(0); }}
         onKeyDown={(e) => dd.onKey(e)}
       />
+      {f.suggestionLink ? <input ref={sourceBox} type="hidden" name={f.suggestionLink} value={linkedSource} /> : null}
       {dd.menu}
     </div>
   );
@@ -838,6 +855,23 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
   useEffect(() => () => { if (prev.startsWith('blob:')) URL.revokeObjectURL(prev); }, [prev]);
   // ✂️ remove the background of the photo picked (or the current one), on this device; the cut-out replaces it as a PNG
   const fileBox = useRef<HTMLInputElement>(null), urlBox = useRef<HTMLInputElement>(null);
+  const { list } = useStore();
+  const [coverFields, setCoverFields] = useState<Record<string, FormDataEntryValue>>({});
+  useEffect(() => {
+    const form = fileBox.current?.form;
+    if (!form || !f.photoFallback) return;
+    const read = () => setCoverFields(Object.fromEntries(new FormData(form)));
+    read();
+    form.addEventListener('input', read);
+    form.addEventListener('change', read);
+    form.addEventListener('chips:changed', read);
+    return () => {
+      form.removeEventListener('input', read);
+      form.removeEventListener('change', read);
+      form.removeEventListener('chips:changed', read);
+    };
+  }, [f.photoFallback]);
+  const inherited = f.photoFallback?.(list, coverFields);
   const [bg, setBg] = useState('');
   const cutOut = async () => {
     const box = fileBox.current;
@@ -929,6 +963,9 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
       </> : null}
       {f.img && !rm && (prev || current) ? (
         prev ? <img className="fprev" src={prev} alt="Preview" referrerPolicy="no-referrer" /> : <AttImg att={current} alt="Current" className="fprev" />
+      ) : null}
+      {inherited && !prev && (!current || rm) ? (
+        <span className="mu"><AttImg att={inherited} alt="Linked cover image" className="fprev" />Using the linked cover image</span>
       ) : null}
       {f.img && !rm && (prev || current) ? (
         <span className="bgrm">
@@ -1074,6 +1111,16 @@ function SelectBox({ f, cur }: { f: Field; cur?: any }) {
   const ref = useRef<HTMLSelectElement>(null);
   const [alt, setAlt] = useState(false);
   const [dep, setDep] = useState('');
+  const [, refreshOpts] = useState(0);
+  useEffect(() => {
+    const form = ref.current?.form;
+    if (!form || !f.formOpts) return;
+    const refresh = () => refreshOpts((v) => v + 1);
+    refresh();
+    form.addEventListener('change', refresh);
+    form.addEventListener('input', refresh);
+    return () => { form.removeEventListener('change', refresh); form.removeEventListener('input', refresh); };
+  }, [f.formOpts]);
   useEffect(() => {
     const form = ref.current?.form;
     if (!form || !f.alt) return;
@@ -1090,7 +1137,8 @@ function SelectBox({ f, cur }: { f: Field; cur?: any }) {
     form.addEventListener('input', on);
     return () => { form.removeEventListener('change', on); form.removeEventListener('input', on); };
   }, [f.alt]);
-  const opts = alt && f.alt ? f.alt.opts(list, dep) : f.opts ? f.opts(list) : f.o!;
+  const values = ref.current?.form ? new FormData(ref.current.form) : null;
+  const opts = f.formOpts && values ? f.formOpts(list, values) : alt && f.alt ? f.alt.opts(list, dep) : f.opts ? f.opts(list) : f.o!;
   const vic = alt && f.alt?.vic ? f.alt.vic : f.vic;
   // keep a saved value that isn't in the list (e.g. typed before this became a dropdown) so editing doesn't lose it
   const ic = (v: string) => { const i = vic?.(list, v); return i ? i + ' ' : ''; };
@@ -1181,10 +1229,15 @@ export function RefMany({ f, initial }: { f: Field; initial: string[] }) {
   // 👤 Me (your own contact) first, so it's always there to pick
   const own = (r: any) => f.ref === 'con' && !!r?.self;
   const rows = list(f.ref!);
-  const refs = rows.filter((r: any) => !own(r)).map((r: any): [string, ReactNode] => [
-    String(r.id), <span key={r.id} className="withpic">{f.rimg && r[f.rimg] ? <AttImg att={r[f.rimg]} alt="" className="logo" /> : null}{f.rl ? f.rl(r) : r.id}</span>,
-  ]);
-  const extras = refExtras(f, list);
+  const refs = rows.filter((r: any) => !own(r)).map((r: any): [string, ReactNode] => {
+    const id = String(r.id);
+    const img = refPhoto(f, list, id, r);
+    return [id, <span className="withpic">{img ? <AttImg att={img} alt="" className="logo" /> : null}{f.rl ? f.rl(r) : r.id}</span>];
+  });
+  const extras = refExtras(f, list).map(([id, label]): [string, ReactNode] => {
+    const img = refPhoto(f, list, id);
+    return [id, img ? <span className="withpic"><AttImg att={img} alt="" className="logo" />{label}</span> : label];
+  });
   const choices: [string, ReactNode][] = [
     ...rows.filter(own).map((r: any): [string, ReactNode] => [String(r.id), `👤 ${r.name || 'Me'}`]),
     ...(f.refsFirst ? [...refs, ...extras] : [...extras, ...refs]),
@@ -1287,7 +1340,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   if (t === 'ref' && f.many) return <RefMany f={f} initial={([] as any[]).concat(defaults?.[f.n] ?? []).map(String).filter(Boolean)} />;
   // ＋ a pick that can add a new one always shows its ＋ Create button (searchable as well)
   if (t === 'ref' && f.addNew) return <RefAdd f={f} initial={String(defaults?.[f.n] ?? '')} self={f.ref === k && defaults?.id != null ? String(defaults.id) : undefined} />;
-  if (t === 'ref' && f.search) return <RefSearch f={f} initial={String(defaults?.[f.n] ?? '')} self={f.ref === k && defaults?.id != null ? String(defaults.id) : undefined} />;
+  if (t === 'ref' && (f.search || f.ref === 'biz' || f.ref === 'wk')) return <RefSearch f={f} initial={String(defaults?.[f.n] ?? '')} self={f.ref === k && defaults?.id != null ? String(defaults.id) : undefined} />;
   if (t === 'ref' && (f.search || refOpts(f, list).length > LONG_LIST)) return <RefSearch f={f} initial={String(defaults?.[f.n] ?? '')} />;
   if (t === 'ref') {
     return (
@@ -1299,7 +1352,8 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
     );
   }
   if (f.maps) return <AddressInput f={f} initial={String(defaults?.[f.n] ?? '')} />;
-  if (t === 'combo') return <Combo f={f} k={k} initial={String(defaults?.[f.n] ?? '')} />;
+  if (t === 'combo') return <Combo f={f} k={k} initial={String(defaults?.[f.n] ?? '')}
+    initialLink={f.suggestionLink ? String(defaults?.[f.suggestionLink] ?? '') : undefined} />;
   if (t === 'chips') return <Chips f={f} k={k} initial={[].concat(defaults?.[f.n] || [])} />;
   if (t === 'links') return <LinksInput f={f} initial={[].concat(defaults?.[f.n] || [])} />;
   // tags pick from the ones already used in this list, or create a new one
@@ -1552,7 +1606,7 @@ export function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
 
 /* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's Sub ---------- */
 
-type CheckItem = { t: string; delegatable?: boolean; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string; n?: string; notesHtml?: string; notesTemplate?: string; deleg?: string[]; why?: string; share?: string; biz?: string[]; plc?: string[]; room?: string; from?: string; to?: string; uses?: string[]; date?: string; time?: string; kind?: 'Goal' | 'Todo' }; // n: its notes (Lists › Activity list) // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
+type CheckItem = { t: string; activityColor?: string; delegatable?: boolean; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string; n?: string; notesHtml?: string; notesTemplate?: string; deleg?: string[]; why?: string; share?: string; biz?: string[]; plc?: string[]; room?: string; from?: string; to?: string; uses?: string[]; date?: string; time?: string; kind?: 'Goal' | 'Todo'; todaySection?: string; todayOrder?: number }; // n: its notes (Lists › Activity list) // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; todaySection / todayOrder: Vision and Goals › Today groups and order; text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
 /** A stored checklist; notes saved as plain text before become one unticked item per line. */
 export const checkItems = (v: any): CheckItem[] =>
   Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string')
@@ -1665,7 +1719,7 @@ export function activitySteps(name: string, rows: any[], here: any[] = [], at = 
 /** The budget items a checklist item is linked to (older items hold one id). */
 /**
  * 🔗 What a sub-activity can be linked to: budget items (kept by their id, as before) and, as "<list>:<id>", your music,
- * words, movies, documentaries, podcasts, videos, books, courses, contacts, people you haven't met and dishes — each with its name and photo —
+ * words, movies, documentaries, podcasts, videos, web series, books, courses, contacts, people you haven't met and dishes — each with its name and photo —
  * and the meal plan's meals ("mplan:<slot>"), which show today's planned food.
  */
 export const linkables = (list: (k: string) => any[]): any[] => [
@@ -1703,6 +1757,7 @@ function withSubActivityDetails(item: CheckItem, activity?: Activity): CheckItem
     ...item,
     p: activity.photo || item.p,
     c: activity.cat || item.c,
+    activityColor: activity.activityColor ?? item.activityColor,
     m: item.m ?? activity.mins ?? undefined,
     n: activity.notes || item.n,
     notesHtml: activity.notesHtml ?? item.notesHtml,
@@ -1810,11 +1865,12 @@ type PickOpt = { v: string; l: string; img?: any; hint?: string };
  * 🔎 A dropdown you can type into: the list filters as you type (arrow keys + Enter, or click), for long lists such as
  * the contacts and vendors a task can be delegated to. `none` is the empty choice (e.g. "— (me)").
  */
-export function SearchPick({ opts, value, onPick, none, label, className, onCreate, createNoun }: { opts: PickOpt[]; value: string; onPick: (v: string) => void; none: string; label: string; className?: string; onCreate?: (name: string) => void; createNoun?: string }) {
+export function SearchPick({ opts, value, onPick, none, label, className, onCreate, createNoun, showSelectedLogo }: { opts: PickOpt[]; value: string; onPick: (v: string) => void; none: string; label: string; className?: string; onCreate?: (name: string) => void; createNoun?: string; showSelectedLogo?: boolean }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const cur = opts.find((o) => o.v === value);
+  const selectedLogo = showSelectedLogo && !open ? cur?.img : undefined;
   const needle = q.trim().toLowerCase();
   // a row with no name yet (e.g. a contact saved blank) is listed as "Untitled" instead of breaking the search
   const shown = [{ v: '', l: none }, ...opts.map((o) => (typeof o.l === 'string' ? o : { ...o, l: String(o.l ?? '') || 'Untitled' }))]
@@ -1824,7 +1880,8 @@ export function SearchPick({ opts, value, onPick, none, label, className, onCrea
   if (canCreate) shown.splice(shown.length && shown.some((o) => o.v) ? shown.length : 0, 0, { v: '__create', l: `＋ Create “${q.trim()}”${createNoun ? ` as a new ${createNoun}` : ''}` });
   const pick = (v: string) => { if (v === '__create') { onCreate?.(q.trim()); setQ(''); setOpen(false); setHi(0); return; } onPick(v); setQ(''); setOpen(false); setHi(0); };
   return (
-    <span className={'spick sug' + (className ? ' ' + className : '')}>
+    <span className={'spick sug' + (className ? ' ' + className : '') + (selectedLogo ? ' has-selected-logo' : '')}>
+      {selectedLogo ? <AttImg att={selectedLogo} alt="" className="logo spick-selected-logo" /> : null}
       <input
         value={open ? q : cur?.l || ''}
         placeholder={open ? `🔎 Search… (now: ${cur?.l || none})` : none}
@@ -1856,15 +1913,24 @@ export function SearchPick({ opts, value, onPick, none, label, className, onCrea
   );
 }
 
+function refPhoto(f: Field, list: (key: string) => any[], id: string, row?: any) {
+  if (f.ref === 'biz' && row) return row.logo;
+  return (f.rimg && row?.[f.rimg]) || (f.ref === 'biz' || f.ref === 'wk' ? workOptionLogo(list, id, f.ref) : undefined);
+}
+
+export function workPickOptions(list: (key: string) => any[], choices: [string, string][], kind: 'biz' | 'wk' = 'biz'): PickOpt[] {
+  return choices.map(([v, l]) => ({ v, l, img: workOptionLogo(list, v, kind) }));
+}
+
 /** The choices of a 'ref' field: its extra ones (e.g. vendors as "ven:<id>"), then the referenced rows. */
 export const refOpts = (f: Field, list: (k: string) => any[]): PickOpt[] => [
-  ...refExtras(f, list).map(([v, l]) => ({ v, l })),
-  ...list(f.ref!).filter((r: any) => !f.linkIf || f.linkIf(r)).map((r: any) => ({ v: String(r.id), l: f.rl ? f.rl(r) : String(r.id), img: f.rimg ? r[f.rimg] : undefined })),
+  ...refExtras(f, list).map(([v, l]) => ({ v, l, img: refPhoto(f, list, v) })),
+  ...list(f.ref!).filter((r: any) => !f.linkIf || f.linkIf(r)).map((r: any) => ({ v: String(r.id), l: f.rl ? f.rl(r) : String(r.id), img: refPhoto(f, list, String(r.id), r) })),
 ];
 
 /** A 'ref' field with `search`: the SearchPick, plus the hidden value the form saves. */
 /** A long list's search box, behaving as a dropdown would in its form: it submits, tells the form when picked, and takes values set from elsewhere. */
-function PickField({ name, label, none, opts, initial, boxRef, clearable }: { name: string; label: string; none: string; opts: PickOpt[]; initial: string; boxRef?: React.RefObject<any>; clearable?: boolean }) {
+export function PickField({ name, label, none, opts, initial, boxRef, clearable, showSelectedLogo }: { name: string; label: string; none: string; opts: PickOpt[]; initial: string; boxRef?: React.RefObject<any>; clearable?: boolean; showSelectedLogo?: boolean }) {
   const [v, setV] = useState(initial);
   const own = useRef<HTMLInputElement>(null);
   const box = boxRef || own;
@@ -1878,7 +1944,7 @@ function PickField({ name, label, none, opts, initial, boxRef, clearable }: { na
   const pick = (x: string) => { setV(x); requestAnimationFrame(() => (box.current as HTMLElement | null)?.dispatchEvent(new CustomEvent('chips:changed', { bubbles: true, detail: name }))); };
   return (
     <>
-      <SearchPick opts={opts} value={v} onPick={pick} none={none} label={label} />
+      <SearchPick opts={opts} value={v} onPick={pick} none={none} label={label} showSelectedLogo={showSelectedLogo} />
       {/* ✕ an optional pick can be emptied again */}
       {clearable && v ? <button type="button" className="fclear pick-clear" title={`Clear ${label.toLowerCase()}`} aria-label={`Clear ${label}`} onClick={() => pick('')}>✕ Clear</button> : null}
       <input ref={box as any} type="hidden" name={name} value={v} />
@@ -1888,7 +1954,7 @@ function PickField({ name, label, none, opts, initial, boxRef, clearable }: { na
 function RefSearch({ f, initial, self }: { f: Field; initial: string; self?: string }) {
   const { list } = useStore();
   // a row picking from its own list (↳ Sub-locality of) isn't offered itself
-  return <PickField name={f.n} label={f.l} none={f.none || '—'} opts={refOpts(f, list).filter((o) => !self || o.v !== self)} initial={initial} clearable={!!f.opt} />;
+  return <PickField name={f.n} label={f.l} none={f.none || '—'} opts={refOpts(f, list).filter((o) => !self || o.v !== self)} initial={initial} clearable={!!f.opt} showSelectedLogo={f.ref === 'biz' || f.ref === 'wk'} />;
 }
 /** A select field as a searchable dropdown: its choices (with their icons), sub-choices named with their main one. */
 function SelectSearch({ f, initial }: { f: Field; initial: string }) {
@@ -2148,12 +2214,20 @@ export function newSubItem(fields: Field[], parentField: string, nameField: stri
  */
 function SubItemsBox({ k, fields, parent, parentField, label, nameField, inherit, onAdded, onOpen }: { k: string; fields: Field[]; parent: any | null; parentField: string; label: string; nameField: string; inherit?: string[]; onAdded?: (r: any) => void; onOpen: (r: any) => void }) {
   const { list, add, patch } = useStore();
+  const suggestionsId = useId();
   const [v, setV] = useState('');
   const [waiting, setWaiting] = useState<string[]>([]);
   // 🔖 each sub-item's status, changed right here (a list with a Status choice: Not started · In progress · Completed…)
   const statusF = fields.find((f) => f.n === 'status' && f.t === 'select' && Array.isArray(f.o));
   const setStatus = (x: any, st: string) => patch(k, x.id, { status: st, ...(k === 'todo' ? { done: st === 'Completed' } : {}), edited: new Date().toISOString() });
   const kids = parent ? list(k).filter((x: any) => String(x[parentField] ?? '') === String(parent.id) && !x.arch) : [];
+  const variationSuggestions = k === 'bud' && parentField === 'varOf'
+    ? [...new Map(list(k).filter((row: any) => !row.arch
+      && String(row.id) !== String(parent?.id ?? '')
+      && !kids.some((child: any) => String(child.id) === String(row.id))
+      && String(row[nameField] || '').trim())
+      .map((row: any) => [String(row[nameField]).trim().toLowerCase(), String(row[nameField]).trim()] as const)).values()]
+    : [];
   const addKid = () => {
     const name = v.trim();
     if (!name) return;
@@ -2186,7 +2260,10 @@ function SubItemsBox({ k, fields, parent, parentField, label, nameField, inherit
         </ul>
       ) : null}
       <span className="subitems-add">
-        <input type="text" value={v} placeholder={`Add a ${label}, then Enter`} aria-label={`New ${label}`} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addKid(); } }} />
+        <input type="text" value={v} placeholder={`Add a ${label}, then Enter`} aria-label={`New ${label}`}
+          list={variationSuggestions.length ? suggestionsId : undefined}
+          onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addKid(); } }} />
+        {variationSuggestions.length ? <datalist id={suggestionsId}>{variationSuggestions.map((name) => <option key={name} value={name} />)}</datalist> : null}
         <button type="button" className="fclear" disabled={!v.trim()} onClick={addKid}>＋ Add</button>
       </span>
     </div>
@@ -2302,7 +2379,7 @@ const LockTicksCtx = createContext(false);
 function SubTimer({ r, x }: { r: any; x: { t: string; c?: string } }) {
   const { S, add, setKey } = useStore();
   const { k } = useContext(ListCtx);
-  if (k !== 'sch' && k !== 'schi' && k !== 'scho' && k !== 'scha' && k !== 'schs' && k !== 'schos') return null;
+  if (k !== 'sch' && k !== 'schi' && k !== 'scho' && k !== 'scha' && k !== 'schs' && k !== 'schos' && k !== 'schsn') return null;
   const task = `${String(r.title || '').trim()} › ${String(x.t || '').trim()}`, link = `${k}:${r.id}`;
   const run = S.ttRun;
   const on = scheduleTimerMatches(run, k, r, x.t);
@@ -2407,7 +2484,7 @@ export function resolveScheduleSubActivities(items: CheckItem[], list: (k: strin
 }
 
 export function ScheduleSubActivitySentence({ item, name, list }: { item: CheckItem; name: ReactNode; list: (k: string) => any[] }) {
-  return <ScheduleSentence name={name} from={item.from} to={item.to} {...scheduleSentencePlaces(list, item.plc, item.room)}
+  return <ScheduleSentence name={<><ActivityColorDot value={item.activityColor} />{name}</>} from={item.from} to={item.to} {...scheduleSentencePlaces(list, item.plc, item.room)}
     using={linkedItems(ACTIVITY_USING, item.uses, list).map((link) => link.name)}
     minutes={Math.max(0, Number(item.m) || 0)} why={item.why} assignedTo={delegName(list, item.deleg?.length ? item.deleg : item.g)} />;
 }
@@ -2636,19 +2713,19 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
 }
 
 // lists whose rows get a picture found by name when saved without one (not people or documents)
-const AUTO_PIC = ['goal', 'word', 'bud', 'todo', 'hab', 'sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'bag', 'plc', 'sw', 'ven', 'biz', 'crs', 'bk', 'mv', 'dcm', 'mus', 'video', 'pod', 'blog', 'sav'];
+const AUTO_PIC = ['goal', 'word', 'bud', 'todo', 'hab', 'sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn', 'bag', 'plc', 'sw', 'ven', 'biz', 'crs', 'bk', 'mv', 'wser', 'dcm', 'mus', 'video', 'pod', 'blog', 'sav'];
 
 // what one row is called, for "+ Add …" and the delete confirmation on lists that don't pass `confirmDelete`
 const NOUNS: Record<string, string> = {
-  frl: 'client', ht: 'height', wt: 'weight', inc: 'income', debt: 'debt', inv: 'investment', meal: 'meal', dish: 'dish', exer: 'exercise', yoga: 'pose', pod: 'podcast', water: 'drink', wp: 'workout', wl: 'workout', chk: 'checkup', wk: 'job',
+  frl: 'client', ht: 'height', wt: 'weight', inc: 'income', debt: 'debt', inv: 'investment', meal: 'meal', dish: 'dish', exer: 'exercise', yoga: 'pose', pod: 'podcast', wser: 'web series', water: 'drink', wp: 'workout', wl: 'workout', chk: 'checkup', wk: 'job',
   prj: 'project', tl: 'time log', mt: 'meeting', sk: 'skill', todo: 'task', ev: 'event', pw: 'login', shop: 'item', hab: 'habit', mus: 'song', sing: 'singer', sav: 'savings goal', biz: 'business', crs: 'course', video: 'video', nm: 'person', word: 'word', cdoc: 'document',
   idea: 'idea', bag: 'bag', dream: 'dream', prob: 'problem', feat: 'feature', sect: 'sector / locality', bldg: 'office building', ctag: 'custom tag', hotel: 'hotel', banq: 'banquet hall / resort', pg: 'co-living space / PG', school: 'school', mall: 'mall', metro: 'metro station', chowk: 'chowk', cowork: 'co-working space', comp: 'competitor', val: 'value', camp: 'campaign', role: 'role', mood: 'mood entry', mchan: 'channel', touch: 'touchpoint', aud: 'audience', room: 'room', road: 'road', soc: 'residential', qt: 'quote', goal: 'goal', fb: 'feature request', bug: 'bug report',
 };
 
 // lists that open in the List view until another view is picked
-const LIST_FIRST = ['word', 'sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'todo', 'idea', 'plog', 'activityAchievementLog'];
+const LIST_FIRST = ['word', 'sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn', 'todo', 'idea', 'plog', 'activityAchievementLog'];
 // 🦉 the night-owl ideal schedule looks and is set up as the early-morning one: its view, ℹ️ info and sort are the same
-const PREFS_OF: Record<string, string> = { scho: 'schi', scha: 'schi', schs: 'schi', schos: 'schi' };
+const PREFS_OF: Record<string, string> = { scho: 'schi', scha: 'schi', schs: 'schi', schos: 'schi', schsn: 'schi' };
 // 📱 on a phone / in the app these open as a ¶ List rather than ▦ Gallery (e.g. ⏱️ time entries)
 const MOBILE_LIST_FIRST = ['tt', 'plog', 'activityAchievementLog'];
 // lists that open as cards (photos / covers / posters) unless you've picked the table
@@ -2657,7 +2734,7 @@ const NOINFO_FIRST = ['val'];
 const EMPTY_FILTERS: Record<string, string> = {};
 // Reset earlier view preferences once when a list changes its default.
 const VIEW_RESET: Record<string, string> = { feat: 'gallery-1', prob: 'gallery-1', plog: 'list-1', activityAchievementLog: 'list-1' };
-const GALLERY_FIRST = ['goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val', 'bank', 'feat', 'prob'];
+const GALLERY_FIRST = ['goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'wser', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val', 'bank', 'feat', 'prob'];
 
 /* ---------- Sorting ---------- */
 
@@ -2738,6 +2815,10 @@ export function Crud({
   anySide,
   cardBottom,
   dayBreak,
+  dayBreakLabel,
+  dayBreakDetail,
+  dayBreakAction,
+  dayReorder,
   formHide,
   onEdited,
   onDeleted,
@@ -2758,6 +2839,7 @@ export function Crud({
   stampFilters,
   onNarrow,
   picOf,
+  galleryPhotoFallback,
   editInName,
   exportable,
   nowLine,
@@ -2828,6 +2910,12 @@ export function Crud({
   cardTop?: (r: any) => ReactNode;
   cardBottom?: (r: any) => ReactNode; // gallery cards: shown at the end of the card's info (e.g. what's linked to it)
   dayBreak?: string; // a line between rows whose value of this field (e.g. the date) differs: each day apart
+  /** a labeled divider at the start of the list and where `dayBreak` changes */
+  dayBreakLabel?: (row: any) => string;
+  dayBreakDetail?: (row: any) => ReactNode;
+  /** optional control displayed beside a labeled day divider */
+  dayBreakAction?: (row: any) => ReactNode;
+  dayReorder?: { days: string[]; compare: (a: any, b: any) => number; move: (source: number, target: number) => void };
   sortFields?: string[]; // extra "By <field>" sort options, e.g. ['pay', 'type']
   /** sort options worked out by the page (e.g. by distance): [key, label, compare] */
   customSorts?: [string, string, (a: any, b: any) => number][];
@@ -2917,7 +3005,8 @@ export function Crud({
   stampFilters?: boolean;
   /** 🔎 told how the search and filters narrow a list (null when none is on), e.g. so tab counts above match */
   onNarrow?: (narrow: ((rows: any[]) => any[]) | null) => void;
-  picOf?: (row: any) => any; // for a list without a photo of its own: a picture to show by each row's name (e.g. an expense's budget item's photo)
+  picOf?: (row: any) => any; // a related row's picture for lists without a photo field
+  galleryPhotoFallback?: (row: any) => any; // a cover for rows with an empty photo field
   doneTick?: { get: (row: any) => boolean; set: (row: any, done: boolean) => void; missed?: (row: any) => boolean; setMissed?: (row: any, missed: boolean) => void };
   ownView?: OwnView | OwnView[];
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
@@ -2928,7 +3017,7 @@ export function Crud({
   listNow.current = list;
   const linkedIds = new Set(additionalRows.map((r: any) => r.id));
   const isLinked = (r: any) => linkedIds.has(r.id);
-  if (readOnly) { editable = false; noAdd = true; duplicable = false; bulk = undefined; reorderable = false; doneTick = undefined; rowAct = undefined; }
+  if (readOnly) { editable = false; quickAdd = false; noAdd = true; duplicable = false; bulk = undefined; reorderable = false; doneTick = undefined; rowAct = undefined; }
   const [err, setErr] = useState<ReactNode>('');
   const [edit, setEdit] = useState<any>(null);
   const [cellEdit, setCellEdit] = useState<{ row: any; field: string } | null>(null);
@@ -3055,7 +3144,9 @@ export function Crud({
     const copy: any = { ...r, ...dupReset, id, created: new Date().toISOString() };
     delete copy.edited;
     if (k === 'role') { delete copy.bud; delete copy.isBud; }
-    if (k === 'bud') { delete copy.role; delete copy.activityKey; delete copy.activitySync; delete copy.activityFromBudget; }
+    if (k === 'word') { delete copy.inBudget; delete copy.docSource; delete copy.docSources; }
+    if (isWordDocument(k)) delete copy.inWords;
+    if (k === 'bud') { delete copy.wordId; delete copy.role; delete copy.activityKey; delete copy.activitySync; delete copy.activityFromBudget; }
     if (!dupSameName && nameF && typeof r[nameF.n] === 'string' && r[nameF.n]) copy[nameF.n] = `${r[nameF.n]} (copy)`;
     for (const f of c.f) {
       const a = r[f.n];
@@ -3279,7 +3370,11 @@ export function Crud({
       const [dep, vals, text] = f.labelWhen!;
       const on = vals.includes(String((form.elements as any).namedItem(dep)?.value ?? ''));
       const span = form.querySelector(`[data-f="${f.n}"] .field-label`);
-      span?.childNodes.forEach((n) => { if (n.nodeType === 3 && (n.nodeValue === f.l || n.nodeValue === text)) n.nodeValue = on ? text : f.l; });
+      span?.childNodes.forEach((n) => {
+        if (n.nodeType !== 3) return;
+        const from = on ? f.l : text;
+        if (n.nodeValue?.includes(from)) n.nodeValue = n.nodeValue.replace(from, on ? text : f.l);
+      });
     });
     // ↳ the sub-items box hidden for some answers (e.g. a goal whose Type is Todo has no sub-goals)
     if (c.subsHideWhen) { const sb = form.querySelector('[data-subs]') as HTMLElement | null; if (sb) sb.hidden = c.subsHideWhen[1].includes(String((form.elements as any).namedItem(c.subsHideWhen[0])?.value ?? '')); }
@@ -3336,6 +3431,7 @@ export function Crud({
   };
   const titleF = nameF || c.f[0];
   const photoF = c.f.find((f) => f.t === 'file' && f.img);
+  const coverPhoto = (r: any) => photoF ? r[photoF.n] || photoF.photoFallback?.(list, r) : undefined;
   const hasPics = !!photoF && !NO_MORE_PICS.includes(k);
   // the table's columns: in the form's order with extras beside their field, or the order this view asks for
   const tblBase = showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(notesUnderName && f.n === 'notes') && !(photoInTitle && f === photoF));
@@ -3411,7 +3507,7 @@ export function Crud({
     if (asOf) return asOf.save(r, { [f.n]: v });
     const after = { ...r, [f.n]: v, edited: new Date().toISOString() };
     patch(k, r.id, after);
-    if ((k === 'sch' || k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs' || k === 'schos') && f.n === 'sub') {
+    if ((k === 'sch' || k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs' || k === 'schos' || k === 'schsn') && f.n === 'sub') {
       const before = checkItems(r.sub);
       const completed = checkItems(v).some((x, i) => x.d && !before[i]?.d && scheduleTimerMatches(S[RUN_KEY], k, r, x.t));
       if (completed) stopTimer(S[RUN_KEY], add, setKey);
@@ -3421,13 +3517,15 @@ export function Crud({
   const nameNote = (r: any) => { const u = underName?.(r); const n = notesUnderName && visible('notes') && String(r.notes || '').trim() ? <RichText text={r.notes} className="expense-name-note" /> : null; return u || n ? <>{u}{n}</> : null; };
   /** Gallery card for lists without their own: photo, title, then every filled-in field. */
   const autoCard = (r: any) => {
+    const showCover = visible('view:cover');
+    const photo = showCover ? (photoF ? coverPhoto(r) || galleryPhotoFallback?.(r) : picOf?.(r)) : null;
     // the name is already the cover: it isn't written again underneath
-    const nameIsCover = visible('view:cover') && !!photoF?.coverText && !photoF.bare && !r[photoF.n];
+    const nameIsCover = showCover && !!photoF?.coverText && !photoF.bare && !photo;
     const suffix = titleSuffix?.(r);
     return (
     <>
-      {visible('view:cover') && !photoF && picOf?.(r) ? <AttImg att={picOf(r)} alt={String(nameOf(r) ?? '')} className="cph fit" /> : null}
-      {visible('view:cover') && photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt={String(nameOf(r) ?? '')} className="cph" /> : photoF.bare ? null : photoF.coverText ? <div className={'cph cph-text' + (String(nameOf(r) ?? '').length > 40 ? ' long' : String(nameOf(r) ?? '').length > 18 ? ' mid' : '')} title={String(nameOf(r) ?? '')}><span>{nameOf(r)}</span></div> : photoF.avatar ? <Avatar r={r} className="cph" /> : galleryHide?.includes('icon') ? null : <div className="cph">{photoF.fallbackIc?.(list, r) || photoF.ic || '🖼️'}</div>) : null}
+      {photo ? <AttImg att={photo} alt={String(nameOf(r) ?? '')} className={photoF ? 'cph' : 'cph fit'} /> : null}
+      {showCover && !photo && photoF && !photoF.bare ? (photoF.coverText ? <div className={'cph cph-text' + (String(nameOf(r) ?? '').length > 40 ? ' long' : String(nameOf(r) ?? '').length > 18 ? ' mid' : '')} title={String(nameOf(r) ?? '')} style={photoF.coverBg ? { backgroundColor: photoF.coverBg(r), color: '#fff' } : undefined}><span>{nameOf(r)}</span></div> : photoF.avatar ? <Avatar r={r} className="cph" /> : galleryHide?.includes('icon') ? null : <div className="cph">{photoF.fallbackIc?.(list, r) || photoF.ic || '🖼️'}</div>) : null}
       {nameIsCover && !c.done && !suffix ? null : <h4 style={{ paddingRight: 56 }}>
         {c.done ? (
           <input
@@ -3482,6 +3580,12 @@ export function Crud({
     return () => window.removeEventListener('lm-find', take);
   }, [k]);
   const cmpRows = (a: any, b: any) => {
+    if (dayReorder && dayBreak) {
+      const { days } = dayReorder;
+      const group = days.indexOf(a[dayBreak]) - days.indexOf(b[dayBreak]) || textOrder.compare(String(a[dayBreak] ?? ''), String(b[dayBreak] ?? ''));
+      if (group) return group;
+      if (sortBy === 'default') return dayReorder.compare(a, b);
+    }
     if (sortBy.startsWith('c:')) { const cs = customSorts?.find(([key]) => `c:${key}` === sortBy); if (cs) return cs[2](a, b) || b.id - a.id; }
     if (timeOrder && (sortBy === 'default' || sortBy === `f:${timeOrder.field}`)) {
       const x = scheduleDayMinute(a[timeOrder.field], timeOrder.start), y = scheduleDayMinute(b[timeOrder.field], timeOrder.start);
@@ -3559,7 +3663,10 @@ export function Crud({
   const hasFilters = base.length > 1 || (base.length > 0 && c.f.some((f) => f.filter));
   const activeFilterCount = filterCount({ ...flt, __q: '' });
   // drag to reorder (Default order only): the whole list is renumbered so rows hidden by filters keep their place
-  const canDrag = !!reorderable && sortBy === 'default';
+  const canDrag = !!reorderable && !dayReorder && sortBy === 'default';
+  const canDragDay = !readOnly && !!dayReorder && !!dayBreak && sortBy === 'default';
+  const groupedDrag = useGroupedRowDrag((source, target) => dayReorder?.move(source, target));
+  const dragDay = (r: any) => String(r[dayBreak!] ?? '');
   const [dragId, setDragIdState] = useState<number | null>(null);
   // also kept in a ref: the drop can arrive before React has re-rendered with the drag start
   const dragRef = useRef<number | null>(null);
@@ -3574,7 +3681,7 @@ export function Crud({
     ordered.splice(ordered.findIndex((r: any) => r.id === target.id), 0, moved);
     ordered.forEach((r: any, i: number) => { if (r[orderField] !== i) patch(k, r.id, { [orderField]: i }); });
   };
-  const dragProps = (r: any) => (canDrag ? {
+  const dragProps = (r: any) => canDragDay ? groupedDrag.row(r.id, dragDay(r)) : (canDrag ? {
     draggable: true,
     onDragStart: (e: React.DragEvent) => { setDragId(r.id); e.dataTransfer.effectAllowed = 'move'; },
     onDragOver: (e: React.DragEvent) => { e.preventDefault(); if (overId !== r.id) setOverId(r.id); },
@@ -3582,11 +3689,17 @@ export function Crud({
     onDrop: (e: React.DragEvent) => { e.preventDefault(); dropOn(r); setDragId(null); setOverId(null); },
     onDragEnd: () => { setDragId(null); setOverId(null); },
   } : {});
-  const dragCls = (r: any) => (canDrag ? ' dragrow' : '') + (dragId === r.id ? ' dragging' : '') + (overId === r.id && dragId !== r.id ? ' dragover' : '');
+  const dragCls = (r: any) => canDragDay ? groupedDrag.className(r.id) : (canDrag ? ' dragrow' : '') + (dragId === r.id ? ' dragging' : '') + (overId === r.id && dragId !== r.id ? ' dragover' : '');
   const handle = canDrag ? <span className="draghd" title="Drag to reorder" aria-hidden="true">⠿</span> : null;
   // ✋ a gallery card's handle: press and drag it (finger or mouse) onto the card it should go before
   const rowAt = (x: number, y: number) => { const el = document.elementFromPoint(x, y)?.closest('[data-rid]'); return el ? paged.find((r: any) => String(r.id) === el.getAttribute('data-rid')) : undefined; };
-  const cardHandle = (r: any) => (canDrag ? (
+  const dayHandle = (r: any, gallery = false) => {
+    if (!canDragDay) return null;
+    const day = dragDay(r);
+    const peers = paged.filter((row: any) => dragDay(row) === day).map((row: any) => row.id);
+    return peers.length > 1 ? groupedDrag.handle(r.id, day, nameOf(r) || 'exercise', peers, gallery) : null;
+  };
+  const cardHandle = (r: any) => canDragDay ? dayHandle(r, true) : (canDrag ? (
     <span className="draghd ghd" title="Drag to reorder" aria-label={`Move ${nameOf(r) || 'this'}`} role="button"
       onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); setDragId(r.id); (e.currentTarget as Element).setPointerCapture?.(e.pointerId); }}
       onPointerMove={(e) => { if (dragRef.current == null) return; const t = rowAt(e.clientX, e.clientY); setOverId(t ? t.id : null); }}
@@ -3637,7 +3750,18 @@ export function Crud({
     return pinGroup(paged[i - 1]) && !pinGroup(paged[i]) ? `Everything else (${rows.length - pinnedN})` : '';
   };
   const pinDiv = (i: number, row?: boolean) => { const t = pinHead(i); if (!t) return null; const d = <div className="hdiv pin-div" role="separator"><span>{t}</span></div>; return row ? <tr className="hdivrow"><td colSpan={99}>{d}</td></tr> : d; };
-  const brk = (i: number) => !!dayBreak && i > 0 && String(paged[i]?.[dayBreak] ?? '') !== String(paged[i - 1]?.[dayBreak] ?? '');
+  const dayChanged = (i: number) => !!dayBreak && i > 0 && String(paged[i]?.[dayBreak] ?? '') !== String(paged[i - 1]?.[dayBreak] ?? '');
+  const brk = (i: number) => !dayBreakLabel && dayChanged(i);
+  const dayDivider = (i: number) => {
+    if (!dayBreakLabel || !paged[i] || (i > 0 && !dayChanged(i))) return null;
+    const label = dayBreakLabel(paged[i]);
+    const action = dayBreakAction?.(paged[i]);
+    return label ? <div className="hdiv day-divider" role={action ? 'group' : 'separator'} aria-label={action ? `${label} workout plan` : undefined}><span>{label}</span>{dayBreakDetail?.(paged[i])}{action ? <span className="day-divider-action">{action}</span> : null}</div> : null;
+  };
+  const dayDividerRow = (i: number) => {
+    const divider = dayDivider(i);
+    return divider ? <tr key={`day-${i}`} className="hdivrow day-divider-row"><td colSpan={99}>{divider}</td></tr> : null;
+  };
   const withNow = (els: ReactNode[], mark: (m: { key: string; label: string; cls: string }) => ReactNode) => {
     const out = [...els];
     // from the last place back, so the earlier places don't move; at one place, the earlier time first
@@ -3691,10 +3815,31 @@ export function Crud({
     const source = categoryRate !== null ? ' (product category)' : '';
     output.textContent = `${gstRate || source ? '' : 'Estimated '}${rate}% GST${source} · ${moneyFine(tax)} tax · ${moneyFine(net)} before tax · ${moneyFine(gross)} total`;
   };
+  const showSaveErrors = k === 'bud' || k === 'word';
+  const validateSave = (form: HTMLFormElement, inlineField?: string) => {
+    const scope = inlineField ? form.querySelector(`[data-f="${inlineField}"]`) : form;
+    const controls = [...(scope?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input:invalid, select:invalid, textarea:invalid') ?? [])]
+      .filter(control => !control.closest('[hidden]'));
+    if (!controls.length) return true;
+
+    const reasons = new Set<string>();
+    for (const control of controls) {
+      const field = control.closest<HTMLElement>('[data-f]');
+      field?.closest('fieldset.shut')?.classList.remove('shut');
+      const label = c.f.find(f => f.n === field?.dataset.f)?.l || control.getAttribute('aria-label') || control.name || 'Field';
+      const message = control.validity.valueMissing
+        ? (control instanceof HTMLSelectElement ? 'Choose an option.' : 'This field is required.')
+        : control.validationMessage;
+      reasons.add(`${label}: ${message}`);
+    }
+    setErr(<ul>{[...reasons].map(reason => <li key={reason}>{reason}</li>)}</ul>);
+    return false;
+  };
   const submit = async (e: FormEvent<HTMLFormElement>, edit: any, inlineField?: string) => {
     e.preventDefault();
     if (saving.current) return;
-    if (inlineField) {
+    if (showSaveErrors && !validateSave(e.currentTarget, inlineField)) return;
+    if (inlineField && !showSaveErrors) {
       const field = e.currentTarget.querySelector(`[data-f="${inlineField}"]`);
       const controls = field?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea');
       if (controls && [...controls].some((control) => !control.reportValidity())) return;
@@ -3702,7 +3847,14 @@ export function Crud({
     saving.current = true;
     const btn = e.currentTarget.querySelector<HTMLButtonElement>('.modal-act button:not([type="button"])');
     if (btn) btn.disabled = true;
-    try { await saveForm(e, edit, inlineField); } finally {
+    try {
+      await saveForm(e, edit, inlineField);
+    } catch (error) {
+      if (!showSaveErrors) throw error;
+      console.error('Could not complete the save.', error);
+      const item = k === 'bud' ? 'Budget item' : 'word';
+      setErr(`Could not save the ${item} because of an unexpected error. Your form is still open. Try saving again.`);
+    } finally {
       saving.current = false;
       if (btn) btn.disabled = false;
     }
@@ -3718,6 +3870,14 @@ export function Crud({
     const documentChoice = k === 'exp' ? form.querySelector<HTMLInputElement>('input[name="desc"]')?.dataset.documentChoice : undefined;
     const row: any = { id: edit ? edit.id : Date.now() };
     setErr('');
+    if (showSaveErrors && readOnly) return setErr('This list is read-only. Switch to your own account to save changes.');
+    if (showSaveErrors && !inlineField && !String(fd.get(k === 'bud' ? 'name' : 'word') ?? '').trim()) {
+      return setErr(k === 'bud' ? 'Enter a name for the Budget item.' : 'Enter a word before saving.');
+    }
+    if (k === 'word' && fd.has('inBudget') && edit && !edit.inBudget) {
+      const deletedBudget = listNow.current('_trash').some((entry) => entry.section === 'bud' && entry.row.wordId === String(edit.id));
+      if (deletedBudget) return setErr('The linked Budget item is in Deleted items. Restore it there to resume syncing.');
+    }
     const budgetId = k === 'role' && fd.get('isBud') ? String(fd.get('bud') || '') : '';
     const chosenBudget = budgetId ? listNow.current('bud').find((item) => String(item.id) === budgetId) : undefined;
     if (budgetId && (!chosenBudget || (chosenBudget.role && chosenBudget.role !== String(row.id)))) {
@@ -3804,14 +3964,15 @@ export function Crud({
         }
       }
     }
+    const retainedPhotos = wordBudgetAttachmentIds(listNow.current, k, edit);
     for (const f of c.f) {
       if (f.t !== 'file' || (initial && ![f.n, f.n + '__url', f.n + '__rm'].some(changed))) continue;
-      const r = await readFileField(f, fd, edit?.[f.n], `${k}-${row.id}-${f.n}`);
+      const r = await readFileField(f, fd, edit?.[f.n], `${k}-${row.id}-${f.n}`, retainedPhotos);
       if ('err' in r) return setErr(r.err);
       row[f.n] = r.v;
     }
     if (hasPics && !initial) {
-      const r = await readMorePics(fd, edit?.pics, `${k}-${row.id}`);
+      const r = await readMorePics(fd, edit?.pics, `${k}-${row.id}`, retainedPhotos);
       if ('err' in r) return setErr(r.err);
       row.pics = r.v;
     }
@@ -3833,6 +3994,7 @@ export function Crud({
         row[f.n] = v;
       }
       if (f.t === 'phone') row[f.cc || 'cc'] = String(fd.get(f.cc || 'cc') || '+91');
+      if (f.suggestionLink && fd.has(f.suggestionLink)) row[f.suggestionLink] = String(fd.get(f.suggestionLink) || '');
     });
     if (k === 'exp' && (changed('desc') || documentChoice !== undefined)) {
       const name = nameKey(row.desc);
@@ -4055,6 +4217,9 @@ export function Crud({
   const form = (ed: any, inlineField?: string) => {
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
     const defs: Record<string, any> = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, (ed[f.n] !== undefined && ed[f.n] !== '' ? ed[f.n] : f.fallback ? f.fallback(ed) : '')])), cc: ed.cc, cc2: ed.cc2, id: ed.id } : { ...(scope === 'work' ? workDefaults(c) : {}), ...(c.addDefs?.(list) || {}), ...defaults, ...addDefs };
+    if (ed) for (const field of c.f) {
+      if (field.suggestionLink) defs[field.suggestionLink] = ed[field.suggestionLink] ?? '';
+    }
     if (k === 'bud' && defs.activityKey) {
       defs.activityKey = defs.activitySync === false ? '' : actKey(defs.activityKey);
       if (defs.activityKey) defs.activitySync = true;
@@ -4074,7 +4239,7 @@ export function Crud({
       <form
         key={ed ? 'edit' + ed.id : 'new' + formN + JSON.stringify(defaults || {})}
         className={inlineField ? 'table-cell-editor fm-open' : ed || moreCount < 3 ? 'fm-open' : undefined}
-        noValidate={!!inlineField}
+        noValidate={!!inlineField || showSaveErrors}
         onKeyDown={inlineField ? (e) => {
           if (e.key === 'Escape' && !saving.current) { e.preventDefault(); e.stopPropagation(); closeCell(); }
         } : undefined}
@@ -4222,6 +4387,9 @@ export function Crud({
         {/* ↳ a list with sub-items without boxes (sections): its sub-items box after the fields */}
         {inlineField || formSections ? null : subBox(ed)}
         {moreCount >= 3 && !ed && !formSections ? <button type="button" className="fclear fm-tog" onClick={(e) => e.currentTarget.form?.classList.toggle('fm-open')}><span className="fm-a">＋ More details ({moreCount})</span><span className="fm-b">− Fewer details</span></button> : null}
+        {showSaveErrors && !inlineField && err ? (
+          <div role="alert" style={{ flexBasis: '100%', color: 'var(--rd)' }}>{err}</div>
+        ) : null}
         <div className="modal-act" style={{ flexBasis: '100%' }}>
           {ed && !inlineField ? <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff', marginRight: 'auto' }} onClick={() => setPendingDel(ed)}>Delete</button> : null}
           {/* ✅ ⇄ 🏔️ a todo made into a goal, or a goal into a todo */}
@@ -4238,10 +4406,12 @@ export function Crud({
   // 🔎 ＋ quick add: the searched names (comma-separated) that aren't in the list yet, added without the form
   const quickNew: string[] = !quickAdd || !nameF ? [] : [...new Set(String(flt.__q || '').split(/[,\n]/).map((x) => x.trim()).filter(Boolean))]
     .filter((n) => !list(k).some((r: any) => String(r[nameF.n] ?? '').trim().toLowerCase() === n.toLowerCase()));
+  const [quickInBudget, setQuickInBudget] = useState(false);
   const addQuick = () => {
     if (!nameF || !quickNew.length) return;
     const now = Date.now(), at = new Date().toISOString();
-    quickNew.forEach((n, i) => { const row = { ...(defaults || {}), id: now + i, [nameF.n]: n, created: at }; add(k, row); onAdded?.(row); });
+    quickNew.forEach((n, i) => { const row = { ...(defaults || {}), ...(k === 'word' && quickInBudget ? { inBudget: true } : {}), id: now + i, [nameF.n]: n, created: at }; add(k, row); onAdded?.(row); });
+    setQuickInBudget(false);
     setFlt({ ...flt, __q: '' });
   };
   return (
@@ -4250,6 +4420,7 @@ export function Crud({
         {noAdd ? null : addButton ? addButton(openAdd) : <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => openAdd()}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>}
         {hasFilters ? <input type="search" className="lsearch" title="Shortcut: S" placeholder={quickAdd ? `🔎 ${t('Search…')} (or type new ones to add, comma-separated)` : `🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => setFlt({ ...flt, __q: e.target.value })} aria-label="Search"
           onKeyDown={quickAdd ? (e) => { if (e.key === 'Enter' && quickNew.length) { e.preventDefault(); addQuick(); } } : undefined} /> : null}
+        {k === 'word' && quickNew.length > 0 ? <label><input type="checkbox" checked={quickInBudget} onChange={(e) => setQuickInBudget(e.target.checked)} /> {WORD_BUDGET_LABEL}</label> : null}
         {quickAdd && quickNew.length ? <button type="button" className="btn quick-add" onClick={addQuick} title="Added straight away (press Enter in the search box too)">＋ Add {quickNew.length === 1 ? `“${quickNew[0]}”` : `${quickNew.length} ${noun}s`}</button> : null}
         <div style={{ flex: 1 }} />
         {canCollapseChildren ? (
@@ -4337,14 +4508,14 @@ export function Crud({
           {withNow(paged.map((r: any, ri: number) => {
             const done = lineDone ? lineDone.get(r) : !!(c.done && r.done);
             return (
-              <Fragment key={r.id}>{pinDiv(ri)}<div className={'line' + (brk(ri) ? ' brk' : '') + (done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '') + (tapActs && actsOn === String(r.id) ? ' acts-on' : '')} style={ind(r) ? { paddingLeft: 16 + ind(r) * 30 } : undefined} {...dragProps(r)}
+              <Fragment key={r.id}>{pinDiv(ri)}{dayDivider(ri)}<div className={'line' + (brk(ri) ? ' brk' : '') + (done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '') + (tapActs && actsOn === String(r.id) ? ' acts-on' : '')} style={ind(r) ? { paddingLeft: 16 + ind(r) * 30 } : undefined} {...dragProps(r)}
                 onClick={onOpen || tapActs ? (e) => { if ((e.target as HTMLElement).closest('button, a, input, select, label, textarea')) return; if (tapActs) setActsOn((cur) => (cur === String(r.id) ? null : String(r.id))); onOpen?.(r); } : undefined}>
-                {handle}
+                {dayHandle(r) || handle}
                 {doneTick?.missed ? <ThreeTick t={doneTick} r={r} name={nameOf(r)} /> : doneTick
                   ? <input type="checkbox" className="selck done-ck" aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} />
                   : <input type="checkbox" className="selck" aria-label="Select" disabled={isLinked(r)} checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />}
                 {visible('view:cover') && !photoF && picOf?.(r) ? <AttImg att={picOf(r)} alt="" className="line-pic" /> : null}
-                {visible('view:cover') && photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : photoF.bare || photoF.coverText ? null : photoF.avatar ? <Avatar r={r} className="line-pic" /> : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
+                {visible('view:cover') && photoF ? (coverPhoto(r) ? <AttImg att={coverPhoto(r)} alt="" className="line-pic" /> : photoF.bare || photoF.coverText ? null : photoF.avatar ? <Avatar r={r} className="line-pic" /> : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
                 <div className="line-body">
                   {line ? <><span className="line-t">{line(r)}</span>{listFields.filter((f) => visible(f.n) && (checkItems(r[f.n]).length || (f.n === 'sub' && scheduleSubArchive(r).length))).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titlePrefix?.(r)}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}{nameNote(r)}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
                   {listFields
@@ -4367,7 +4538,7 @@ export function Crud({
       ) : view === 'gallery' && rows.length ? (
         <div className={'cgrid' + (pick.some ? ' selmode' : '') + (noInfo ? ' noinfo' : '')} data-k={k}>
           {paged.map((r: any, gi: number) => (
-            <Fragment key={r.id}>{pinDiv(gi)}<div
+            <Fragment key={r.id}>{pinDiv(gi)}{dayDivider(gi)}<div
               className={'card ccard' + (r.done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')}
               {...dragProps(r)}
               data-rid={String(r.id)}
@@ -4409,8 +4580,8 @@ export function Crud({
             </thead>
             <tbody>
               {withNow(paged.map((r: any, ri: number) => (
-                <Fragment key={r.id}>{pinDiv(ri, true)}<tr className={(brk(ri) ? 'brk ' : '') + (r.done ? 'done' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r)} style={edit?.id === r.id ? { background: 'var(--acs)' } : undefined} {...dragProps(r)}>
-                  <td className="selcol">{handle}<input type="checkbox" className="selck" aria-label="Select" disabled={isLinked(r)} checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} /></td>
+                <Fragment key={r.id}>{pinDiv(ri, true)}{dayDividerRow(ri)}<tr className={(brk(ri) ? 'brk ' : '') + (r.done ? 'done' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r)} style={edit?.id === r.id ? { background: 'var(--acs)' } : undefined} {...dragProps(r)}>
+                  <td className="selcol">{dayHandle(r) || handle}<input type="checkbox" className="selck" aria-label="Select" disabled={isLinked(r)} checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} /></td>
                   {doneTick?.missed ? <td className="donecol"><ThreeTick t={doneTick} r={r} name={nameOf(r)} /></td> : doneTick ? <td className="donecol"><input type="checkbox" className="done-ck" style={{ width: 'auto' }} aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} /></td> : null}
                   {!doneTick && c.done ? (
                     <td className="donecol">
@@ -4455,7 +4626,7 @@ export function Crud({
                         {fi === 0 && ind(r) ? <span className="subarrow" aria-hidden="true">↳</span> : null}
                         {visible('view:cover') && photoInTitle && f === titleF && photoF ? (
                           // the photo sits to the left of the name instead of in its own column
-                          <span className="withpic">{r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo tpic" /> : photoF.bare || photoF.coverText ? null : photoF.avatar ? <Avatar r={r} className="logo-ic tpic" /> : <span className="logo-ic tpic">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>}<Cell f={f} r={r} /></span>
+                          <span className="withpic">{coverPhoto(r) ? <AttImg att={coverPhoto(r)} alt="" className="logo tpic" /> : photoF.bare || photoF.coverText ? null : photoF.avatar ? <Avatar r={r} className="logo-ic tpic" /> : <span className="logo-ic tpic">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>}<Cell f={f} r={r} /></span>
                         ) : visible('view:cover') && f === titleF && !photoF && picOf?.(r) ? (
                           <span className="withpic"><AttImg att={picOf(r)} alt="" className="logo tpic" /><Cell f={f} r={r} /></span>
                         ) : isUnassigned(f, r) ? <span className="unasg">{UNASSIGNED}</span> : <>{f === titleF ? titlePrefix?.(r) : null}<Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></>}
@@ -4499,7 +4670,7 @@ export function Crud({
         <div className="modal-bg" onClick={requestClose}>
           <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="edit-title" onClick={(e) => e.stopPropagation()}>
             <h3 id="edit-title">✏️ Edit {quoted(edit)}</h3>
-            {err ? <p style={{ color: 'var(--rd)' }}>{err}</p> : null}
+            {!showSaveErrors && err ? <p role="alert" style={{ color: 'var(--rd)' }}>{err}</p> : null}
             {note}
             {form(edit)}
           </div>
@@ -4509,7 +4680,7 @@ export function Crud({
         <div className="modal-bg" onClick={requestClose}>
           <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="add-title" onClick={(e) => e.stopPropagation()}>
             <h3 id="add-title">＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</h3>
-            {err ? <p style={{ color: 'var(--rd)' }}>{err}</p> : null}
+            {!showSaveErrors && err ? <p role="alert" style={{ color: 'var(--rd)' }}>{err}</p> : null}
             {note}
             {form(null)}
           </div>

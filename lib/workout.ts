@@ -2,6 +2,23 @@
 export const EVERY_DAY = 'Every day';
 export const COOL_DOWN = 'Cool down';
 export const onDay = (r: any, day: string) => r.day === day || r.day === EVERY_DAY || r.day === COOL_DOWN;
+type WorkoutOrderRow = { id: number; day: string; ord?: number | null };
+
+export const compareWorkoutOrder = (a: WorkoutOrderRow, b: WorkoutOrderRow) =>
+  (a.ord ?? Infinity) === (b.ord ?? Infinity) ? b.id - a.id : (a.ord ?? Infinity) - (b.ord ?? Infinity);
+
+/** Move to the target's position, renumbering only this day and keeping filtered exercises in the plan. */
+export function moveWorkoutExercise(rows: WorkoutOrderRow[], source: number, target: number) {
+  const day = rows.find((row) => row.id === source)?.day;
+  if (!day || source === target) return [];
+  const ordered = rows.filter((row) => row.day === day).sort(compareWorkoutOrder);
+  const from = ordered.findIndex((row) => row.id === source);
+  const to = ordered.findIndex((row) => row.id === target);
+  if (to < 0) return [];
+  const [moved] = ordered.splice(from, 1);
+  ordered.splice(to, 0, moved);
+  return ordered.flatMap((row, ord) => row.ord === ord ? [] : [{ id: row.id, ord }]);
+}
 const key = (s: any) => String(s ?? '').trim().toLowerCase();
 /** Exercises entered separately on three or more days, which could be one "Every day" exercise. */
 export function repeatedExercises(rows: any[]) {
@@ -42,7 +59,17 @@ export function muscleHeat(rows: any[], muscles: any[], days: string[]) {
   return [...by.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
 }
 /** What the plan has on a date, from `from` on (it repeats weekly, so it can't say about days gone). */
-export const workoutOn = (date: string, dayName: string, rows: any[], from: string) => (date < from ? [] : rows.filter((r) => onDay(r, dayName) && key(r.ex)).map((r) => String(r.ex).trim()));
+export function workoutOn(date: string, dayName: string, rows: any[], from: string) {
+  if (date < from) return [];
+  const groups = new Map<string, any[]>();
+  for (const row of rows) {
+    if (!onDay(row, dayName) || !key(row.ex)) continue;
+    const group = groups.get(row.day) ?? [];
+    group.push(row);
+    groups.set(row.day, group);
+  }
+  return [...groups.values()].flatMap((group) => group.sort(compareWorkoutOrder).map((row) => String(row.ex).trim()));
+}
 
 /** The life area a workout's time goes under: yours for fitness, whatever you've called it. */
 export const fitnessCategory = (names: string[]) => names.find((n) => /physical|fitness|gym|workout|exercise/i.test(n)) || names.find((n) => /health/i.test(n)) || 'Other';

@@ -48,7 +48,7 @@ export function WorkShareSync() {
 
 /** Settings › 💼 Work access: your own secret code, the link, and turning it off. */
 export function WorkShareSettings() {
-  const { S, setKey } = useStore();
+  const { S, setKey, readOnly } = useStore();
   const p = S.prof || {};
   const share = p.workShare;
   const [code, setCode] = useState('');
@@ -97,6 +97,7 @@ export function WorkShareSettings() {
     setKey('prof', rest);
     setNote('Work access is off ✓ The link no longer opens.');
   };
+  if (readOnly) return <Card title="💼 Work access">{share ? 'Work access is on.' : 'Work access is off.'}</Card>;
   const link = share ? `${location.origin}/work-access#${share.id}` : '';
   return (
     <Card title="💼 Work access">

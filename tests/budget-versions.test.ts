@@ -74,7 +74,7 @@ it('asks an optional name beside each price, and shows those given', async () =>
 });
 
 it('keeps the Budget product category picker open to add multiple categories to a legacy item', async () => {
-  const { Crud } = await import('@/components/Crud');
+  const { Crud, setFieldValue } = await import('@/components/Crud');
   const item = { ...rows.bud[0], rec: 'Monthly', share: 'Personal', pcatg: 'Accessories' };
   rows.prodcat = [{ name: 'Accessories' }, { name: 'Electronics' }, { name: 'Gifts' }];
   const patch = vi.spyOn(store, 'patch');
@@ -82,6 +82,8 @@ it('keeps the Budget product category picker open to add multiple categories to 
   document.body.append(host);
   const root = createRoot(host);
   let api: any;
+  const add = vi.spyOn(store, 'add');
+  add.mockClear();
   try {
     await act(async () => root.render(h(Crud, { k: 'bud', empty: '', editable: true, controller: (value) => { api = value; } })));
     await act(async () => api.edit(item));
@@ -96,10 +98,19 @@ it('keeps the Budget product category picker open to add multiple categories to 
     expect(picker.querySelector('[role="option"]')?.textContent).toBe('Gifts');
     await act(async () => search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
     expect(categories()).toEqual(['Accessories', 'Electronics', 'Gifts']);
+    await act(async () => { setFieldValue(search, 'Accessories'); });
+    expect([...picker.querySelectorAll('[role="option"]')].some((option) => option.textContent?.includes('as a product category'))).toBe(false);
+    await act(async () => { setFieldValue(search, 'Workshop storage'); });
+    const create = [...picker.querySelectorAll('[role="option"]')].find((option) => option.textContent?.includes('as a product category'))!;
+    expect(create).toBeTruthy();
+    await act(async () => create.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })));
+    expect(add).toHaveBeenCalledWith('prodcat', expect.objectContaining({ name: 'Workshop storage' }));
+    expect(categories()).toEqual(['Accessories', 'Electronics', 'Gifts', 'Workshop storage']);
     await act(async () => search.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
-    expect(patch, host.querySelector('.modal > p')?.textContent ?? undefined).toHaveBeenCalledWith('bud', item.id, expect.objectContaining({ pcatg: ['Accessories', 'Electronics', 'Gifts'] }));
+    expect(patch, host.querySelector('.modal > p')?.textContent ?? undefined).toHaveBeenCalledWith('bud', item.id, expect.objectContaining({ pcatg: ['Accessories', 'Electronics', 'Gifts', 'Workshop storage'] }));
   } finally {
     patch.mockRestore();
+    add.mockRestore();
     delete rows.prodcat;
     await act(async () => root.unmount());
     host.remove();

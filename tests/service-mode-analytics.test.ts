@@ -39,5 +39,6 @@ it('shows spending from linked service budgets and budgeted service amounts in t
   expect(chartData()).toEqual({ 'Online services': 80, 'Offline services': 90, 'Services without online/offline tags': 10 });
   await act(async () => root.render(h(Budget)));
   expect(chartData()).toEqual({ 'Online services': 100, 'Offline services': 200, 'Services without online/offline tags': 50 });
+  expect(el.textContent).not.toContain('🧭 Direct vs indirect');
   await act(async () => root.unmount());
 });

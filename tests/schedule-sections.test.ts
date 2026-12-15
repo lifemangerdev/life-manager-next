@@ -17,7 +17,7 @@ it.each(['sch', 'schi'])('the %s form comes in Main, Time, Sub-activities and Ot
   expect(C[k].f.some((f) => f.n === 'minDur')).toBe(true);
 });
 
-it.each(['sch', 'schi', 'scho', 'scha', 'schs', 'schos'])('the %s form requires an assignee in Main', (key) => {
+it.each(['sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn'])('the %s form requires an assignee in Main', (key) => {
   const config = C[key];
   expect(config.sections?.[0][1]).toContain('deleg');
   expect(config.f.find((field) => field.n === 'deleg')).toMatchObject({

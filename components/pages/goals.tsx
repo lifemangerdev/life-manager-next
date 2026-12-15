@@ -1,4 +1,5 @@
 'use client';
+import { autoSaver } from '@/lib/autosave';
 import { moveTodoGoals } from '@/lib/goalTodo';
 import { Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { overdueSinceText } from '@/lib/resources';
@@ -93,7 +94,8 @@ function StatementCard({ side, query = '', showBoard = false, visibleWork }: { s
 }
 
 const TENURES: [string, string][] = [['1 hour', 'By hour'], ['1 day', 'By day'], ['1 week', 'By week'], ['1 month', 'By month'], ['1 quarter', 'By quarter'], ['1 year', 'By year'], ['5 years', 'By 5 years'], ['10 years', 'By 10 years'], ['Lifetime', 'Lifetime']];
-const GOAL_STATUSES = ['Not started', 'In progress', 'Completed'];
+const GOAL_STATUSES = ['Not started', 'In progress', 'On hold', 'Completed'];
+const TODAY_SECTIONS = ['A', 'B', 'C', 'D', 'E', 'Unassigned'];
 
 /** ✅ The tasks towards a goal, indented under it; each can be ticked right here. */
 function GoalTasks({ rows }: { rows: any[] }) {
@@ -119,6 +121,9 @@ function GoalTasks({ rows }: { rows: any[] }) {
  */
 /** ✋ the order you dragged 📅 Today's goals and tasks into: { [date]: ["g:<id>" | "t:<id>"] } (today's only) */
 export const DAY_ORDER_KEY = 'dayOrder';
+const SECTION_ORDER_KEY = 'goalsOverviewSectionOrder';
+const SECS = ['nextMoves', 'today', 'overdue', 'tomorrow', 'week', 'vision', 'goals', 'todo', 'asap', 'all', 'arch'];
+const ALL_ITEMS_ORDER_KEY = 'goalsOverviewAllOrder';
 /** ⭐ The one goal or task starred in 📅 Today: { date, key } ("g:<id>" / "t:<id>"); a new day starts with none. */
 export const TODAY_STAR_KEY = 'todayStar';
 /** ⭐ The one goal or task starred in ⚠️ Overdue, for each mode (🗂️ All / 👤 Personal / 💼 Work): { [mode]: "g:<id>" | "t:<id>" }. */
@@ -137,13 +142,21 @@ const summaryDelegate = (list: (k: string) => any[], r: any) => (r.deleg ? Strin
  * 🗣️ each row as a sentence: a to-do "Do {name} of {area} at {place} before the end of {date} at {time} to {purpose}.
  * Assigned to {who}.", a goal the same with "Complete"; parts not filled in are left out
  */
-function goalTodoSummary(list: (k: string) => any[], k: 'goal' | 'todo', r: any) {
+function summaryTagsText(value: unknown): string {
+  const values = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
+  const tags = [...new Set(values.filter((tag): tag is string => typeof tag === 'string')
+    .map(tag => tag.trim().replace(/^#+/, '').trim()).filter(Boolean))];
+  return tags.map(tag => `#${tag}`).join(' ');
+}
+
+function goalTodoSummary(list: (k: string) => any[], k: 'goal' | 'todo', r: any, subtasks = 0) {
   const name = String((k === 'goal' ? safeText(r.title) : r.text) || '').trim() || (k === 'goal' ? 'this goal' : 'this');
   const area = summaryArea(list, k, r);
   const date = r[k === 'goal' ? 'by' : 'due'], time = r[k === 'goal' ? 'byT' : 'dueT'];
   const why = String(r.why || '').trim().replace(/^to\s+/i, '');
   const who = summaryDelegate(list, r);
   const work = summaryWorkName(list, r);
+  const tags = summaryTagsText(r.tags);
   // 📍 Place at: a place, or a room ("room:<id>") of one
   const place = summaryPlace(list, r);
   // a name that already starts with an action ("Give …", "Call …", "Run …") reads on its own, without "Do" / "Complete"
@@ -158,7 +171,62 @@ function goalTodoSummary(list: (k: string) => any[], k: 'goal' | 'todo', r: any)
       {why ? <> to <b>{why}</b></> : null}.
       {' '}Assigned to <b>{who || 'me'}</b>.
       {work ? <> For <b>{work}</b>.</> : null}
+      {subtasks ? ` · ${subtasks} sub-task${subtasks === 1 ? '' : 's'}` : null}
+      {tags ? ` · ${tags}` : null}
     </span>
+  );
+}
+
+const moveIsBlank = (text?: string) => !String(text ?? '').replace(/[\p{Default_Ignorable_Code_Point}]/gu, '').trim();
+const moveTextKey = (text?: string) => String(text ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+
+function NextMove({ number, enabled, highlight, owner = 'all', showOwner = false, starred = false, onStar, summary, onStatus }: { number: number; enabled: boolean; highlight: boolean; owner?: 'life' | 'work' | 'all'; showOwner?: boolean; starred?: boolean; onStar?: () => void; summary: (text: string) => ReactNode; onStatus?: (text: string, status: string) => void }) {
+  const { S, setKey, readOnly } = useStore();
+  const key = owner === 'all' ? `goalsNextMove${number}` : `goalsNextMove${owner}${number}`;
+  const saved = S[key];
+  const [text, setText] = useState<string>(saved?.text || '');
+  const typing = useRef(false);
+  const save = useRef(setKey);
+  save.current = setKey;
+  const saver = useRef(autoSaver<string>(value => {
+    typing.current = false;
+    save.current(key, { text: value, status: 'Not started', done: false });
+  }, 500)).current;
+  useEffect(() => saver.flush, [saver]);
+  useEffect(() => { if (!typing.current) setText(saved?.text || ''); }, [saved]);
+  const status = String(saved?.status || (saved?.done ? 'Completed' : 'Not started'));
+  const done = status === 'Completed';
+  return (
+    <div className={'ov-row-body ov-item-line ov-move-item' + (starred ? ' ov-move-starred' : '')} data-sort-zone={enabled ? `next-move-${number}${showOwner ? `-${owner}` : ''}` : undefined}
+      style={highlight ? { outline: '2px solid var(--ac)', outlineOffset: -2, borderRadius: 8 } : undefined}>
+      <div className="ov-namecell">
+        <span className="ov-name-row">
+          <span className="mu ov-move-number">{number}.</span>
+          {showOwner ? <span className="mu" aria-label={owner === 'life' ? 'Personal move' : 'Work move'}>{owner === 'life' ? '👤' : '💼'}</span> : null}
+          {onStar ? <button type="button" className={'ov-star ov-move-star' + (starred ? ' on' : '')} aria-pressed={starred} aria-label={starred ? `Remove the star from ${text}` : `Star ${text}`} title={starred ? 'Remove the star' : 'Star this goal or task'} onClick={onStar}>{starred ? '⭐' : '☆'}</button> : null}
+          {moveIsBlank(text) ? <input className="ov-t ov-move-edit" type="text" aria-label={`Next move ${number}`} placeholder="Enter a move…" readOnly={readOnly}
+            value={text} onBlur={saver.flush} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+            onChange={event => {
+              const value = event.target.value;
+              typing.current = true;
+              setText(value);
+              saver.change(value);
+              // Slot availability must change before a drag starts, even without blur.
+              if (done || moveIsBlank(value) || moveIsBlank(text)) saver.flush();
+            }} /> : <span className="ov-t ov-move-summary" style={{ textDecoration: done ? 'line-through' : undefined }}>{summary(text)}</span>}
+        </span>
+      </div>
+      {starred ? <label className="ov-control"><span className="ov-control-label">Status</span>
+        <select className={'tag goal-status-chip s-' + status.toLowerCase().replace(/\s+/g, '-')} aria-label={`Status for move ${number}`} title="🔖 Status" value={status} disabled={readOnly || moveIsBlank(text)} onChange={event => {
+          const nextStatus = event.target.value;
+          saver.flush();
+          onStatus?.(text, nextStatus);
+          setKey(key, nextStatus === 'Completed'
+            ? { text: '', status: 'Not started', done: false }
+            : { ...saved, text: text.trim(), status: nextStatus, done: false });
+        }}>{GOAL_STATUSES.map(status => <option key={status} value={status}>{status === 'Completed' ? '🏆 ' : status === 'In progress' ? '▶️ ' : status === 'On hold' ? '⏸️ ' : '🔖 '}{status}</option>)}</select>
+      </label> : null}
+    </div>
   );
 }
 
@@ -200,10 +268,50 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const ovStars: Record<string, string> = S[OVERDUE_STAR_KEY] || {};
   const ovStar = String(('one' in ovStars ? ovStars.one : ovStars[String(side)] || ovStars.life || ovStars.work || ovStars['*']) || '');
   const starred = (where: '' | 'today' | 'overdue', key: string) => (where === 'today' ? starKey === key : where === 'overdue' ? ovStar === key : false);
-  const starBtn = (key: string, name: string, where: 'today' | 'overdue' = 'today') => {
+  const moveOwnerForSource = (source: any) => {
+    const row = source.overviewGoal || source;
+    const kind = source.overviewGoal || 'title' in row ? C.goal : 'text' in row ? C.todo : C.bud;
+    return side === 'life' || side === 'work' ? side : rowScope(kind, row) === 'work' ? 'work' : 'life';
+  };
+  const removeMoveForSource = (source: any, text: string) => {
+    const owner = moveOwnerForSource(source);
+    [1, 2, 3].forEach(number => {
+      const slot = `goalsNextMove${owner}${number}`;
+      if (moveTextKey(S[slot]?.text) === moveTextKey(text)) setKey(slot, { ...S[slot], text: '', done: false });
+    });
+  };
+  const starBtn = (key: string, name: string, where: 'today' | 'overdue' = 'today', source?: any) => {
     const on = starred(where, key);
     return <button type="button" className={'ov-star' + (on ? ' on' : '')} aria-pressed={on} title={on ? 'Remove the star' : where === 'overdue' ? 'Star it: the one overdue thing to clear first' : 'Star it: your one most important thing today'} aria-label={on ? `Remove the star from ${name}` : `Star ${name}`}
-      onClick={(e) => { e.stopPropagation(); if (where === 'overdue') setKey(OVERDUE_STAR_KEY, { one: on ? '' : key }); else setKey(TODAY_STAR_KEY, on ? null : { date: t0, key }); }}>{on ? '⭐' : '☆'}</button>;
+      onClick={(e) => {
+        e.stopPropagation();
+        if (on) {
+          if (where === 'overdue') setKey(OVERDUE_STAR_KEY, { one: '' });
+          else setKey(TODAY_STAR_KEY, null);
+          if (source) removeMoveForSource(source, String(source.text || source.title || source.name || name).trim());
+          return;
+        }
+        if (!source) {
+          if (where === 'overdue') setKey(OVERDUE_STAR_KEY, { one: key });
+          else setKey(TODAY_STAR_KEY, { date: t0, key });
+          return;
+        }
+        const itemText = String(source?.text || source?.title || source?.name || name).trim();
+        const owner = moveOwnerForSource(source);
+        const slots = [1, 2, 3].map(n => `goalsNextMove${owner}${n}`);
+        const duplicate = slots.some(slot => moveTextKey(S[slot]?.text) === moveTextKey(itemText));
+        if (!duplicate) {
+          const slot = slots.find(slot => moveIsBlank(S[slot]?.text))
+            ?? slots.find(slot => S[slot]?.done === true);
+          if (!slot) {
+            window.alert(`You can assign up to 3 goals or tasks to ${owner === 'life' ? 'Personal' : 'Work'} Next Moves. Clear a move before adding another.`);
+            return;
+          }
+          if (itemText) setKey(slot, { text: itemText, status: source.status || 'Not started', done: source.status === 'Completed' });
+        }
+        if (where === 'overdue') setKey(OVERDUE_STAR_KEY, { one: key });
+        else setKey(TODAY_STAR_KEY, { date: t0, key });
+      }}>{on ? '⭐' : '☆'}</button>;
   };
   const tomorrow = new Date(t0 + 'T12:00');
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -212,6 +320,169 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   weekEnd.setDate(weekEnd.getDate() + 6);
   const lastDayOfWeek = ld(weekEnd);
   const thisWeek = (date: string) => date > t1 && date <= lastDayOfWeek;
+  const canMoveDates = !compact && !readOnly && !query.trim();
+  const yesterday = new Date(t0 + 'T12:00');
+  yesterday.setDate(yesterday.getDate() - 1);
+  const afterTomorrow = new Date(t1 + 'T12:00');
+  afterTomorrow.setDate(afterTomorrow.getDate() + 1);
+  const laterThisWeek = ld(afterTomorrow);
+  const moveDates: Record<string, string> = { today: t0, overdue: ld(yesterday), tomorrow: t1 };
+  if (laterThisWeek <= lastDayOfWeek) moveDates.week = laterThisWeek;
+  const moveSection = (group: string) => group.startsWith('today-') ? 'today'
+    : group.startsWith('overdue-') ? 'overdue' : group === 'buy-asap' ? 'asap' : group.replace(/^date-/, '');
+  const moving = useRef<{ kind: 'goal' | 'todo' | 'bud' | 'step'; row: any } | null>(null);
+  const destination = (section: string, kind: string, row: any) => {
+    if (Object.hasOwn(moveDates, section)) return moveDates[section];
+    if (section === 'goals' && kind === 'goal' && row.kind !== 'Todo') return '';
+    if (section === 'todo' && (kind === 'todo' || kind === 'goal' && row.kind === 'Todo')) return '';
+    if (section === 'asap' && kind === 'bud') return '';
+    return undefined;
+  };
+  const [moveNotice, setMoveNotice] = useState('');
+  useEffect(() => {
+    if (!moveNotice) return;
+    const timer = setTimeout(() => setMoveNotice(''), 3500);
+    return () => clearTimeout(timer);
+  }, [moveNotice]);
+  const moveSlots = side === '*' ? [1, 2, 3, 4, 5, 6] : [1, 2, 3];
+  const moveOwner = (group: string) => group.endsWith('-work') ? 'work' : group.endsWith('-life') ? 'life' : side === 'work' ? 'work' : side === 'life' ? 'life' : 'all';
+  const moveKey = (owner: string, n: number) => owner === 'all' ? `goalsNextMove${n}` : `goalsNextMove${owner}${n}`;
+  useEffect(() => {
+    const rows = [...list('goal'), ...list('todo')];
+    const starredKeys = [...new Set([starKey, ovStar].filter(Boolean))];
+    starredKeys.forEach(sourceKey => {
+      const [kind, id] = sourceKey.split(':');
+      const source = rows.find(row => String(row.id) === id && (kind === 'g' ? !!row.title : !row.title));
+      if (!source || source.status === 'Completed' || source.done === true) return;
+      const text = String(source.title || source.text || '').trim();
+      if (!text) return;
+      const owner = moveOwnerForSource(source);
+      const slots = [1, 2, 3].map(number => moveKey(owner, number));
+      if (slots.some(slot => moveTextKey(S[slot]?.text) === moveTextKey(text))) return;
+      const available = slots.find(slot => moveIsBlank(S[slot]?.text))
+        ?? slots.find(slot => S[slot]?.done === true);
+      if (available) setKey(available, { text, status: source.status || 'Not started', done: false });
+    });
+  }, [S, list, setKey, side, starKey, ovStar]);
+  useEffect(() => {
+    const rows = [...list('goal'), ...list('todo')];
+    const slots = [
+      ...[1, 2, 3].flatMap(number => ['life', 'work'].map(owner => moveKey(owner, number))),
+      ...[1, 2, 3, 4, 5, 6].map(number => moveKey('all', number)),
+    ];
+    slots.forEach(slot => {
+      const move = S[slot];
+      const text = String(move?.text || '').trim();
+      if (!text) return;
+      const item = rows.find(row => String(row.title || row.text || '').trim() === text);
+      if (item && (item.status === 'Completed' || item.done === true)) {
+        setKey(slot, { ...move, text: '', status: 'Not started', done: false });
+      }
+    });
+  }, [S, list, setKey]);
+  const moveOrderKey = side === '*' ? 'goalsNextMoveAllOrder' : `goalsNextMove${side}Order`;
+  const savedMoveOrder: string[] = Array.isArray(S[moveOrderKey]) ? S[moveOrderKey] : [];
+  const defaultMoveIds = side === '*' ? ['life1','life2','life3','work1','work2','work3'] : moveSlots.map(n => `${side}${n}`);
+  const orderedMoveIds = [...new Set([...savedMoveOrder.filter(id => defaultMoveIds.includes(id)), ...defaultMoveIds])];
+  const moveSort = usePointerSort((id, group, index, ids) => {
+    if (group === 'next-moves' && !readOnly) {
+      const rows = orderedMoveIds.map(id => ({ id }));
+      const moving = rows.filter(row => ids.includes(`move:${row.id}`));
+      const reordered = placeManyIn(rows, moving.length ? moving : [{ id: id.slice(5) }], Math.min(index, rows.length));
+      setKey(moveOrderKey, reordered.map(row => row.id));
+      return;
+    }
+    if (group.startsWith('next-move-') && canMoveDates && movingSource.current) {
+      const { kind, row } = movingSource.current;
+      dropMove(group, row, kind === 'bud');
+    }
+  });
+  const movingSource = useRef<{ kind: 'goal' | 'todo' | 'bud' | 'step'; row: any } | null>(null);
+  const openSlot = (group: string, ownerOverride?: string) => {
+    const preferred = Number(group.slice('next-move-'.length));
+    const owner = ownerOverride || moveOwner(group), candidates = owner === 'all' ? moveSlots : [1, 2, 3];
+    return candidates.find(n => moveIsBlank(S[moveKey(owner, n)]?.text))
+      ?? candidates.find(n => S[moveKey(owner, n)]?.done === true);
+  };
+  const dropMove = (group: string, row: any, purchase = false) => {
+    if (!canMoveDates || !group.startsWith('next-move-') || !row) return;
+    let owner = moveOwner(group);
+    if (owner === 'all' && side === '*' && group === 'next-move-auto') {
+      const source = row.overviewGoal || row.overviewBudget || row;
+      owner = rowScope(source.title ? C.goal : C.todo, source) === 'work' ? 'work' : 'life';
+    }
+    const slot = openSlot(group, owner);
+    if (!slot) {
+      window.alert(`You can assign up to 3 goals or tasks to ${owner === 'life' ? 'Personal' : owner === 'work' ? 'Work' : 'Personal and Work'} Next Moves. Clear a move before adding another.`);
+      return;
+    }
+    const item = row.overviewBudget || row;
+    const text = purchase || row.overviewBudget
+      ? `Buy ${safeText(item.name).replace(/^buy\s+/i, '')}`
+      : safeText(item.title || item.text);
+    if (!text.trim()) return;
+    const keys = owner === 'all' ? [1, 2, 3, 4, 5, 6].map(n => `goalsNextMove${n}`) : [1, 2, 3].map(n => moveKey(owner, n));
+    if (keys.some(key => moveTextKey(S[key]?.text) === moveTextKey(text))) return;
+    const source = row.overviewGoal || row;
+    setKey(moveKey(owner, slot), { text, status: source.status || 'Not started', done: source.status === 'Completed' });
+    setMoveNotice('');
+    if (shut.has('nextMoves')) flipSec('nextMoves');
+  };
+  const dateMoveSort = usePointerSort((_id, group) => {
+    if (!canMoveDates || !moving.current) return;
+    const { kind, row } = moving.current;
+    if (group.startsWith('next-move-')) return dropMove(group, row, kind === 'bud');
+    const section = moveSection(group);
+    const date = destination(section, kind, row);
+    if (date === undefined) return;
+    const edited = new Date().toISOString();
+    const todayGroup = group.startsWith('today-') ? group.slice(6) : '';
+    const todaySection = TODAY_SECTIONS.includes(todayGroup) ? todayGroup === 'Unassigned' ? '' : todayGroup : undefined;
+    const unchanged = (previous: string) => previous === date
+      || (section === 'overdue' && previous && previous < t0)
+      || (section === 'week' && thisWeek(previous));
+    const changes = (record: any, key: string) => {
+      const dateChanged = !unchanged(record[key] || '');
+      const groupChanged = todaySection !== undefined && (record.todaySection || '') !== todaySection;
+      if (!dateChanged && !groupChanged) return null;
+      return {
+        ...(dateChanged ? { [key]: date } : {}),
+        ...(todaySection !== undefined && (groupChanged || dateChanged) ? { todaySection, todayOrder: undefined } : {}),
+      };
+    };
+    if (kind === 'step') {
+      const { parent, index } = row.stepSource;
+      const liveParent = list('goal').find(goal => goal.id === parent.id);
+      const steps = checkItems(liveParent?.steps);
+      const step = steps[index];
+      if (!step || step.t !== row.title) return;
+      const update = changes(step, 'date');
+      if (!update) return;
+      steps[index] = { ...step, ...update } as typeof step;
+      patch('goal', parent.id, { steps, edited });
+    } else {
+      const update = changes(row, kind === 'goal' ? 'by' : 'due');
+      if (update) patch(kind, row.id, { ...update, edited });
+    }
+  });
+  const dateZone = (section: string) => {
+    if (canArrange || !canMoveDates || (section === 'week' && !moveDates.week)) return {};
+    const active = moving.current;
+    return {
+      ...dateMoveSort.zone(`date-${section}`, 0),
+      'data-reschedule-target': active && dateMoveSort.at && moveSection(dateMoveSort.at.group) === section
+        && destination(section, active.kind, active.row) !== undefined ? 'true' : undefined,
+    };
+  };
+  const moveGrip = (kind: 'goal' | 'todo' | 'bud' | 'step', row: any, name: string) => {
+    if (!canMoveDates) return null;
+    const pointerDown = moveSort.item(`source:${kind}:${row.id}`, 'move-source', 0).onPointerDown;
+    return <span className="fclear ov-all-grip ov-move-grip" title={`Drag ${name} to reschedule`} aria-hidden="true" onPointerDown={event => {
+      event.stopPropagation();
+      movingSource.current = { kind, row };
+      pointerDown(event);
+    }}>↔</span>;
+  };
   // ✋ 📅 Today's goals and tasks in your own order (drag them): kept for today only, as "g:<id>" / "t:<id>"
   // ✋ 📅 Today's and ⚠️ Overdue's order: { [today's date]: [...], overdue: [...] } (an old day's order is dropped)
   const orders: Record<string, string[]> = S[DAY_ORDER_KEY] || {};
@@ -223,6 +494,11 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   };
   const daySorted = useRef<Record<string, any[]>>({});
   const daySort = usePointerSort((_id, group, index, ids) => {
+    if (group.startsWith('next-move-')) {
+      const rows = daySorted.current[`overdue-${_id[0]}`] || [];
+      const todayRows = daySorted.current[`today-${_id[0]}`] || [];
+      return dropMove(group, [...rows, ...todayRows].find(row => String(row.id) === _id.slice(2)));
+    }
     // group: "<today|overdue>-<g|t>"
     const [day, kind] = group.split('-'), pre = kind;
     const rows = daySorted.current[group] || [];
@@ -236,6 +512,33 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
       ? [...previous.map((key) => visibleKeys.has(key) ? mine[next++] : key), ...mine.slice(next)]
       : [...mine, ...previous.filter((key) => !key.startsWith(`${pre}:`))];
     setKey(DAY_ORDER_KEY, { [t0]: orders[t0] || [], overdue: orders.overdue || [], [secKey(day)]: order });
+  });
+  const todayItemsRef = useRef<any[]>([]);
+  const todayGroupsRef = useRef<Record<string, any[]>>({});
+  const saveTodayPosition = (entry: any, section: string, order: number) => {
+    const todaySection = section === 'Unassigned' ? '' : section;
+    const edited = new Date().toISOString();
+    if (entry.target.kind === 'step') {
+      const parent = list('goal').find((goal: any) => String(goal.id) === String(entry.target.row.id));
+      const steps = checkItems(parent?.steps);
+      const step = steps[entry.target.index];
+      if (!parent || !step || (step.todaySection || '') === todaySection && step.todayOrder === order) return;
+      steps[entry.target.index] = { ...step, todaySection, todayOrder: order };
+      patch('goal', parent.id, { steps, edited });
+      return;
+    }
+    const row = entry.target.row;
+    if ((row.todaySection || '') === todaySection && row.todayOrder === order) return;
+    patch(entry.target.kind, row.id, { todaySection, todayOrder: order, edited });
+  };
+  const todaySort = usePointerSort((_id, group, index, ids) => {
+    if (group.startsWith('next-move-')) return dropMove(group, todayItemsRef.current.find(entry => entry.id === _id)?.row);
+    const section = group.replace(/^today-/, '');
+    if (!TODAY_SECTIONS.includes(section)) return;
+    const target = todayGroupsRef.current[section] || [];
+    const moved = ids.map((id) => todayItemsRef.current.find((entry) => entry.id === id)).filter(Boolean);
+    if (!moved.length) return;
+    placeManyIn(target, moved, index).forEach((entry, order) => saveTodayPosition(entry, section, order));
   });
   const openGoals = list('goal').filter((g: any) => onSide(g, side) && !g.arch && g.status !== 'Completed');
   const goalItems = openGoals.filter(showForWork);
@@ -253,6 +556,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
       by: step.date, due: step.date, byT: step.time, dueT: step.time,
       area: parent.area, cat: parent.area, wcat: parent.wcat, plc: parent.plc, deleg: step.g || parent.deleg,
       share: parent.share, biz: parent.biz, kind: step.kind === 'Goal' ? 'Goal' as const : 'Todo' as const,
+      todaySection: step.todaySection, todayOrder: step.todayOrder,
       stepSource: { parent, index },
     };
     return matches(row) || matches(parent) ? [row] : [];
@@ -276,6 +580,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const MAX = query.trim() ? Infinity : 12;
   const [goalCount, setGoalCount] = useState(12);
   const [taskCount, setTaskCount] = useState(12);
+  const [allCount, setAllCount] = useState(24);
   const goalLimit = query.trim() ? Infinity : goalCount;
   const taskLimit = query.trim() ? Infinity : taskCount;
   // ⚡ Buy ASAP (as in Budget): items that are Important, Urgent and out of stock
@@ -288,6 +593,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const canReorderAsap = !compact && !readOnly && shownAsap.length > 1;
   const asapIds = shownAsap.map((b: any) => `asap:${b.id}`);
   const asapSort = usePointerSort((_id, group, index, ids) => {
+    if (group.startsWith('next-move-')) return dropMove(group, shownAsap.find(row => `asap:${row.id}` === _id), true);
     if (group !== 'buy-asap' || !canReorderAsap) return;
     const moved = shownAsap.filter((b: any) => ids.includes(`asap:${b.id}`));
     if (!moved.length) return;
@@ -317,20 +623,27 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const kidsOf = (r: any) => tasks.filter((x: any) => String(x.parent ?? '') === String(r.id));
   // which dated section a task is in, or '' for the general Todo section
   const secOf = (d: any) => { const v = String(d || ''); return !v ? '' : v === t0 ? 'today' : v < t0 ? 'overdue' : v === t1 ? 'tomorrow' : thisWeek(v) ? 'week' : ''; };
+  const sameTodaySection = (a: any, b: any) => compact || side !== '*' || String(a.todaySection || '') === String(b.todaySection || '');
   // ↳ its sub-tasks shown under it (▸ / ▾): those with no date of their own or due in the same section; one due in
   // another section is listed there instead, so nothing shows twice
   const kidsUnder = (r: any) => kidsOf(r).filter((x: any) => {
     const parentSection = secOf(r.due), childSection = secOf(x.due);
-    return childSection === parentSection || (!childSection && (!x.due || parentSection !== 'week'));
+    return (parentSection !== 'today' || !x.due || sameTodaySection(x, r))
+      && (childSection === parentSection || (!childSection && (!x.due || parentSection !== 'week')));
   });
   const taskById = new Map(tasks.map((r: any) => [String(r.id), r]));
   // a sub-task that's under its task in this section isn't listed on its own as well
-  const underParentIn = (r: any) => { const p = r.parent ? taskById.get(String(r.parent)) : null; return !!p && secOf(p.due) === secOf(r.due); };
+  const underParentIn = (r: any) => {
+    const p = r.parent ? taskById.get(String(r.parent)) : null;
+    return !!p && secOf(p.due) === secOf(r.due) && (secOf(r.due) !== 'today' || sameTodaySection(p, r));
+  };
   // Today, Overdue and This week have their own sections above the general goals and tasks.
   const inTodayOrOverdue = (d: any) => !!d && String(d) <= t0;
-  const allRestGoals = sortedGoals.filter((g: any) => !inTodayOrOverdue(g.by) && !thisWeek(String(g.by || '')));
+  const allRestGoals = sortedGoals.filter((g: any) => !inTodayOrOverdue(g.by) && g.by !== t1 && !thisWeek(String(g.by || '')));
   const restGoals = allRestGoals.filter(showForWork);
-  const goalDrag = usePointerSort((_id, _group, index, ids) => {
+  const goalDrag = usePointerSort((_id, group, index, ids) => {
+    if (group.startsWith('next-move-')) return dropMove(group, restGoals.find(row => `g:${row.id}` === _id));
+    if (group !== 'goals') return;
     const moved = ids.map((id) => restGoals.find((g: any) => `g:${g.id}` === id)).filter(Boolean);
     if (!moved.length) return;
     const ordered = placeManyIn(restGoals, moved, index);
@@ -342,7 +655,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     });
   });
   // Keep weekly tasks in their dated section and retain later-dated children in the general list.
-  const todoTasks = tasks.filter((r: any) => !inTodayOrOverdue(r.due) && !thisWeek(String(r.due || '')));
+  const todoTasks = tasks.filter((r: any) => !inTodayOrOverdue(r.due) && r.due !== t1 && !thisWeek(String(r.due || '')));
   const byPrio = todoTasks.filter((r: any) => !r.parent || !taskIds.has(String(r.parent))
     || (r.due && secOf(taskById.get(String(r.parent))?.due) === 'week' && secOf(r.due) === ''))
     .sort((a: any, b: any) => prioOf(a) - prioOf(b));
@@ -352,11 +665,43 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   // ▾ / ▸ each section folds by its title (remembered in this browser); ⊟ Collapse all / ⊞ Expand all does every section and sub-task list
   const FOLD_KEY = compact ? 'lifemgr-goalsov-shut-today' : 'lifemgr-goalsov-shut';
   const [shut, setShut] = useState<Set<string>>(new Set());
-  useEffect(() => { try { setShut(new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || '[]'))); } catch {} }, [FOLD_KEY]);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(FOLD_KEY) || '[]');
+      // 🎯 All in Vision and Goals must open with Next Moves visible, even if an old saved fold hid it.
+      setShut(new Set(Array.isArray(saved) ? saved.filter((key) => compact || key !== 'nextMoves') : []));
+    } catch {}
+  }, [FOLD_KEY, compact]);
   const saveShut = (n: Set<string>) => { try { localStorage.setItem(FOLD_KEY, JSON.stringify([...n])); } catch {} return n; };
   const flipSec = (key: string) => setShut((o) => { const n = new Set(o); if (n.has(key)) n.delete(key); else n.add(key); return saveShut(n); });
-  const SECS = ['today', 'overdue', 'tomorrow', 'week', 'vision', 'goals', 'todo', 'asap', 'arch'];
   const allShut = SECS.every((k) => shut.has(k));
+  const canArrange = !compact && allShut && !readOnly;
+  const savedSections: string[] = Array.isArray(S[SECTION_ORDER_KEY]) ? S[SECTION_ORDER_KEY] : [];
+  const sectionOrder = compact ? ['today', 'overdue', 'asap']
+    : [...new Set([...savedSections.filter(key => SECS.includes(key)), ...SECS])];
+  const sectionSort = usePointerSort((id, group, index) => {
+    if (!canArrange || group !== 'overview-sections' || !sectionOrder.includes(id)) return;
+    const rows = sectionOrder.map(id => ({ id }));
+    const next = placeManyIn(rows, [{ id }], index).map(row => row.id);
+    if (next.some((key, i) => key !== sectionOrder[i])) setKey(SECTION_ORDER_KEY, next);
+  });
+  const sectionProps = (key: string) => {
+    if (!canArrange) return {};
+    const item = sectionSort.item(key, 'overview-sections', sectionOrder.indexOf(key));
+    return {
+      ...item,
+      onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+        if (!(event.target as Element).closest('button:not(.ov-section-grip), select, input')) item.onPointerDown(event);
+      },
+      onClickCapture: undefined,
+    };
+  };
+  const sectionGrip = (name: string) => canArrange ? (
+    <button type="button" className="fclear ov-all-grip ov-section-grip" aria-label={`Reorder ${name} section`}
+      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="Drag section or press Alt + ↑ / ↓">⠿</button>
+  ) : null;
+  const sectionMarker = (index: number) => canArrange && sectionSort.showsAt('overview-sections', index, sectionOrder)
+    ? <div className="goal-drop-ph" data-sort-ph aria-hidden="true">Drop section here</div> : null;
   const foldAllSecs = (close: boolean) => {
     setShut(saveShut(new Set(close ? SECS : [])));
     setOpenKids(close ? new Set() : new Set(tasks.filter((r: any) => kidsOf(r).length).map((r: any) => String(r.id))));
@@ -402,6 +747,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         <div className="ov-row-body ov-item-line ov-named">
           <div className="ov-namecell">
             <span className="ov-name-row">
+              {moveGrip('step', row, row.title)}
               {star ? starBtn(key, row.title, star) : null}
               <button type="button" className="ov-t ov-open ov-sum-open" aria-label={`Open parent goal for ${row.title}`} onClick={() => goalApi.current?.edit(row.stepSource.parent)}>
                 <span className="ov-sum">{goalTodoSummary(list, row.kind === 'Goal' ? 'goal' : 'todo', row)}</span>
@@ -414,13 +760,13 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     );
   };
   // `noDue`: in 📅 Today the deadline box is left out (it's today)
-  const taskRow = (r: any, depth: number, seen: Set<string>, dated = false, noDue = false, star: '' | 'today' | 'overdue' = noDue ? 'today' : ''): ReactNode => {
+  const taskRow = (r: any, depth: number, seen: Set<string>, dated = false, noDue = false, star: '' | 'today' | 'overdue' = noDue ? 'today' : '', flat = false, allowStar = false): ReactNode => {
     if (r.overviewBudget) return purchaseRow(r.overviewBudget, true, star);
     if (seen.has(String(r.id))) return null;
     const sourceGoal = r.overviewGoal;
     const sourceKind = sourceGoal ? 'goal' : 'todo';
     const sourceRow = sourceGoal || r;
-    const next = new Set(seen).add(String(r.id)), kids = kidsUnder(r), open = !!query.trim() || openKids.has(String(r.id));
+    const next = new Set(seen).add(String(r.id)), kids = flat ? [] : kidsUnder(r), open = !!query.trim() || openKids.has(String(r.id));
     return (
       <Fragment key={r.id}>
         <li className={'ov-row' + (depth ? ' ov-sub' : '') + (starred(star, `t:${r.id}`) ? ' ov-starred' : '')} style={depth ? { paddingLeft: 4 + depth * 24 } : undefined} onClick={rowOpen(() => sourceGoal ? goalApi.current?.edit(sourceGoal) : editTask(r))}>
@@ -431,7 +777,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
           <div className={'ov-row-body ov-item-line ov-named' + (noDue ? ' ov-nodue' : '')}>
             {/* just its sentence (the name is in it), and ⚠️ how long it's been overdue when it was moved on */}
             <div className="ov-namecell">
-              <span className="ov-name-row">{star ? starBtn(`t:${r.id}`, r.text || 'this task', star) : null}<button type="button" className="ov-t ov-open ov-sum-open" title="Open this task" aria-label={`Open ${r.text || 'this task'}`}>{cover(sourceRow)}<span className="ov-sum">{goalTodoSummary(list, sourceKind, sourceRow)}{kids.length ? ` · ${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''}</span></button></span>
+              <span className="ov-name-row">{moveGrip(sourceKind, sourceRow, r.text || 'task')}{star ? starBtn(`t:${r.id}`, r.text || 'this task', star, sourceGoal || r) : allowStar ? starBtn(`t:${r.id}`, r.text || 'this task', 'today', sourceGoal || r) : null}<button type="button" className="ov-t ov-open ov-sum-open" title="Open this task" aria-label={`Open ${r.text || 'this task'}`}>{flat ? <span title="Todo" aria-hidden="true">✅</span> : null}{cover(sourceRow)}<span className="ov-sum">{goalTodoSummary(list, sourceKind, sourceRow, kids.length)}</span></button></span>
               {overdueSinceText(sourceRow, t0) ? <small className="ov-od-since">⚠️ {overdueSinceText(sourceRow, t0)}</small> : null}
             </div>
             {noDue ? null : dueChip(sourceKind, sourceRow, r.text || 'task')}
@@ -448,7 +794,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     <label className="ov-control"><span className="ov-control-label">Status</span>
     <select className={'tag goal-status-chip s-' + String(r.status || 'Not started').toLowerCase().replace(/\s+/g, '-')} value={r.status || 'Not started'} aria-label={`Status for ${name}`} title="Change status"
       onChange={(e) => patch(k, r.id, { status: e.target.value, ...(k === 'todo' ? { done: e.target.value === 'Completed' } : {}), edited: new Date().toISOString() })}>
-      {GOAL_STATUSES.map((v) => <option key={v} value={v}>{v === 'Completed' ? '🏆 ' : v === 'In progress' ? '▶️ ' : '🔖 '}{v}</option>)}
+      {GOAL_STATUSES.map((v) => <option key={v} value={v}>{v === 'Completed' ? '🏆 ' : v === 'In progress' ? '▶️ ' : v === 'On hold' ? '⏸️ ' : '🔖 '}{v}</option>)}
     </select>
     </label>
   );
@@ -463,11 +809,11 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
       onChange={(e) => patch(k, r.id, { [field]: e.target.value, edited: new Date().toISOString() })} />
     </label>;
   };
-  const goalRow = (g: any, noDue = false, star: '' | 'today' | 'overdue' = noDue ? 'today' : '') => (
+  const goalRow = (g: any, noDue = false, star: '' | 'today' | 'overdue' = noDue ? 'today' : '', showType = false, allowStar = false) => (
     <li key={g.id} className={'ov-row ov-goal-row' + (starred(star, `g:${g.id}`) ? ' ov-starred' : '')} onClick={rowOpen(() => goalApi.current?.edit(g))}>
       <div className={'ov-row-body ov-item-line ov-named' + (noDue ? ' ov-nodue' : '')}>
         <div className="ov-namecell">
-          <span className="ov-name-row">{star ? starBtn(`g:${g.id}`, safeText(g.title) || 'this goal', star) : null}<button type="button" className="ov-t ov-open ov-sum-open" title="Open this goal" aria-label={`Open ${safeText(g.title) || 'this goal'}`}>{cover(g)}<span className="ov-sum">{goalTodoSummary(list, 'goal', g)}</span></button></span>
+          <span className="ov-name-row">{moveGrip('goal', g, safeText(g.title) || 'goal')}{star ? starBtn(`g:${g.id}`, safeText(g.title) || 'this goal', star, g) : allowStar ? starBtn(`g:${g.id}`, safeText(g.title) || 'this goal', 'today', g) : null}<button type="button" className="ov-t ov-open ov-sum-open" title="Open this goal" aria-label={`Open ${safeText(g.title) || 'this goal'}`}>{showType ? <span title="Goal" aria-hidden="true">🏔️</span> : null}{cover(g)}<span className="ov-sum">{goalTodoSummary(list, 'goal', g)}</span></button></span>
           {overdueSinceText(g, t0) ? <small className="ov-od-since">⚠️ {overdueSinceText(g, t0)}</small> : null}
         </div>
         {noDue ? null : dueChip('goal', g, safeText(g.title) || 'goal')}
@@ -478,25 +824,72 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   );
   // `scheduled`: in 📅 Today / ⚠️ Overdue / 🌅 Tomorrow it reads as a task, "Buy …"
   // `star`: in 📅 Today / ⚠️ Overdue it can take that section's one ⭐ (shared with its goals and tasks)
-  const purchaseRow = (b: any, scheduled = false, star: '' | 'today' | 'overdue' = '', asap = false, sortIndex?: number) => (
-    <li key={`budget:${b.id}`} className={'ov-row ov-goal-row' + (starred(star, `b:${b.id}`) ? ' ov-starred' : '') + (sortIndex !== undefined ? ' ov-drag' : '')}
-      {...(sortIndex !== undefined ? asapSort.item(`asap:${b.id}`, 'buy-asap', sortIndex) : {})} onClick={rowOpen(() => budgetApi.current?.edit(b))}>
-      <div className="ov-row-body ov-item-line">
-        {sortIndex !== undefined ? <span className="draghd" title="Drag to reorder. With the item focused, press Alt + Up or Down." aria-hidden="true">⠿</span> : null}
-        {star ? starBtn(`b:${b.id}`, `Buy ${safeText(b.name) || 'item'}`, star) : null}
-        <button type="button" className="ov-t ov-open withpic" title="Edit this budget item" aria-keyshortcuts={sortIndex !== undefined ? "Alt+ArrowUp Alt+ArrowDown" : undefined}>
-          {b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : <span aria-hidden="true">⚡ </span>}
-          {scheduled && !/^buy\b/i.test(safeText(b.name)) ? 'Buy ' : ''}{safeText(b.name) || 'Untitled item'}
-        </button>
-        <small className="mu ov-row-category">{[price(b) ? money(price(b) * (+b.qty || 1)) : '', +b.qty > 1 ? `× ${b.qty}` : '', budHave(b) ? `📦 have ${budHave(b)} of ${budNeed(b)}` : ''].filter(Boolean).join(' · ')}</small>
-        {dueChip('bud', b, safeText(b.name) || 'item')}
-        <span className={asap ? 'ov-buyasap-acts' : undefined}>
-          <button type="button" className="fclear" title="Bought: mark it in stock (it leaves this list)" onClick={() => patch('bud', b.id, { ...stockAs(b, true), edited: new Date().toISOString() })}>🛒 Bought</button>
-          {archBtn(() => patch('bud', b.id, { arch: true, edited: now() }), safeText(b.name) || 'this item')}
-        </span>
-      </div>
-    </li>
-  );
+  const purchaseRow = (b: any, scheduled = false, star: '' | 'today' | 'overdue' = '', asap = false, sortIndex?: number, allowStar = false) => {
+    const name = safeText(b.name) || 'Untitled item';
+    const title = scheduled && !/^buy\b/i.test(name) ? `Buy ${name}` : name;
+    const detail = [price(b) ? money(price(b) * (+b.qty || 1)) : '', +b.qty > 1 ? `× ${b.qty}` : '', budHave(b) ? `📦 have ${budHave(b)} of ${budNeed(b)}` : ''].filter(Boolean).join(' · ');
+    const singleLine = asap && !compact;
+    const handle = sortIndex !== undefined ? <span className="draghd" title="Drag to reorder. With the item focused, press Alt + Up or Down." aria-hidden="true">⠿</span> : null;
+    const starControl = star ? starBtn(`b:${b.id}`, `Buy ${safeText(b.name) || 'item'}`, star, allowStar ? b : undefined)
+      : allowStar ? starBtn(`b:${b.id}`, `Buy ${safeText(b.name) || 'item'}`, 'today', b) : null;
+    const item = <button type="button" className="ov-t ov-open withpic" title={singleLine ? title : 'Edit this budget item'} aria-keyshortcuts={sortIndex !== undefined ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}>
+      {b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : <span className="ov-asap-icon" aria-hidden="true">⚡ </span>}
+      <span className="ov-asap-title">{title}</span>
+    </button>;
+    return (
+      <li key={`budget:${b.id}`} className={'ov-row ov-goal-row' + (singleLine ? ' ov-asap-row' : '') + (starred(star, `b:${b.id}`) ? ' ov-starred' : '') + (sortIndex !== undefined ? ' ov-drag' : '')}
+        {...(sortIndex !== undefined ? asapSort.item(`asap:${b.id}`, 'buy-asap', sortIndex) : {})} onClick={rowOpen(() => budgetApi.current?.edit(b))}>
+        <div className={'ov-row-body ov-item-line' + (singleLine ? ' ov-asap-line' : '')}>
+          {singleLine ? <>{starControl}<div className="ov-asap-name">{moveGrip('bud', b, name)}{handle}{item}</div></>
+            : <div className="ov-namecell"><span className="ov-name-row">{moveGrip('bud', b, name)}{starControl}{handle}{item}</span></div>}
+          {detail || !singleLine ? <small className="mu ov-row-category" title={singleLine ? detail : undefined}>{detail}</small> : null}
+          {dueChip('bud', b, safeText(b.name) || 'item')}
+          <span className={asap ? 'ov-buyasap-acts' : undefined}>
+            <button type="button" className="fclear" title="Bought: mark it in stock (it leaves this list)" aria-label={singleLine ? 'Bought' : undefined}
+              onClick={() => patch('bud', b.id, { ...stockAs(b, true), edited: new Date().toISOString() })}>🛒{singleLine ? <span className="ov-asap-bought-text"> Bought</span> : ' Bought'}</button>
+            {archBtn(() => patch('bud', b.id, { arch: true, edited: now() }), safeText(b.name) || 'this item')}
+          </span>
+        </div>
+      </li>
+    );
+  };
+  const allTasks = tasks.filter(row => !row.overviewBudget);
+  const savedAllOrder: string[] = Array.isArray(S[ALL_ITEMS_ORDER_KEY]) ? S[ALL_ITEMS_ORDER_KEY] : [];
+  const allRanks = new Map(savedAllOrder.map((id, index) => [id, index]));
+  const allItems = compact || shut.has('all') ? [] : [
+    ...goals.map(row => ({ kind: 'goal' as const, row, due: row.by, time: row.byT })),
+    ...allTasks.map(row => ({
+      kind: 'todo' as const, row, due: row.due, time: row.overviewGoal?.byT || row.dueT,
+    })),
+    ...asap.map(row => ({ kind: 'budget' as const, row, due: row.due, time: '' })),
+    ...datedSteps.map(row => ({ kind: 'step' as const, row, due: row.due, time: row.dueT })),
+  ].map(item => ({ ...item, id: `${item.kind}:${item.row.id}` }))
+    .sort((a, b) => (allRanks.get(a.id) ?? Infinity) - (allRanks.get(b.id) ?? Infinity)
+      || String(a.due || '9999-12-31').localeCompare(String(b.due || '9999-12-31'))
+      || String(a.time || '99:99').localeCompare(String(b.time || '99:99')));
+  const allTotal = goals.length + allTasks.length + asap.length + datedSteps.length;
+  const shownAll = allItems.slice(0, query.trim() ? undefined : allCount);
+  const canReorderAll = !readOnly && !query.trim() && shownAll.length > 1;
+  const shownAllIds = shownAll.map(item => item.id);
+  const allSort = usePointerSort((_id, group, index, ids) => {
+    if (group.startsWith('next-move-')) {
+      const item = shownAll.find(entry => entry.id === _id);
+      return dropMove(group, item?.row, item?.kind === 'budget');
+    }
+    if (!canReorderAll || group !== 'all-items') return;
+    const selected = new Set(ids);
+    const moved = shownAll.filter(item => selected.has(item.id));
+    if (!moved.length) return;
+    const ordered = placeManyIn(allItems, moved, Math.min(index, shownAll.length));
+    if (ordered.every((item, position) => item === allItems[position])) return;
+    const visible = new Set(allItems.map(item => item.id));
+    const previous = [...new Set([...savedAllOrder, ...visible])];
+    let next = 0;
+    setKey(ALL_ITEMS_ORDER_KEY, previous.map(id => visible.has(id) ? ordered[next++].id : id));
+  });
+  const hoverMove = [dateMoveSort, todaySort, daySort, goalDrag, asapSort, allSort]
+    .find(sort => sort.at?.group.startsWith('next-move-'))?.at?.group;
+  const highlightedSlot = hoverMove ? openSlot(hoverMove) : undefined;
   const more = (n: number, level: 'goals' | 'todo', noun: string) => {
     const count = level === 'goals' ? goalCount : taskCount;
     const limit = level === 'goals' ? goalLimit : taskLimit;
@@ -507,35 +900,38 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
       {count > 12 && n > 12 ? <button type="button" className="fclear ov-more" onClick={() => setCount(12)}>− Show fewer {noun}</button> : null}
     </>;
   };
-  return (
-    <>
-      {compact ? null : <>
-      <div className="lbar" role="search" aria-label="Search Vision and Goals" style={{ gap: 8, marginBottom: 12 }}>
-        <input type="search" aria-label="Search Vision and Goals" placeholder="Search vision, goals, tasks and Buy ASAP…" value={query} onChange={(e) => setQuery(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
-        {query ? <button type="button" className="fclear" onClick={() => setQuery('')}>Clear search</button> : null}
-        {allShut
-          ? <button type="button" className="fclear" onClick={() => foldAllSecs(false)} title="Open every section and sub-task list">⊞ Expand all</button>
-          : <button type="button" className="fclear" onClick={() => foldAllSecs(true)} title="Fold every section to its title">⊟ Collapse all</button>}
-      </div>
-      {work.length ? <div className="cal-show" role="group" aria-label="Businesses and jobs">
-        <span className="mu">Businesses and jobs</span>
-        {work.map(([id, label]) => <label key={id} className="mini-tick">
-          <input type="checkbox" checked={visibleWork.has(id)}
-            onChange={(event) => setWorkVisibility({ ...workVisibility, [id]: event.target.checked })} />
-          {label}
-        </label>)}
-        {hidesWork ? <button type="button" className="fclear" onClick={() => setWorkVisibility(GOALS_WORK_VISIBILITY)}>Show all</button> : null}
-      </div> : null}
-      <div className="lbar ov-add">
-        <button type="button" className="btn addbtn" onClick={() => goalApi.current?.add(sideDefaults(side))}>＋ Add</button>
-        <button type="button" className="btn addbtn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => addTask()}>＋ Add task</button>
-      </div>
-      </>}
-      <div className="crud-ghost"><Crud k="goal" addLabel="Add" filter={() => false} empty="" editable noAdd confirmDelete="goal" parentField="parent" childLabel="sub-goal" controller={(api) => (goalApi.current = api)} /></div>
-    <Budget editorOnly controller={(api) => { budgetApi.current = api; }} />
-    <div className={'goals-ov' + (compact ? ' goals-ov-today' : '')}>
-      {/* Goals by their target date, tasks by their due date. Today and Tomorrow keep their own sections. */}
-      {([['today', '📅 TODAY', 'Today', (d: string) => d === t0], ['overdue', '⚠️ OVERDUE', 'Overdue', (d: string) => !!d && d < t0], ['tomorrow', '🌅 TOMORROW', 'Tomorrow', (d: string) => d === t1], ['week', '📆 This week', 'This week', thisWeek]] as [string, string, string, (d: string) => boolean][]).filter(([day]) => !compact || day === 'overdue' || day === 'today').map(([day, label, aria, on]) => {
+  const sections: Record<string, ReactNode> = {
+    nextMoves: !compact && (
+        <section {...sectionProps('nextMoves')} className={secCls('nextMoves')} aria-label={`Next ${moveSlots.length} Moves`}
+          onChangeCapture={() => setMoveNotice('')}
+          data-sort-zone={canMoveDates && !canArrange ? 'next-move-auto' : undefined}
+          data-reschedule-target={hoverMove ? 'true' : undefined}>
+          <div className="ov-h">{sectionGrip(`Next ${moveSlots.length} Moves`)}<h3 {...foldH('nextMoves', `Next ${moveSlots.length} Moves`)}>🎯 Next {moveSlots.length} Moves</h3></div>
+          <ol className="ov-list" {...moveSort.zone('next-moves', orderedMoveIds.length)}>
+            {orderedMoveIds.map((moveId, index) => {
+              const owner = moveId.replace(/[1-6]$/, '') as 'life' | 'work' | 'all';
+              const number = Number(moveId.slice(owner.length));
+              const moveText = String(S[moveKey(owner, number)]?.text || '').trim();
+              const source = moveText ? [...list('goal'), ...list('todo')].find(item => String(item.title || item.text || '').trim() === moveText) : undefined;
+              const sourceKey = source ? `${source.title ? 'g' : 't'}:${source.id}` : '';
+              const todayStarred = !!sourceKey && starKey === sourceKey;
+              const overdueStarred = !!sourceKey && ovStar === sourceKey;
+              const toggleMoveStar = sourceKey ? () => {
+                if (todayStarred) { setKey(TODAY_STAR_KEY, null); removeMoveForSource(source, moveText); }
+                else if (overdueStarred) { setKey(OVERDUE_STAR_KEY, { one: '' }); removeMoveForSource(source, moveText); }
+                else {
+                  const date = source[source.title ? 'by' : 'due'];
+                  if (date && date < t0) setKey(OVERDUE_STAR_KEY, { one: sourceKey });
+                  else setKey(TODAY_STAR_KEY, { date: t0, key: sourceKey });
+                }
+              } : undefined;
+              return <li key={moveId} className="ov-row ov-drag" {...moveSort.item(`move:${moveId}`, 'next-moves', index)}><span className="draghd" title="Drag to reorder moves" aria-hidden="true">⠿</span><NextMove key={`${owner}:${number}`} number={number} owner={owner} showOwner={side === '*'} starred={todayStarred || overdueStarred} onStar={toggleMoveStar} enabled={canMoveDates} highlight={highlightedSlot === number} onStatus={(value, status) => { const row = [...list('goal'), ...list('todo')].find(item => String(item.title || item.text || '').trim() === value.trim()); if (row) patch(row.title ? 'goal' : 'todo', row.id, { status, ...(row.text ? { done: status === 'Completed' } : {}), edited: new Date().toISOString() }); }} summary={value => { const row = [...list('goal'), ...list('todo')].find(item => String(item.title || item.text || '').trim() === value.trim()); return row ? goalTodoSummary(list, row.title ? 'goal' : 'todo', row) : value; }} />;</li>;
+            })}
+          </ol>
+          {moveNotice && !openSlot('next-move-auto') && <p role="status" className="mu">{moveNotice}</p>}
+        </section>
+    ),
+    ...Object.fromEntries(([['today', '📅 TODAY', 'Today', (d: string) => d === t0], ['overdue', '⚠️ OVERDUE', 'Overdue', (d: string) => !!d && d < t0], ['tomorrow', '🌅 TOMORROW', 'Tomorrow', (d: string) => d === t1], ['week', '📆 This week', 'This week', thisWeek]] as [string, string, string, (d: string) => boolean][]).filter(([day]) => !compact || day === 'overdue' || day === 'today').map(([day, label, aria, on]) => {
         // ✋ 📅 Today and ⚠️ Overdue: drag into your own order
         const today0 = day === 'today' || day === 'overdue';
         const sortBy = today0 ? daySortBy[day] || 'mine' : 'mine';
@@ -562,28 +958,87 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         const stepsDue = datedSteps.filter((step) => on(step.by));
         const dayGoals = arrange([...goals.filter((g: any) => on(String(g.by || ''))), ...stepsDue.filter((step) => step.kind === 'Goal')], 'g');
         const dayTasks = arrange([...tasks.filter((r: any) => on(String(r.due || '')) && !underParentIn(r)), ...stepsDue.filter((step) => step.kind === 'Todo')], 't');
+        const todayEntry = (row: any, kind: 'g' | 't', original: number) => {
+          let target: any, id: string;
+          if (row.stepSource) {
+            target = { kind: 'step', row: row.stepSource.parent, index: row.stepSource.index };
+            id = `step:${row.stepSource.parent.id}:${row.stepSource.index}`;
+          } else if (row.overviewBudget) {
+            target = { kind: 'bud', row: row.overviewBudget };
+            id = `bud:${row.overviewBudget.id}`;
+          } else if (row.overviewGoal) {
+            target = { kind: 'goal', row: row.overviewGoal };
+            id = `goal:${row.overviewGoal.id}`;
+          } else {
+            target = { kind: kind === 'g' ? 'goal' : 'todo', row };
+            id = `${kind}:${row.id}`;
+          }
+          const stored = target.kind === 'step' ? checkItems(target.row.steps)[target.index] || {} : target.row;
+          const savedSection = String(stored.todaySection || '');
+          return {
+            id, row, kind, target, original,
+            section: TODAY_SECTIONS.includes(savedSection) ? savedSection : 'Unassigned',
+            order: Number.isFinite(Number(stored.todayOrder)) ? Number(stored.todayOrder) : Infinity,
+          };
+        };
+        const groupedToday = day === 'today' && !compact && side === '*';
+        const todayEntries = groupedToday
+          ? [...dayGoals.map((row: any, i: number) => todayEntry(row, 'g', i)), ...dayTasks.map((row: any, i: number) => todayEntry(row, 't', dayGoals.length + i))]
+          : [];
+        const todayGroups = Object.fromEntries(TODAY_SECTIONS.map((section) => [section, todayEntries
+          .filter((entry) => entry.section === section)
+          .sort((a, b) => sortBy === 'mine' ? (a.order - b.order || a.original - b.original) : a.original - b.original)]));
+        if (groupedToday) {
+          todayItemsRef.current = todayEntries;
+          todayGroupsRef.current = todayGroups;
+        }
         const star = day === 'today' || day === 'overdue' ? day : '';
         const renderGoal = (row: any) => row.stepSource
           ? stepRow(row, star) : goalRow(row, day === 'today', star);
         const renderTask = (row: any) => row.stepSource
           ? stepRow(row, star) : taskRow(row, 0, new Set(), true, day === 'today', star);
-        if (today0) daySorted.current = { ...daySorted.current, [`${day}-g`]: dayGoals, [`${day}-t`]: dayTasks };
-        // ✋ in 📅 Today each row can be dragged into place (within goals, within tasks)
-        const drag = (group: string, rows: any[], pre: string, row: (r: any) => ReactNode) => (today0 && !query.trim() && sortBy === 'mine' ? rows.map((r: any, i: number) => (
+        if (day === 'overdue' || (day === 'today' && !groupedToday)) daySorted.current = { ...daySorted.current, [`${day}-g`]: dayGoals, [`${day}-t`]: dayTasks };
+        // ✋ in 📅 Today and ⚠️ Overdue, keep the legacy per-type drag order outside All's grouped view
+        const drag = (group: string, rows: any[], pre: string, row: (r: any) => ReactNode) => (!groupedToday && today0 && !readOnly && !query.trim() && sortBy === 'mine' ? rows.map((r: any, i: number) => (
           <Fragment key={`${pre}:${r.id}`}>
             {daySort.showsAt(group, i, rows.map((x: any) => `${pre}:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}
             <li className="ov-drag" {...daySort.item(`${pre}:${r.id}`, group, i)} title="Drag to reorder"><ul className="ov-list ov-inner">{row(r)}</ul></li>
           </Fragment>
         )) : rows.map(row));
+        const todayGroupViews = TODAY_SECTIONS.map((section) => {
+          const rows = todayGroups[section] || [];
+          const group = `today-${section}`;
+          const ids = rows.map((entry: any) => entry.id);
+          const canDrag = groupedToday && !readOnly && !query.trim() && sortBy === 'mine';
+          const content = (entry: any) => entry.kind === 'g' ? renderGoal(entry.row) : renderTask(entry.row);
+          return (
+            <div className="ov-today-group" key={section}>
+              <div className="ov-today-group-h"><b>{section}</b><span className="mu">({rows.length})</span></div>
+              <ul className="ov-list ov-today-group-list" {...(canDrag ? todaySort.zone(group, rows.length) : {})}>
+                {rows.length ? rows.map((entry: any, i: number) => canDrag ? (
+                  <Fragment key={entry.id}>
+                    {todaySort.showsAt(group, i, ids) ? <li className="goal-drop-ph" data-sort-ph aria-hidden="true">Drop here</li> : null}
+                    <li className="ov-drag" {...todaySort.item(entry.id, group, i)} title="Drag to move between sections or reorder">
+                      <ul className="ov-list ov-inner">{content(entry)}</ul>
+                    </li>
+                  </Fragment>
+                ) : <Fragment key={entry.id}>{content(entry)}</Fragment>) : (
+                  <li className="ov-today-empty mu">{canDrag ? 'Drop items here' : 'No items in this section'}</li>
+                )}
+                {canDrag && todaySort.showsAt(group, rows.length, ids) ? <li className="goal-drop-ph" data-sort-ph aria-hidden="true">Drop here</li> : null}
+              </ul>
+            </div>
+          );
+        });
         if (day === 'overdue' && !dayGoals.length && !dayTasks.length && !query.trim()) return (
-          <section key={day} className={secCls(day)} aria-label={aria}>
-            <div className="ov-h"><h3 {...foldH(day, aria)}>{label} <span className="mu">(0)</span></h3></div>
+          <section key={day} {...sectionProps(day)} className={secCls(day)} aria-label={aria} {...dateZone(day)}>
+            <div className="ov-h">{sectionGrip(aria)}<h3 {...foldH(day, aria)}>{label} <span className="mu">(0)</span></h3></div>
             <p className="mu">Nothing overdue 🎉</p>
           </section>
         );
         return (
-          <section key={day} className={secCls(day, 'card ov-sec' + (day === 'overdue' && (dayGoals.length || dayTasks.length) ? ' ov-overdue' : ''))} aria-label={aria}>
-            <div className="ov-h"><h3 {...foldH(day, aria)}>{label} <span className="mu">({dayGoals.length + dayTasks.length})</span></h3>
+          <section key={day} {...sectionProps(day)} className={secCls(day, 'card ov-sec' + (day === 'overdue' && (dayGoals.length || dayTasks.length) ? ' ov-overdue' : ''))} aria-label={aria} {...dateZone(day)}>
+            <div className="ov-h">{sectionGrip(aria)}<h3 {...foldH(day, aria)}>{label} <span className="mu">({dayGoals.length + dayTasks.length})</span></h3>
               {today0 ? <div className="ov-section-actions"><select className="ov-day-sort" aria-label={`Sort ${aria}`} value={sortBy} onChange={(e) => setDaySortBy(day, e.target.value)}>
                 <option value="mine">✋ My order (drag to arrange)</option>
                 <option value="place">📍 Place</option>
@@ -593,25 +1048,26 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
                 <option value="deleg">🤝 Delegate to</option>
               </select></div> : null}
             </div>
-            {dayGoals.length || dayTasks.length ? (
+            {groupedToday ? (
+              <div className="ov-today-groups">{todayGroupViews}</div>
+            ) : dayGoals.length || dayTasks.length ? (
               <ul className="ov-list">
                 {dayGoals.length ? <li className="hdiv ov-div" role="separator"><span>🏔️ Goals ({dayGoals.length})</span></li> : null}
-                {today0 ? <li className="ov-drag-zone" {...daySort.zone(`${day}-g`, dayGoals.length)}><ul className="ov-list ov-inner">{drag(`${day}-g`, dayGoals, 'g', renderGoal)}{daySort.showsAt(`${day}-g`, dayGoals.length, dayGoals.map((x: any) => `g:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}</ul></li> : dayGoals.map(renderGoal)}
+                {!groupedToday && today0 && !readOnly ? <li className="ov-drag-zone" {...daySort.zone(`${day}-g`, dayGoals.length)}><ul className="ov-list ov-inner">{drag(`${day}-g`, dayGoals, 'g', renderGoal)}{daySort.showsAt(`${day}-g`, dayGoals.length, dayGoals.map((x: any) => `g:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}</ul></li> : dayGoals.map(renderGoal)}
                 {dayTasks.length ? <li className="hdiv ov-div" role="separator"><span>✅ Todo ({dayTasks.length})</span></li> : null}
-                {today0 ? <li className="ov-drag-zone" {...daySort.zone(`${day}-t`, dayTasks.length)}><ul className="ov-list ov-inner">{drag(`${day}-t`, dayTasks, 't', renderTask)}{daySort.showsAt(`${day}-t`, dayTasks.length, dayTasks.map((x: any) => `t:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}</ul></li> : dayTasks.map(renderTask)}
+                {!groupedToday && today0 && !readOnly ? <li className="ov-drag-zone" {...daySort.zone(`${day}-t`, dayTasks.length)}><ul className="ov-list ov-inner">{drag(`${day}-t`, dayTasks, 't', renderTask)}{daySort.showsAt(`${day}-t`, dayTasks.length, dayTasks.map((x: any) => `t:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}</ul></li> : dayTasks.map(renderTask)}
               </ul>
             ) : <p className="mu">{day === 'overdue' ? (query.trim() ? 'No overdue goals or tasks match this search.' : 'Nothing overdue 🎉') : query.trim() ? `No goals or tasks due ${aria.toLowerCase()} match this search.` : `No open goals or tasks due ${day === 'week' ? 'later this week' : day}.`}</p>}
           </section>
         );
-      })}
-      {compact ? taskEditor : <>
-      <section className={secCls('vision')}>
-        <div className="ov-h"><h3 {...foldH('vision', 'Vision')}>🌟 Vision</h3><button type="button" className="fclear" onClick={() => open('vision')}>Open →</button></div>
+      }).map(section => [section.key, section])),
+    vision: !compact && <section {...sectionProps('vision')} className={secCls('vision')}>
+        <div className="ov-h">{sectionGrip('Vision')}<h3 {...foldH('vision', 'Vision')}>🌟 Vision</h3><button type="button" className="fclear" onClick={() => open('vision')}>Open →</button></div>
         <StatementCard side={side} query={query} visibleWork={visibleWork} />
-      </section>
-      <section className={secCls('goals')}>
+      </section>,
+    goals: !compact && <section {...sectionProps('goals')} className={secCls('goals')} {...dateZone('goals')}>
         <div className="ov-h ov-goals-heading">
-          <h3 {...foldH('goals', 'Goals')}>🏔️ Goals <span className="mu">({restGoals.length})</span></h3>
+          {sectionGrip('Goals')}<h3 {...foldH('goals', 'Goals')}>🏔️ Goals <span className="mu">({restGoals.length})</span></h3>
           <div className="ov-section-actions">
             <select aria-label="Sort goals" value={goalSort} onChange={(e) => setGoalSort(e.target.value)}>
               <option value="mine">✋ My order (drag to arrange)</option>
@@ -640,25 +1096,24 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
           )
         ) : <p className="mu">{query.trim() ? 'No goals match this search.' : goals.length ? 'Every open goal is in 📅 Today or ⚠️ Overdue above.' : 'No open goals.'}</p>}
         {more(restGoals.length, 'goals', 'goals')}
-      </section>
-      <section className={secCls('todo')}>
-        <div className="ov-h"><h3 {...foldH('todo', 'Todo')}>✅ Todo <span className="mu">({todoTasks.length})</span></h3><button type="button" className="fclear" onClick={() => open('todo')}>Open →</button></div>
+      </section>,
+    todo: !compact && <section {...sectionProps('todo')} className={secCls('todo')} {...dateZone('todo')}>
+        <div className="ov-h">{sectionGrip('Todo')}<h3 {...foldH('todo', 'Todo')}>✅ Todo <span className="mu">({todoTasks.length})</span></h3><button type="button" className="fclear" onClick={() => open('todo')}>Open →</button></div>
         {todoTasks.length ? (
           <ul className="ov-list">
             {shownTasks.map((r: any, i: number) => (
               <Fragment key={r.id}>
               {i === 0 || prioOf(shownTasks[i - 1]) !== prioOf(r) ? <li className="hdiv ov-div" role="separator"><span>{PRIO[prioOf(r)][0]} ({byPrio.filter((x: any) => prioOf(x) === prioOf(r)).length})</span></li> : null}
-              {taskRow(r, 0, new Set())}
+              {taskRow(r, 0, new Set(), false, false, '', false, true)}
               </Fragment>
             ))}
           </ul>
         ) : <p className="mu">{query.trim() ? 'No tasks match this search.' : 'Nothing to do 🎉'}</p>}
         {more(byPrio.length, 'todo', 'tasks')}
         {taskEditor}
-      </section>
-      </>}
-      <section className={secCls('asap')}>
-        <div className="ov-h"><h3 {...foldH('asap', 'Buy ASAP')}>⚡ Buy ASAP <span className="mu">({asapOpen.length})</span></h3><button type="button" className="fclear" onClick={() => nav('fin', 'budget#buy-asap')}>Open →</button></div>
+      </section>,
+    asap: <section {...sectionProps('asap')} className={secCls('asap', compact ? undefined : 'card ov-sec ov-asap-sec')} {...dateZone('asap')}>
+        <div className="ov-h">{sectionGrip('Buy ASAP')}<h3 {...foldH('asap', 'Buy ASAP')}>⚡ Buy ASAP <span className="mu">({asapOpen.length})</span></h3><button type="button" className="fclear" onClick={() => nav('fin', 'budget#buy-asap')}>Open →</button></div>
         {asapOpen.length ? (
           <ul className="ov-list" {...(canReorderAsap ? asapSort.zone('buy-asap', shownAsap.length) : {})}>
             {shownAsap.map((b: any, i: number) => (
@@ -671,11 +1126,41 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
           </ul>
         ) : <p className="mu">{query.trim() ? 'No urgent purchases match this search.' : <>Nothing to buy urgently 🎉 <small>(budget items marked Important and Urgent, and out of stock, show here)</small></>}</p>}
         {asapOpen.length > MAX ? <button type="button" className="fclear ov-more" onClick={() => setAllAsap(!allAsap)}>{allAsap ? '− Show fewer' : `＋ Show ${asapOpen.length - MAX} more items`}</button> : null}
-      </section>
-      {/* 🗄️ Archived, last: to-dos, goals and Buy ASAP items put away; ↩️ brings one back (a task with its sub-tasks) */}
-      {compact ? null : (
-      <section className={secCls('arch', 'card ov-sec ov-archived')} aria-label="Archived">
-        <div className="ov-h"><h3 {...foldH('arch', 'Archived')}>🗄️ Archived <span className="mu">({archived.length})</span></h3></div>
+      </section>,
+    all: !compact && <section {...sectionProps('all')} className={secCls('all')} aria-label="All">
+        <div className="ov-h">
+          {sectionGrip('All')}<h3 {...foldH('all', 'All')}>All <span className="mu">({allTotal})</span></h3>
+          {!readOnly && savedAllOrder.length && !shut.has('all') ? (
+            <button type="button" className="fclear" onClick={() => setKey(ALL_ITEMS_ORDER_KEY, [])}>Reset order</button>
+          ) : null}
+        </div>
+        {!shut.has('all') ? allTotal ? <>
+          <ul className="ov-list" {...(canReorderAll ? allSort.zone('all-items', shownAll.length) : {})}>
+            {shownAll.map(({ kind, row, id }, index) => {
+              const content = kind === 'goal' ? goalRow(row, false, '', true, true)
+                : kind === 'todo' ? taskRow(row, 0, new Set(), false, false, '', true, true)
+                : kind === 'budget' ? purchaseRow(row, true, '', false, undefined, true)
+                : stepRow(row);
+              if (!canReorderAll) return <Fragment key={id}>{content}</Fragment>;
+              const label = safeText(row.title || row.text || row.name) || 'item';
+              return <Fragment key={id}>
+                {allSort.showsAt('all-items', index, shownAllIds) ? <li className="goal-drop-ph" data-sort-ph aria-hidden="true">Drop here</li> : null}
+                <li className="ov-drag ov-all-drag" {...allSort.item(id, 'all-items', index)}>
+                  <button type="button" className="fclear ov-all-grip" aria-label={`Reorder ${label}`}
+                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="Drag to reorder, or press Alt and the up or down arrow">⠿</button>
+                  <ul className="ov-list ov-inner">{content}</ul>
+                </li>
+              </Fragment>;
+            })}
+            {allSort.showsAt('all-items', shownAll.length, shownAllIds) ? <li className="goal-drop-ph" data-sort-ph aria-hidden="true">Drop here</li> : null}
+          </ul>
+          {shownAll.length < allTotal ? <button type="button" className="fclear ov-more" onClick={() => setAllCount(count => count + 24)}>
+            ＋ Show {Math.min(24, allTotal - shownAll.length)} more items
+          </button> : null}
+        </> : <p className="mu">{query.trim() ? 'No items match this search.' : 'No open goals, tasks, or urgent purchases.'}</p> : null}
+      </section>,
+    arch: !compact && <section {...sectionProps('arch')} className={secCls('arch', 'card ov-sec ov-archived')} aria-label="Archived">
+        <div className="ov-h">{sectionGrip('Archived')}<h3 {...foldH('arch', 'Archived')}>🗄️ Archived <span className="mu">({archived.length})</span></h3></div>
         {archived.length ? (
           <ul className="ov-list">
             {archived.map(([kind, r, what, name]) => (
@@ -689,8 +1174,54 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
             ))}
           </ul>
         ) : <p className="mu">{query.trim() ? 'Nothing archived matches this search.' : 'Nothing archived. 🗄️ on a to-do, goal or Buy ASAP item puts it here.'}</p>}
-      </section>
-      )}
+      </section>,
+  };
+  return (
+    <>
+      {compact ? null : <>
+      <div className="lbar" role="search" aria-label="Search Vision and Goals" style={{ gap: 8, marginBottom: 12 }}>
+        <input type="search" aria-label="Search Vision and Goals" placeholder="Search vision, goals, tasks and Buy ASAP…" value={query} onChange={(e) => setQuery(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
+        {query ? <button type="button" className="fclear" onClick={() => setQuery('')}>Clear search</button> : null}
+        {allShut
+          ? <button type="button" className="fclear" onClick={() => foldAllSecs(false)} title="Open every section and sub-task list">⊞ Expand all</button>
+          : <button type="button" className="fclear" onClick={() => foldAllSecs(true)} title="Fold every section to its title">⊟ Collapse all</button>}
+      </div>
+      {work.length ? <div className="cal-show" role="group" aria-label="Businesses and jobs">
+        <span className="mu">Businesses and jobs</span>
+        {work.map(([id, label]) => <label key={id} className="mini-tick">
+          <input type="checkbox" checked={visibleWork.has(id)}
+            onChange={(event) => setWorkVisibility({ ...workVisibility, [id]: event.target.checked })} />
+          {label}
+        </label>)}
+        {hidesWork ? <button type="button" className="fclear" onClick={() => setWorkVisibility(GOALS_WORK_VISIBILITY)}>Show all</button> : null}
+      </div> : null}
+      <div className="lbar ov-add">
+        <button type="button" className="btn addbtn" onClick={() => goalApi.current?.add(sideDefaults(side))}>＋ Add</button>
+        <button type="button" className="btn addbtn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => addTask()}>＋ Add task</button>
+      </div>
+      </>}
+      <div className="crud-ghost"><Crud k="goal" addLabel="Add" filter={() => false} empty="" editable noAdd confirmDelete="goal" parentField="parent" childLabel="sub-goal" controller={(api) => (goalApi.current = api)} /></div>
+    <Budget editorOnly controller={(api) => { budgetApi.current = api; }} />
+    {canArrange ? <div className="lbar">
+      <span className="mu">Drag ⠿ to rearrange sections, or focus a handle and press Alt + ↑ / ↓.</span>
+      {savedSections.length > 0 && <button type="button" className="fclear" onClick={() => setKey(SECTION_ORDER_KEY, [])}>Reset section order</button>}
+    </div> : canMoveDates ? <p className="mu">Drag ↔ between date sections to reschedule, or drop into Next 3 Moves to copy the name.</p> : null}
+    <div className={'goals-ov' + (compact ? ' goals-ov-today' : '')}
+      {...(canArrange ? sectionSort.zone('overview-sections', sectionOrder.length) : {})}
+      onPointerDownCapture={event => {
+        // Drag handles prevent the usual blur. Save any draft before choosing a free slot.
+        const field = document.activeElement;
+        if (field instanceof HTMLInputElement && field.closest('[data-sort-zone^="next-move-"]')
+          && (event.target as Element).closest('.ov-move-grip, [data-sort-id]')) field.blur();
+      }}>
+      {sectionOrder.map((key, index) => (
+        <Fragment key={key}>
+          {sectionMarker(index)}
+          {sections[key]}
+        </Fragment>
+      ))}
+      {sectionMarker(sectionOrder.length)}
+      {compact ? taskEditor : null}
     </div>
     </>
   );
@@ -725,7 +1256,7 @@ export function Goals() {
         onClick={(e) => e.stopPropagation()}
         onChange={(e) => patch('goal', g.id, { status: e.target.value, edited: new Date().toISOString() })}
       >
-        {GOAL_STATUSES.map((value) => <option key={value} value={value}>{value === 'Completed' ? '🏆 ' : value === 'In progress' ? '▶️ ' : '🔖 '}{value}</option>)}
+        {GOAL_STATUSES.map((value) => <option key={value} value={value}>{value === 'Completed' ? '🏆 ' : value === 'In progress' ? '▶️ ' : value === 'On hold' ? '⏸️ ' : '🔖 '}{value}</option>)}
       </select>
     );
     const archiveButton = (
@@ -926,7 +1457,7 @@ export function Goals() {
             ) : (<>
           <FoldAllBar keys={groups.map((group) => `goalgrp:${view}:${side}|${group.value}`)} />
           {sort.pickBar}
-          <div className={`goal-group-grid${groupMode === 'list' ? ' grouped-list' : ''}${view === 'status' ? ' st-grid3' : ''}`}>
+          <div className={`goal-group-grid${groupMode === 'list' ? ' grouped-list' : ''}${view === 'status' ? ' st-grid4' : ''}`}>
             {groups.map((group) => { const key = `${side}|${group.value}`; sortTargets.current.set(key, { rows: group.rows, into: (source) => moveToGroup(source, group) }); return (
               <section
                 className={'goal-group' + (sort.dragging && sort.at?.group === key ? ' drop-into' : '')}

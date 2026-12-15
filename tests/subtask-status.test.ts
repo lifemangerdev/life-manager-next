@@ -17,7 +17,7 @@ it('🔖 a task’s ↳ sub-tasks: change each one’s status right in its form'
   await act(async () => { createRoot(el).render(h(Crud, { k: 'todo', editable: true, parentField: 'parent', childLabel: 'sub-task', controller: (a: any) => { api = a; } })); });
   await act(async () => { api.edit(data.todo[0]); });
   const sel = document.querySelector('select[aria-label="Status of Write copy"]') as HTMLSelectElement;
-  expect([...sel.options].map((o) => o.value)).toEqual(['Not started', 'In progress', 'Completed']);
+  expect([...sel.options].map((o) => o.value)).toEqual(['Not started', 'In progress', 'On hold', 'Completed']);
   expect((document.querySelector('select[aria-label="Status of Buy domain"]') as HTMLSelectElement).value).toBe('Completed');
   await act(async () => { sel.value = 'In progress'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
   expect(ops.at(-1)).toEqual(['todo', 2, expect.objectContaining({ status: 'In progress', done: false })]);

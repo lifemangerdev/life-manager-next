@@ -3,6 +3,7 @@ import { Roboto_Flex } from 'next/font/google';
 import './globals.css';
 import './material.css';
 import { InstallApp } from '@/components/InstallApp';
+import { ButtonTooltips } from '@/components/ButtonTooltips';
 import { UpdateCheck } from '@/components/UpdateCheck';
 
 const roboto = Roboto_Flex({ subsets: ['latin'], variable: '--font-roboto', display: 'swap' });
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <InstallApp />
         <UpdateCheck />
         {children}
+        <ButtonTooltips />
       </body>
     </html>
   );

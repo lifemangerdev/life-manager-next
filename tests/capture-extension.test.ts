@@ -16,6 +16,7 @@ it('blog posts are captured as Blogs: by site, or with blog: / article:', () => 
   expect(parseCapture('Great read https://x.substack.com/p/hello', '2026-11-08').kind).toBe('blog');
   expect(parseCapture('blog: On writing well', '2026-11-08').kind).toBe('blog');
   expect(parseCapture('article: Why sleep', '2026-11-08').kind).toBe('blog');
+  expect(parseCapture('web series: The Bear', '2026-11-08')).toMatchObject({ kind: 'wser', text: 'The Bear' });
   // still: a YouTube link is a video
   expect(parseCapture('https://www.youtube.com/watch?v=abc', '2026-11-08').kind).toBe('video');
 });

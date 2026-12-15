@@ -139,16 +139,21 @@ export const hijri = (iso: string, short = false) => {
   }
 };
 
+/** A budget item's net weight (else gross − tare); '' when there's none. */
+export const netWeightText = (r: any) => {
+  const net = +r?.wt > 0 ? +r.wt : +r?.gross > 0 && +r?.tare > 0 && +r.gross > +r.tare ? +r.gross - +r.tare : 0;
+  return net ? `${Math.round(net * 1000) / 1000} ${r?.wtU || 'kg'} net` : '';
+};
+
 /** A size as "30 × 20 × 10 cm" (only the measures given), the net weight, net volume, capacity and gross weight; '' when there's none. */
 export const sizeText = (r: any) => {
   const dims = [r?.dimL, r?.dimW, r?.dimH].filter((x) => +x > 0).map((x) => String(+x));
   const size = dims.length ? `${dims.join(' × ')}${r?.dimU ? ' ' + r.dimU : ''}` : '';
   const u = r?.wtU || 'kg', vu = r?.volU || 'ml', n = (v: any) => String(Math.round(+v * 1000) / 1000);
-  // net weight (else gross − tare), net volume, capacity and gross weight, each on its own
-  const net = +r?.wt > 0 ? +r.wt : +r?.gross > 0 && +r?.tare > 0 && +r.gross > +r.tare ? +r.gross - +r.tare : 0;
+  // net volume, capacity and gross weight, each on its own
   return [
     size,
-    net ? `${n(net)} ${u} net` : '',
+    netWeightText(r),
     +r?.netVol > 0 ? `${n(r.netVol)} ${vu} net volume` : '',
     +r?.vol > 0 ? `${n(r.vol)} ${vu} capacity` : '',
     +r?.gross > 0 ? `${n(r.gross)} ${u} gross` : '',

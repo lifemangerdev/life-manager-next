@@ -148,10 +148,10 @@ export const filterCount = (flt: Record<string, string>) => Object.entries(flt).
 
 // the filters' Name box: how it matches is kept with the "is not"s, so it isn't counted as a filter of its own
 export const NAME_HOW = NOT + '__name';
-export const NAME_MATCH: [string, string][] = [['', 'contains'], ['start', 'starts with'], ['end', 'ends with'], ['!', 'does not contain'], ['!start', 'does not start with'], ['!end', 'does not end with']];
+export const NAME_MATCH: [string, string][] = [['', 'contains'], ['is', 'is'], ['start', 'starts with'], ['end', 'ends with'], ['!', 'does not contain'], ['!start', 'does not start with'], ['!end', 'does not end with']];
 export function nameMatches(value: string, text: string, how = '') {
   const v = value.toLowerCase(), x = text.trim().toLowerCase(), way = how.replace('!', '');
-  const hit = way === 'start' ? v.startsWith(x) : way === 'end' ? v.endsWith(x) : v.includes(x);
+  const hit = way === 'is' ? v.trim() === x : way === 'start' ? v.startsWith(x) : way === 'end' ? v.endsWith(x) : v.includes(x);
   return how.startsWith('!') ? !hit : hit;
 }
 
@@ -280,7 +280,7 @@ export function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF
       {nameF ? (
         <div className="fone fsearch fname"><small>{nameF.ic ? nameF.ic + ' ' : ''}{nameF.l}</small><span className={'fpick' + (flt.__name ? ' on' : '')}>
           <select value={flt[NAME_HOW] || ''} onChange={(e) => set(NAME_HOW, e.target.value)} aria-label={`${nameF.l}: how to match`} className={'fnot' + (flt[NAME_HOW] ? ' set' : '')}>
-            {NAME_MATCH.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            {NAME_MATCH.filter(([value]) => value !== 'is' || nameF.n === 'word').map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
           <input type="search" value={flt.__name || ''} onChange={(e) => set('__name', e.target.value)} aria-label={`Filter by ${nameF.l}`} />
         </span></div>

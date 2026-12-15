@@ -122,7 +122,10 @@ it('Vision and Goals › All: each goal and task has a status chip that changes 
   const sel = (name: string) => el.querySelector(`.ov-list select[aria-label="Status for ${name}"]`) as HTMLSelectElement;
   expect(sel('Run a marathon')).toBeTruthy();
   expect(sel('Buy milk')).toBeTruthy();
-  expect([...sel('Buy milk').options].map((o) => o.value)).toEqual(['Not started', 'In progress', 'Completed']);
+  expect([...sel('Buy milk').options].map((o) => o.value)).toEqual(['Not started', 'In progress', 'On hold', 'Completed']);
+  expect([...sel('Run a marathon').options].map((o) => o.value)).toEqual(['Not started', 'In progress', 'On hold', 'Completed']);
+  await act(async () => { sel('Run a marathon').value = 'On hold'; sel('Run a marathon').dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(store.patch).toHaveBeenCalledWith('goal', 1, expect.objectContaining({ status: 'On hold' }));
   await act(async () => { sel('Buy milk').value = 'In progress'; sel('Buy milk').dispatchEvent(new Event('change', { bubbles: true })); });
   expect(store.patch).toHaveBeenCalledWith('todo', 1, expect.objectContaining({ status: 'In progress', done: false }));
   await act(async () => { sel('Run a marathon').value = 'Completed'; sel('Run a marathon').dispatchEvent(new Event('change', { bubbles: true })); });

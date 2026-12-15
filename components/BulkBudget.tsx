@@ -3,7 +3,7 @@ import { stockAs } from '@/lib/budstock';
 import { budgetAreaChanges } from '@/lib/budgetAreaSync';
 import { useState } from 'react';
 import { useStore } from '@/lib/store';
-import { BIZ_CATS_KEY, C } from '@/lib/config';
+import { bizCatList, bizIds, C } from '@/lib/config';
 import { FIN_CATS_KEY } from '@/lib/categories';
 import { Popup } from './ui';
 
@@ -51,7 +51,8 @@ export function BulkBudget({ rows, onDone }: { rows: any[]; onDone: (pairs: [any
   const set = (k: string, x: string) => setV((o) => ({ ...o, [k]: x, ...(k === 'cat' ? { sub: '' } : {}) }));
   // the categories these items use: business ones for work, personal otherwise (both when the selection is mixed)
   const work = rows.some((r) => r.share === 'Work'), personal = rows.some((r) => r.share !== 'Work');
-  const cats = [...(work ? list(BIZ_CATS_KEY) : []), ...(personal ? list(FIN_CATS_KEY) : [])].filter((c, i, a) => a.findIndex((x) => x.name === c.name) === i);
+  const scopes = [...new Set(rows.flatMap((r) => bizIds(r)))];
+  const cats = [...(work ? bizCatList(list, scopes) : []), ...(personal ? list(FIN_CATS_KEY) : [])].filter((c, i, a) => a.findIndex((x) => x.name === c.name) === i);
   const subs: string[] = cats.find((c) => c.name === v.cat)?.subs || [];
   const known = (k: string) => [...new Set(list('bud').flatMap((b: any) => [].concat(b[k] || []).map((x) => String(x).trim())).filter(Boolean))].sort();
   const ch = bulkChanges(v), n = Object.keys(ch).length;

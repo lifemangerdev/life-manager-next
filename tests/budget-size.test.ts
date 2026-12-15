@@ -2,7 +2,7 @@
 import { createElement as h, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { sizeText } from '@/lib/util';
+import { netWeightText, sizeText } from '@/lib/util';
 import { C } from '@/lib/config';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -14,6 +14,9 @@ it('writes size and weight from what was given', () => {
   expect(sizeText(rows.bud[0])).toBe('80 × 30 × 120 cm · 12 kg net');
   expect(sizeText({ dimL: 2, dimU: 'm' })).toBe('2 m');
   expect(sizeText({ wt: 500, wtU: 'g' })).toBe('500 g net');
+  expect(netWeightText({ wt: 500, wtU: 'g' })).toBe('500 g net');
+  expect(netWeightText({ gross: 1.6, tare: 0.1, wtU: 'kg' })).toBe('1.5 kg net');
+  expect(netWeightText({})).toBe('');
   expect(sizeText({})).toBe('');
 });
 
@@ -36,6 +39,7 @@ it('asks length, width, height and weight for goods, not for a service', async (
   const r2 = createRoot(el2);
   await act(async () => { r2.render(h(Budget)); });
   expect(el2.textContent).toContain('80 × 30 × 120 cm · 12 kg net');
+  expect(el2.textContent).toContain('Shelf (12 kg net)');
   await act(async () => { r2.unmount(); });
 });
 

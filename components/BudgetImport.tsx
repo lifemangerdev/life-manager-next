@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
-import { bizIds, BIZ_CATS_KEY } from '@/lib/config';
+import { bizCatList, bizIds, BIZ_CATS_KEY } from '@/lib/config';
 import { FIN_CATS_KEY } from '@/lib/categories';
 import { planImport, Table, tableFromCells, tableFromCSV, tableFromPages, TextItem } from '@/lib/budget-import';
 import { loadXlsx } from '@/lib/export';
@@ -54,7 +54,7 @@ export function BudgetImport({ destinations, onDone }: { destinations: Destinati
       if (share === 'Work') return row.share === 'Work' || row.share === 'Both' || bizIds(row).length > 0;
       return row.share === 'Both' || (row.share !== 'Work' && !bizIds(row).length);
     });
-    return planImport(source, existing, list(catKey), biz ? { share, biz: [biz] } : { share }, id);
+    return planImport(source, existing, share === 'Work' ? bizCatList(list, biz ? [biz] : []) : list(catKey), biz ? { share, biz: [biz] } : { share }, id);
   };
   const plan = table ? planFor(table, 0) : null;
   const close = () => {

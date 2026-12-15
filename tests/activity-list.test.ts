@@ -370,6 +370,22 @@ it('opens an activity page and totals its recorded time and linked expenses', as
   }
 });
 
+it('opens a standalone activity page from a Database list lookup', async () => {
+  const { findInList } = await import('@/components/Crud');
+  const { ActivityList } = await import('@/components/pages/activities');
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  findInList('act', 'Toothbrushing');
+  try {
+    await act(async () => root.render(h(ActivityList)));
+    expect(host.querySelector('.activity-detail-page h1')?.textContent).toBe('Toothbrushing');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
 it('uses the Rebirth Notes template from Words and saves rich notes for each use', async () => {
   const { ActivityList } = await import('@/components/pages/activities');
   const host = document.createElement('div');
@@ -735,4 +751,36 @@ it('shows saved activity details, descriptions and Rebirth Notes on the activity
     await act(async () => root.unmount());
     host.remove();
   }
+});
+
+it('saves a shared activity color on matching schedule activities', async () => {
+  const { ActivityListEditPopup } = await import('@/components/pages/activities');
+  const { setFieldValue } = await import('@/components/Crud');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  patch.mockClear();
+  try {
+    const render = () => root.render(h(ActivityListEditPopup, { name: 'Morning routine', onClose() {} }));
+    await act(async () => render());
+    const form = host.querySelector<HTMLFormElement>('.act-edit')!;
+    await pickMyself(form);
+    const color = form.querySelector<HTMLInputElement>('input[type="color"]')!;
+    await act(async () => { setFieldValue(color, '#345678'); color.dispatchEvent(new Event('change', { bubbles: true })); });
+    await act(async () => form.requestSubmit());
+    expect(patch).toHaveBeenCalledWith('sch', 1, expect.objectContaining({ activityColor: '#345678' }));
+    const reset = [...form.querySelectorAll('button')].find(button => button.textContent === 'Use default color')!;
+    expect(reset).toBeTruthy();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it('applies a shared color to linked schedule blocks and sub-activities without replacing local overrides', () => {
+  const source = { schi: [{ id: 13, title: 'Walk', dayColor: '#abcdef', sub: [{ t: 'Walk', d: true }] }] };
+  const colored = applyToSchedules(source, 'walk', { activityColor: '#345678' }, () => null, null);
+  expect(colored.schi[0]).toMatchObject({ activityColor: '#345678', dayColor: '#abcdef', sub: [{ t: 'Walk', d: true, activityColor: '#345678' }] });
+  expect(activities(colored)[0].activityColor).toBe('#345678');
+  const reset = applyToSchedules(colored, 'walk', { activityColor: '' }, () => null, null);
+  expect(reset.schi[0]).toMatchObject({ activityColor: '', dayColor: '#abcdef', sub: [{ activityColor: '' }] });
 });

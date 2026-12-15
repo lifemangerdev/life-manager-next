@@ -47,6 +47,7 @@ it('saves and resets an individual activity’s Day view background', async () =
   document.body.append(el);
   const root = createRoot(el);
   const activity = data.scho[0];
+  activity.activityColor = '#345678';
   const patch = vi.spyOn(store, 'patch').mockImplementation((_key, _id, changes) => {
     Object.assign(activity, changes);
     root.render(h(ScheduleIdeal));
@@ -58,6 +59,7 @@ it('saves and resets an individual activity’s Day view background', async () =
     await act(async () => root.render(h(ScheduleIdeal)));
     const card = el.querySelector<HTMLElement>('.dayv-open')!;
     const defaultBackground = card.style.background;
+    expect(defaultBackground).toBe('rgb(52, 86, 120)');
     await act(async () => card.click());
     const picker = [...document.querySelectorAll<HTMLInputElement>('input[aria-label="Day view background color"]')].at(-1)!;
     await act(async () => {
@@ -94,6 +96,7 @@ it('saves and resets an individual activity’s Day view background', async () =
     await act(async () => root.unmount());
     el.remove();
     patch.mockRestore();
+    delete activity.activityColor;
     delete activity.dayColor;
     delete activity.edited;
   }
@@ -283,5 +286,29 @@ it('creates and assigns a contact and organization from the Schedule activity ed
     host.remove();
     Object.assign(data, before);
     add.mockRestore();
+  }
+});
+
+it('uses the shared activity color in Schedule Analytics pies and bars', async () => {
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  data.scho[0].activityColor = '#345678';
+  try {
+    localStorage.setItem('lifemgr-sched-day', 'owl');
+    localStorage.setItem('lifemgr-chart-sched-an-scho', 'pie');
+    await act(async () => root.render(h(ScheduleIdeal)));
+    const analytics = [...el.querySelectorAll<HTMLButtonElement>('[aria-label="Schedule view"] button')]
+      .find(button => button.textContent?.includes('Analytics'))!;
+    await act(async () => analytics.click());
+    expect(el.querySelector('svg [aria-label^="Morning routine:"]')?.getAttribute('fill')).toBe('#345678');
+    const bar = [...el.querySelectorAll('button')].find(button => button.textContent === '▤ Bar')!;
+    await act(async () => bar.click());
+    expect(el.querySelector<HTMLElement>('.hb-row[aria-label^="Morning routine:"] i')?.style.background).toBe('rgb(52, 86, 120)');
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    delete data.scho[0].activityColor;
+    localStorage.removeItem('lifemgr-chart-sched-an-scho');
   }
 });

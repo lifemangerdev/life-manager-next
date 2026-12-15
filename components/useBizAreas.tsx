@@ -26,7 +26,7 @@ export function useBizAreas() {
   const onPersonalEdited = (side: 'fin' | 'prod', before: any, after: any) => photoChanged(side === 'fin' ? PROD_CATS_KEY : FIN_CATS_KEY, personalTwin(side, after.name) || personalTwin(side, before.name), before, after);
   // a finance category and a main Work category with the same name are one category: name, emoji, sub-categories and deleting go to both
   const sameName = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-  const finTwin = (name: any) => list(BIZ_CATS_KEY).find((c: any) => sameName(c.name, name));
+  const finTwin = (name: any) => list(BIZ_CATS_KEY).find((c: any) => !c.scope && sameName(c.name, name));
   const workTwin = (name: any) => list(WORK_CATS_KEY).find((c: any) => !c.parent && sameName(c.name, name));
   type Txn = ReturnType<typeof catTxn>;
   // what's filed under a category moves with its new name (only work rows: a personal category can share the name)
@@ -50,7 +50,7 @@ export function useBizAreas() {
   // linked pairs share their sub-categories, and a blank emoji takes the other's (on opening, and when a new one makes a pair)
   const alignTwins = (fin: any[], work: any[]) => {
     let nf = fin, nw = work, n = 0;
-    fin.forEach((f: any) => {
+    fin.filter((f: any) => !f.scope).forEach((f: any) => {
       const w = nw.find((c: any) => !c.parent && sameName(c.name, f.name));
       if (!w) return;
       const kids = kidsOf(nw, w).map((c: any) => c.name);
@@ -67,11 +67,12 @@ export function useBizAreas() {
   useEffect(() => {
     alignTwins(list(BIZ_CATS_KEY), list(WORK_CATS_KEY));
     // a linked pair with a cover photo on one side only: the other gets a copy
-    const fill = (aKey: string, bKey: string, bOf: (a: any) => any) => list(aKey).forEach((a: any) => { const b = bOf(a); if (b && a.photo && !b.photo) void copyPhoto(bKey, b, a.photo); else if (b && b.photo && !a.photo) void copyPhoto(aKey, a, b.photo); });
-    fill(BIZ_CATS_KEY, WORK_CATS_KEY, (f) => workTwin(f.name));
+    const fill = (aKey: string, bKey: string, bOf: (a: any) => any, allow: (a: any) => boolean = () => true) => list(aKey).filter(allow).forEach((a: any) => { const b = bOf(a); if (b && a.photo && !b.photo) void copyPhoto(bKey, b, a.photo); else if (b && b.photo && !a.photo) void copyPhoto(aKey, a, b.photo); });
+    fill(BIZ_CATS_KEY, WORK_CATS_KEY, (f) => workTwin(f.name), (c) => !c.scope);
     fill(FIN_CATS_KEY, PROD_CATS_KEY, (f) => personalTwin('fin', f.name));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const onFinEdited = (before: any, after: any) => {
+    if (before.scope || after.scope) return;
     const t = catTxn(list, setKey);
     if (before.name !== after.name) moveFinUses(t, before.name, after.name);
     const gone = subsOf(before).filter((x) => !subsOf(after).includes(x)), fresh = subsOf(after).filter((x) => !subsOf(before).includes(x));
@@ -137,7 +138,7 @@ export function useBizAreas() {
   // a new category with the other list's name joins it; a new sub-category goes to both
   // a new one with a linked twin (same name, e.g. picked in 🔗 Link with) takes its sub-categories, emoji and cover photo
   const takePhoto = (key: string, r: any, twin: any) => { if (twin?.photo && !r.photo) void copyPhoto(key, r, twin.photo); else if (r.photo && twin && !twin.photo) void copyPhoto(key === BIZ_CATS_KEY ? WORK_CATS_KEY : key === WORK_CATS_KEY ? BIZ_CATS_KEY : key === FIN_CATS_KEY ? PROD_CATS_KEY : FIN_CATS_KEY, twin, r.photo); };
-  const onFinAdded = (r: any) => { alignTwins([...list(BIZ_CATS_KEY).filter((c: any) => c.id !== r.id), r], list(WORK_CATS_KEY)); takePhoto(BIZ_CATS_KEY, r, workTwin(r.name)); };
+  const onFinAdded = (r: any) => { if (r.scope) return; alignTwins([...list(BIZ_CATS_KEY).filter((c: any) => c.id !== r.id), r], list(WORK_CATS_KEY)); takePhoto(BIZ_CATS_KEY, r, workTwin(r.name)); };
   const onWorkAdded = (r: any) => { alignTwins(list(BIZ_CATS_KEY), [...list(WORK_CATS_KEY).filter((c: any) => c.id !== r.id), r]); if (!r.parent) takePhoto(WORK_CATS_KEY, r, finTwin(r.name)); };
   /** A new personal finance category or life area linked to its twin: the cover photo is shared. */
   const onPersonalAdded = (side: 'fin' | 'prod', r: any) => takePhoto(side === 'fin' ? FIN_CATS_KEY : PROD_CATS_KEY, r, personalTwin(side, r.name));
@@ -145,6 +146,7 @@ export function useBizAreas() {
   // several deleted together (bulk) build on each other's result
   const dels = catTxn(list, setKey);
   const onFinDeleted = (r: any) => {
+    if (r.scope) return;
     const w = dels.list(WORK_CATS_KEY).find((c: any) => !c.parent && sameName(c.name, r.name));
     if (!w) return;
     const rows = dels.list(WORK_CATS_KEY), gone = new Set<string>([String(w.id)]);
@@ -154,7 +156,7 @@ export function useBizAreas() {
   const onWorkDeleted = (r: any) => {
     const rows = list(WORK_CATS_KEY);
     const fins = dels.list(BIZ_CATS_KEY), p = rows.find((c: any) => String(c.id) === String(r.parent || ''));
-    const f = fins.find((c: any) => sameName(c.name, r.parent ? (p && !p.parent ? p.name : '') : r.name));
+    const f = fins.find((c: any) => !c.scope && sameName(c.name, r.parent ? (p && !p.parent ? p.name : '') : r.name));
     if (!f) return;
     dels.setKey(BIZ_CATS_KEY, r.parent
       ? fins.map((c: any) => (c === f ? { ...c, subs: subsOf(c).filter((x) => !sameName(x, r.name)) } : c))

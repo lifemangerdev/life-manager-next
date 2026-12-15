@@ -1,12 +1,13 @@
 'use client';
 import { shortUrl } from '@/lib/links';
-import { createContext, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useId, useRef, useState } from 'react';
 import { setTabInUrl, slugify, tabInUrl } from '@/lib/slug';
 import { useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
 import { BIZ_CATS_KEY, C, inScope, WORK_CATS_KEY } from '@/lib/config';
 import { FIN_CATS_KEY, PROD_CATS_KEY, SUB_SEP, topCat } from '@/lib/categories';
 import { withIcon } from '@/lib/chartIcons';
+import { AnalyticsOrderSurface } from './AnalyticsOrder';
 
 /**
  * Ctrl/⌘+V a copied photo into the photo picker you're working in. A page cover is eligible only after clicking its
@@ -186,6 +187,7 @@ export function FullView({ title, meta, children, onClose, onEdit, onPrint, onPr
 }) {
   // ◀ the phone's / browser's Back closes it (the top one, when one opened from another), like going back a screen
   const closeRef = useRef(onClose);
+  const page = useRef<HTMLDivElement>(null);
   const viewId = useRef(0);
   closeRef.current = onClose;
   useEffect(() => {
@@ -212,7 +214,7 @@ export function FullView({ title, meta, children, onClose, onEdit, onPrint, onPr
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (fullViewStack[fullViewStack.length - 1] !== viewId.current) return;
+      if (fullViewStack[fullViewStack.length - 1] !== viewId.current || page.current?.querySelector('.modal-bg')) return;
       // typing in a box (a sheet's cell, a search, an editor): the keys are its own (← → move the cursor, Esc leaves the cell)
       const t = e.target as HTMLElement | null;
       if (t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
@@ -224,7 +226,7 @@ export function FullView({ title, meta, children, onClose, onEdit, onPrint, onPr
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, onPrev, onNext]);
   return (
-    <div className="fullv" role="dialog" aria-modal="true" aria-label="Full page view">
+    <div ref={page} className="fullv" role="dialog" aria-modal="true" aria-label="Full page view">
       <div className="fullv-bar">
         <button type="button" className="fclear" onClick={onPrev} disabled={!onPrev} aria-label="Previous">‹ Prev</button>
         <button type="button" className="fclear" onClick={onNext} disabled={!onNext} aria-label="Next">Next ›</button>
@@ -302,7 +304,7 @@ export function Tabbed({ label, main, analytics, more: allMore, before: allBefor
   const keep = ([l]: [string, ReactNode]) => !(scope === 'life' && (l.startsWith('🏢') || l === '💼 Work'));
   const more = allMore?.filter(keep), before = allBefore?.filter(keep);
   const noMain = scope === 'work' && label === '👤 Personal' && !!(before?.length || more?.length);
-  const depth = useContext(TabDepth), param = depth ? 'tab2' : 'tab';
+  const depth = useContext(TabDepth), param = depth ? 'tab2' : 'tab', analyticsId = useId();
   // the tab named in the address, else the first
   const fromUrl = () => {
     const slug = tabInUrl(param);
@@ -332,7 +334,7 @@ export function Tabbed({ label, main, analytics, more: allMore, before: allBefor
         {(more || []).map(([l]) => <button key={l} className={tab === l ? 'on' : ''} onClick={() => setTab(l)}>{l}</button>)}
         {analytics ? <button className={tab === 'an' ? 'on' : ''} onClick={() => setTab('an')}>📊 Analytics</button> : null}
       </div>
-      <TabDepth.Provider value={depth + 1}>{tab === 'an' ? analytics : extra ? extra[1] : renderMain()}</TabDepth.Provider>
+      <TabDepth.Provider value={depth + 1}>{tab === 'an' ? <AnalyticsOrderSurface id={analyticsId}>{analytics}</AnalyticsOrderSurface> : extra ? extra[1] : renderMain()}</TabDepth.Provider>
     </>
   );
 }
@@ -340,13 +342,14 @@ export function Tabbed({ label, main, analytics, more: allMore, before: allBefor
 /** A tab's 📋 List / 📊 Analytics switch: the analytics cover just that tab's items (e.g. All, Personal or one business). */
 export function ListOrAnalytics({ list, analytics }: { list: ReactNode; analytics: ReactNode }) {
   const [an, setAn] = useState(false);
+  const analyticsId = useId();
   return (
     <>
       <div className="vtog" role="group" aria-label="List or analytics" style={{ marginBottom: 10 }}>
         <button type="button" className={!an ? 'on' : ''} aria-pressed={!an} onClick={() => setAn(false)}>📋 List</button>
         <button type="button" className={an ? 'on' : ''} aria-pressed={an} onClick={() => setAn(true)}>📊 Analytics</button>
       </div>
-      {an ? analytics : list}
+      {an ? <AnalyticsOrderSurface id={analyticsId}>{analytics}</AnalyticsOrderSurface> : list}
     </>
   );
 }
@@ -566,19 +569,19 @@ export function LinkOut({ url, children }: { url: string; children?: ReactNode }
  * `children` gets `done` to call once the entry is saved.
  */
 /** Editor pop-ups (journal, notes) can grow to the whole screen; the choice is remembered in this browser. */
-export function useFullEditor(): [boolean, ReactNode] {
-  const [full, setFull] = useState(false);
-  useEffect(() => { try { setFull(localStorage.getItem('lifemgr-editor-full') === '1'); } catch {} }, []);
+export function useFullEditor(initiallyFull = false): [boolean, ReactNode] {
+  const [full, setFull] = useState(initiallyFull);
+  useEffect(() => { if (!initiallyFull) try { setFull(localStorage.getItem('lifemgr-editor-full') === '1'); } catch {} }, [initiallyFull]);
   const toggle = () => {
     const v = !full;
     setFull(v);
-    try { localStorage.setItem('lifemgr-editor-full', v ? '1' : '0'); } catch {}
+    if (!initiallyFull) try { localStorage.setItem('lifemgr-editor-full', v ? '1' : '0'); } catch {}
   };
   return [full, <button key="full" type="button" className="fclear" onClick={toggle} title={full ? 'Back to a pop-up' : 'Use the whole screen'}>{full ? '🗗 Exit full page' : '⛶ Full page'}</button>];
 }
 
-export function AddPopup({ label, title, children, expandable }: { label: string; title?: string; children: (done: () => void) => ReactNode; expandable?: boolean }) {
-  const [full, fullBtn] = useFullEditor();
+export function AddPopup({ label, title, children, expandable, initiallyFull }: { label: string; title?: string; children: (done: () => void) => ReactNode; expandable?: boolean; initiallyFull?: boolean }) {
+  const [full, fullBtn] = useFullEditor(initiallyFull);
   const [open, setOpen] = useState(false);
   const [ask, setAsk] = useState(false);
   const [n, setN] = useState(0);

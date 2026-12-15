@@ -7,6 +7,7 @@ import { sharedMap } from '@/lib/gmap';
 import { dayStays, fmtStay, minutesBy, placeAt } from '@/lib/stays';
 import { daysAgo, fmtTime, ld, today } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, useChartMode } from './ui';
+import { AnalyticsOrderSurface } from './AnalyticsOrder';
 import { locTrackOn } from './LocationTracker';
 
 /*
@@ -92,6 +93,7 @@ export function WhereMyDay() {
   const weekBy = minutesBy(week, nameOf);
   const longest = stays.reduce((a: any, s) => (!a || s.mins > a.mins ? s : a), null);
   return (
+    <AnalyticsOrderSurface id="where-my-day">
     <>
       <Card title="📍 Where I spent my day">
         <div className="lbar" style={{ gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
@@ -132,9 +134,12 @@ export function WhereMyDay() {
         )}
       </Card>
       {stays.length || week.length ? <div className="lbar" style={{ justifyContent: 'flex-end', margin: '10px 0' }}><ChartModeToggle mode={mode} setMode={setMode} /></div> : null}
-      {stays.length ? <Pie title="⏱️ Time in each place (this day)" mode={mode} data={byPlace} fmt={fmtStay} /> : null}
-      {week.length ? <Pie title="📅 Time in each place (last 7 days)" mode={mode} data={weekBy} fmt={fmtStay} /> : null}
+      <div className="an-grid">
+        {stays.length ? <Pie title="⏱️ Time in each place (this day)" mode={mode} data={byPlace} fmt={fmtStay} /> : null}
+        {week.length ? <Pie title="📅 Time in each place (last 7 days)" mode={mode} data={weekBy} fmt={fmtStay} /> : null}
+      </div>
     </>
+    </AnalyticsOrderSurface>
   );
 }
 

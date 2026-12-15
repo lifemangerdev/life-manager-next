@@ -5,9 +5,9 @@ import { expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const buds = [
-  { id: 1, name: 'Rent', rec: 'Monthly', ctype: 'Fixed cost', cat: 'Home', lim: 20000, nw: 'Need' },
-  { id: 2, name: 'Groceries', rec: 'Weekly', ctype: 'Variable cost', cat: 'Food', lim: 3000, nw: 'Need' },
-  { id: 3, name: 'Movies', rec: 'Monthly', ctype: 'Variable cost', cat: 'Fun', lim: 1000, nw: 'Want' },
+  { id: 1, name: 'Rent', rec: 'Monthly', ctype: 'Fixed cost', cat: 'Home', lim: 20000, nw: 'Need', budgetType: 'Expense' },
+  { id: 2, name: 'Groceries', rec: 'Weekly', ctype: 'Variable cost', cat: 'Food', lim: 3000, nw: 'Need', budgetType: 'Expense' },
+  { id: 3, name: 'Movies', rec: 'Monthly', ctype: 'Variable cost', cat: 'Fun', lim: 1000, nw: 'Want', budgetType: 'Investment' },
 ];
 const add = vi.fn();
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => (k === 'bud' ? buds : []), add, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
@@ -79,6 +79,9 @@ it('budget analytics filters by frequency, fixed or variable, category and more'
   };
   await act(async () => { root.render(h(Budget)); });
   await openAnalytics();
+  const budgetTypeChart = [...el.querySelectorAll('.analytics-card')].find((card) => card.textContent?.includes('By budget type'));
+  expect(budgetTypeChart?.querySelector('[aria-label^="Expense:"]')).toBeTruthy();
+  expect(budgetTypeChart?.querySelector('[aria-label^="Investment:"]')).toBeTruthy();
   const box = el.querySelector('.bud-flt') as HTMLElement;
   const labels = [...box.querySelectorAll('label')].map((l) => l.firstChild!.textContent);
   for (const l of ['🔁 Buying frequency', '📐 Fixed / variable', '🏷️ Category', '⚖️ Need / want']) expect(labels).toContain(l);

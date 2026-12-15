@@ -1,4 +1,5 @@
 'use client';
+import { DOC_WORD_LABEL } from '@/lib/docWord';
 import { ComponentType, ReactNode, useEffect, useRef, useState } from 'react';
 import { DOC_LINKS, inBiz, onSide, Side, sideDefaults, tabBiz } from '@/lib/config';
 import { Card, Empty, FullView, MaskCell, Popup, Tabbed } from '../ui';
@@ -244,7 +245,7 @@ function EditDocFolder({ folder, style, onClose, onSave }: {
   );
 }
 
-function BusinessPlanDocs({ plans, readOnly, save }: { plans: any[]; readOnly?: boolean; save: (id: number, notes: string) => void }) {
+function BusinessPlanDocs({ plans, readOnly, save, toggleWord }: { plans: any[]; readOnly?: boolean; save: (id: number, notes: string) => void; toggleWord: (id: number, checked: boolean) => void }) {
   const [editId, setEditId] = useState<number | null>(null);
   if (!plans.length) return <Empty>No business plans here yet.</Empty>;
   return <>{plans.map((plan) => {
@@ -254,6 +255,7 @@ function BusinessPlanDocs({ plans, readOnly, save }: { plans: any[]; readOnly?: 
       <details>
         <summary><b>{plan.title}</b></summary>
         {owner ? <BizPlan bizKey={owner} /> : null}
+        <label><input type="checkbox" checked={!!plan.inWords} disabled={readOnly} onChange={(event) => toggleWord(plan.id, event.target.checked)} /> {DOC_WORD_LABEL}</label>
         {editId === plan.id ? <form onSubmit={(event) => {
           event.preventDefault();
           save(plan.id, String(new FormData(event.currentTarget).get('notes') ?? ''));
@@ -370,6 +372,7 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
   const prep = (k: string) => (r: any) => { const b = linkedBud(k, r)[0]; return { ...r, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '' }; };
   const body = (d: DocSection) => d.id === 'wbplan'
     ? <BusinessPlanDocs plans={rowsOf(d).filter((row) => matches(d, row))} readOnly={readOnly}
+      toggleWord={(id, inWords) => patch('cdoc', id, { inWords, edited: new Date().toISOString() })}
       save={(id, notes) => patch('cdoc', id, { notes, edited: new Date().toISOString() })} />
     : (d.page ? <d.page /> : <Crud key={`${side}-${biz || ''}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && onlyOf(d)(r) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' || ((d.id === 'cancelled-cheque' || d.id === RENT_AGREEMENT_ID) && workOnly) || WORK_DOC_TYPES.some(([id]) => id === d.id && id !== RENT_AGREEMENT_ID) ? 'work' : side), ...(biz ? { biz: [biz] } : {}), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} ownView={{ label: 'Cards', ic: '🪪', only: true, render: (rows, act) => <DocCards k={d.k} rows={rows} act={act} inBudget={(r) => linkedBud(d.k, r).length > 0} /> }} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />);
   return (

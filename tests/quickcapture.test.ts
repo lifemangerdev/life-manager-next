@@ -8,6 +8,32 @@ const added: any[] = [];
 const store: any = { S: {}, list: () => [], add: (k: string, r: any) => added.push([k, r]), patch() {}, setKey() {} };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
+it('opens Time Logger capture with T globally and keeps the shortcut out of text entry', async () => {
+  const { QuickCapture } = await import('@/components/QuickCapture');
+  added.length = 0;
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  try {
+    await act(async () => { root.render(h(QuickCapture, { go() {} })); });
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 't', bubbles: true, cancelable: true })); });
+    const box = el.querySelector<HTMLInputElement>('.qc input')!;
+    expect(box).toBe(document.activeElement);
+    expect(el.querySelector('[aria-label="Quick capture"]')).toBeTruthy();
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    await act(async () => {
+      setValue.call(box, 'workout 30 min');
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 't', bubbles: true, cancelable: true }));
+    });
+    expect(box.value).toBe('workout 30 min');
+    await act(async () => { (el.querySelector('form') as HTMLFormElement).requestSubmit(); });
+    expect(added[0][0]).toBe('tt');
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+  }
+});
+
 it('opens over a sheet you are writing in, and Esc takes you back to it with the sheet still open', async () => {
   const { QuickCapture } = await import('@/components/QuickCapture');
   const sheetEsc = vi.fn();

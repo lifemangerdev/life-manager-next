@@ -32,7 +32,7 @@ it('📊 Schedule › Analytics follows the schedule tab picked: each ideal, all
   expect(text()).toContain('Deep work');
   await pick(el, '.sched-which button', /\(all\)/);
   expect(text()).toContain('Hours a day by category, in each ideal schedule');
-  expect([...el.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['Category', '🌅 Early morning', '🦉 Night owl', '✨ Assisted', '💪 Self-dependent', '🦉 Night owl (self-dependent)']);
+  expect([...el.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['Category', '🌅 Early morning', '🦉 Night owl', '✨ Assisted', '💪 Self-dependent', '🦉 Night owl (self-dependent)', '🌙 Night shift (self-dependent)']);
   await pick(el, '.sched-which button', /Today/);
   expect(text()).toContain('Planned that day');
   expect(text()).toContain('Changed for that day');

@@ -25,8 +25,11 @@ it('🔎 a word searched that isn’t there is added from the search box (severa
   await type(search, 'ephemeral, ubiquitous, serendipity');
   const btn = el.querySelector('.quick-add') as HTMLButtonElement;
   expect(btn.textContent).toContain('Add 2 words');
+  const budget = [...el.querySelectorAll('label')].find(label => label.textContent?.includes('Is it a budget item too?'))?.querySelector('input');
+  expect(budget).toBeTruthy();
+  await act(async () => { budget!.click(); });
   await act(async () => { search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
-  expect(added.filter(([k]) => k === 'word').map(([, r]) => r.word)).toEqual(['ephemeral', 'ubiquitous']);
+  expect(added.filter(([k]) => k === 'word').map(([, r]) => [r.word, r.inBudget])).toEqual([['ephemeral', true], ['ubiquitous', true]]);
   vi.unstubAllGlobals();
 });
 
@@ -43,4 +46,32 @@ it('＋ Add many: one a line, skipping words already there', async () => {
   await act(async () => { go.click(); });
   expect(added.filter(([k]) => k === 'word').map(([, r]) => r.word)).toEqual(['Petrichor', 'Limerence']);
   vi.unstubAllGlobals();
+});
+
+it('gives words without a cover photo a stable colored gallery cover', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.clear();
+  const original = data.word;
+  data.word = [
+    { id: 1, word: 'Serendipity', picTried: true },
+    { id: 2, word: 'Limerence', picTried: true },
+    { id: 3, word: 'With photo', photo: { id: 'photo-3', name: 'With photo', type: 'link', url: 'https://example.com/cover.jpg' }, picTried: true },
+  ];
+  const { Words } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  try {
+    await act(async () => root.render(h(Words)));
+    await act(async () => ([...el.querySelectorAll('.vtog button')].find((button) => button.textContent?.includes('Gallery')) as HTMLButtonElement).click());
+    const covers = [...el.querySelectorAll('.cgrid[data-k="word"] .ccard .cph-text')] as HTMLElement[];
+    expect(covers).toHaveLength(2);
+    expect(covers[0].style.backgroundColor).toMatch(/^rgb\(/);
+    expect(covers[0].style.color).toBe('rgb(255, 255, 255)');
+    expect(covers[0].style.backgroundColor).not.toBe(covers[1].style.backgroundColor);
+    expect(el.querySelector('.cgrid[data-k="word"] .ccard img.cph')).toBeTruthy();
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    data.word = original;
+  }
 });

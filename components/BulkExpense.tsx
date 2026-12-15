@@ -1,8 +1,9 @@
 'use client';
 import { useState } from 'react';
 import { useStore } from '@/lib/store';
-import { BIZ_CATS_KEY } from '@/lib/config';
+import { bizCatList, bizIds, jobLabel } from '@/lib/config';
 import { FIN_CATS_KEY } from '@/lib/categories';
+import { SearchPick, workPickOptions } from './Crud';
 import { Popup } from './ui';
 
 /*
@@ -43,7 +44,8 @@ export function BulkExpense({ rows, onDone }: { rows: any[]; onDone: (pairs: [an
   const set = (k: string, x: string) => setV((o) => ({ ...o, [k]: x, ...(k === 'cat' ? { sub: '' } : {}) }));
   // the categories they use: business ones for work, personal otherwise (both when mixed, or when a business is picked)
   const work = rows.some((r) => r.share === 'Work') || (!!v.biz && v.biz !== CLEAR), personal = rows.some((r) => r.share !== 'Work') && !(v.biz && v.biz !== CLEAR);
-  const cats = [...(work ? list(BIZ_CATS_KEY) : []), ...(personal || v.biz === CLEAR ? list(FIN_CATS_KEY) : [])].filter((c, i, a) => a.findIndex((x) => x.name === c.name) === i);
+  const scopes = v.biz && v.biz !== CLEAR ? [v.biz] : [...new Set(rows.flatMap((r) => bizIds(r)))];
+  const cats = [...(work ? bizCatList(list, scopes) : []), ...(personal || v.biz === CLEAR ? list(FIN_CATS_KEY) : [])].filter((c, i, a) => a.findIndex((x) => x.name === c.name) === i);
   const subs: string[] = cats.find((c: any) => c.name === v.cat)?.subs || [];
   const known = (k: string) => [...new Set(list('exp').flatMap((r: any) => [].concat(r[k] || []).map((x) => String(x).trim())).filter(Boolean))].sort();
   const nameChoices = (() => {
@@ -89,7 +91,13 @@ export function BulkExpense({ rows, onDone }: { rows: any[]; onDone: (pairs: [an
       {open ? (
         <Popup title={`✏️ Edit ${rows.length} expense${rows.length === 1 ? '' : 's'}`} onClose={() => setOpen(false)}>
           <div className="bulk-grid">
-            {pick('biz', '🏢 Which business', list('biz').map((b: any) => [String(b.id), b.name || 'Business']), '👤 None (personal)')}
+            <label>🏢 Which business or job
+              <SearchPick label="Which business or job" value={v.biz || ''} onPick={(id) => set('biz', id)} none="Don’t change" showSelectedLogo
+                opts={[...workPickOptions(list, [
+                  ...list('biz').map((b): [string, string] => [String(b.id), b.name || 'Business']),
+                  ...list('wk').map((j): [string, string] => [`wk:${j.id}`, jobLabel(j)]),
+                ]), { v: CLEAR, l: '👤 None (personal)' }]} />
+            </label>
             <label>📅 Date<input type="date" value={v.date || ''} onChange={(e) => set('date', e.target.value)} /></label>
             <label>✏️ Expense name / budget link
               <div className="sug" style={{ position: 'relative' }}>

@@ -11,23 +11,65 @@ vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => stor
 
 it('lists subjects with their word counts, picks up typed ones, and opens a subject’s words', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.setItem('lifemgr-view-wsub', 'table');
+  localStorage.setItem('lifemgr-view-word', 'table');
   const { Subjects } = await import('@/components/pages/lists');
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
-  await act(async () => { root.render(h(Subjects)); });
-  expect(subs.map((s) => s.name)).toContain('Astronomy');
-  await act(async () => { root.render(h(Subjects)); });
-  expect(el.textContent).toContain('Psychology');
-  expect(el.textContent).toContain('🔤 1');
-  const btn = [...el.querySelectorAll('button')].find((b) => b.textContent === '🔤 1') as HTMLElement;
-  await act(async () => { btn.click(); });
-  expect(document.querySelector('.modal')?.textContent).toMatch(/Bias|GDP/);
+  try {
+    await act(async () => { root.render(h(Subjects)); });
+    expect(subs.map((s) => s.name)).toContain('Astronomy');
+    await act(async () => { root.render(h(Subjects)); });
+    expect(el.textContent).toContain('Psychology');
+    const row = [...el.querySelectorAll('tbody tr')].find((item) => item.textContent?.includes('Psychology'))!;
+    const btn = [...row.querySelectorAll('button')].find((b) => b.textContent === '🔤 1') as HTMLElement;
+    await act(async () => { btn.click(); });
+    const page = document.querySelector('.fullv');
+    expect(page?.textContent).toContain('Bias');
+    expect(page?.textContent).not.toContain('GDP');
+    const view = page?.querySelector('[aria-label="View"]');
+    for (const label of ['Table', 'Gallery', 'List']) {
+      const option = [...(view?.querySelectorAll('button') || [])].find((button) => button.textContent?.includes(label)) as HTMLButtonElement;
+      expect(option).toBeTruthy();
+      await act(async () => { option.click(); });
+      expect(option.getAttribute('aria-pressed')).toBe('true');
+    }
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    localStorage.removeItem('lifemgr-view-wsub');
+    localStorage.removeItem('lifemgr-view-word');
+  }
 });
 
 it('starts with the usual subjects, and keeps yours afterwards', async () => {
   const { upgrade } = await import('@/lib/upgrade');
   expect(upgrade({}).wsub.map((s: any) => s.name)).toContain('Marketing');
   expect(upgrade({ wsub: [] }).wsub).toEqual([]);
+});
+
+it('shows only favourite subjects in the Favourites tab', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { Subjects } = await import('@/components/pages/lists');
+  const previous = subs;
+  subs = [{ id: 21, name: 'Psychology', fav: true }, { id: 22, name: 'Economics', fav: false }];
+  localStorage.setItem('lifemgr-view-wsub', 'table');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(Subjects)));
+    const favTab = [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent?.includes('Favourites'))!;
+    await act(async () => favTab.click());
+    const rows = [...host.querySelectorAll('tbody tr')].map((row) => row.textContent || '');
+    expect(rows.some((text) => text.includes('Psychology'))).toBe(true);
+    expect(rows.some((text) => text.includes('Economics'))).toBe(false);
+    expect(favTab.getAttribute('aria-selected')).toBe('true');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    subs = previous;
+    localStorage.removeItem('lifemgr-view-wsub');
+  }
 });
 
 it('a subject put on a word joins the Subjects list at once, without repeats', async () => {

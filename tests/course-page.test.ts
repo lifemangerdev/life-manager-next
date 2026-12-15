@@ -34,3 +34,46 @@ it('ðŸŽ“ a course opens as a page: progress, its videos (modules) with notes, ï¼
   await act(async () => { ([...page.querySelectorAll('button')].find((b) => b.textContent === 'Add') as HTMLButtonElement).click(); });
   expect(added.find(([k]) => k === 'video')?.[1]).toEqual(expect.objectContaining({ title: '3. Hooks', crs: '1', status: 'To watch' }));
 });
+
+it('adds and opens course-linked notes using the full-page Notes editor', async () => {
+  window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as any;
+  localStorage.setItem('lifemgr-view-crs', 'table');
+  localStorage.setItem('lifemgr-editor-full', '0');
+  data.note = [
+    { id: 21, courseId: '1', title: 'Course checklist', html: '<p>Read the chapter</p>' },
+    { id: 22, courseId: '2', title: 'Another course note' },
+  ];
+  const { Courses } = await import('@/components/pages/lists');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(Courses)));
+    await act(async () => host.querySelector<HTMLButtonElement>('.name-open')!.click());
+    const notes = host.querySelector('[aria-label="Full-page course notes"]')!;
+    expect(notes.textContent).toContain('Course checklist');
+    expect(notes.textContent).not.toContain('Another course note');
+    await act(async () => notes.querySelector<HTMLButtonElement>('.addbtn')!.click());
+    const form = notes.querySelector<HTMLFormElement>('.modal-bg.full .note-form')!;
+    const title = form.querySelector<HTMLInputElement>('[name="title"]')!;
+    title.value = 'My React notes';
+    const editor = form.querySelector('[contenteditable]')!;
+    editor.innerHTML = '<h2>Hooks</h2>';
+    expect(form.textContent).toContain('Save & exit');
+    await act(async () => form.requestSubmit(form.querySelector<HTMLButtonElement>('[value="exit"]')!));
+    expect(added.slice().reverse().find(([key]) => key === 'note')?.[1]).toMatchObject({
+      title: 'My React notes', courseId: '1', html: '<h2>Hooks</h2>',
+    });
+    const savedNote = notes.querySelector<HTMLElement>('.ccard.note')!;
+    await act(async () => savedNote.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    const full = notes.querySelector('.fullv')!;
+    expect(full.querySelector('h1')?.textContent).toContain('Course checklist');
+    expect(full.textContent).toContain('Read the chapter');
+    await act(async () => [...full.querySelectorAll('button')].find(button => button.textContent?.includes('Edit'))!.click());
+    expect(notes.querySelector('.modal-bg.full .note-form')).toBeTruthy();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    delete data.note;
+    localStorage.removeItem('lifemgr-editor-full');
+  }
+});

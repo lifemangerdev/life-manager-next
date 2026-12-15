@@ -76,3 +76,25 @@ it('👤 Personal mode shows no business or job, nor business area, in the entri
   expect(form.textContent).not.toMatch(/Which business or job|Business area/);
   scope = 'work';
 });
+
+it('colors tracked task charts from Activity List, including schedule sub-activities', async () => {
+  const { today } = await import('@/lib/util');
+  scope = 'life';
+  rows.act = [{ id: 1, name: 'Brush', share: 'Personal', activityColor: '#345678' }];
+  rows.tt.push({ id: 9, date: today(), task: 'Morning routine › Brush', cat: 'Health', mins: 15 });
+  localStorage.setItem('lifemgr-chart-timetracker', 'pie');
+  const el = await show();
+  try {
+    const analytics = [...el.querySelectorAll('button')].find(button => button.textContent?.includes('Analytics'))!;
+    await act(async () => analytics.click());
+    expect(el.querySelector('svg [aria-label^="Morning routine › Brush:"]')?.getAttribute('fill')).toBe('#345678');
+    const bar = [...el.querySelectorAll('button')].find(button => button.textContent === '▤ Bar')!;
+    await act(async () => bar.click());
+    expect(el.querySelector<HTMLElement>('.hb-row[aria-label^="Morning routine › Brush:"] i')?.style.backgroundColor).toBe('rgb(52, 86, 120)');
+  } finally {
+    rows.tt.pop();
+    delete rows.act;
+    scope = 'work';
+    localStorage.removeItem('lifemgr-chart-timetracker');
+  }
+});

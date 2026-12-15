@@ -3,7 +3,7 @@ import { FormEvent, useCallback, useContext, useEffect, useMemo, useRef, useStat
 import { fullPhoto, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, ld, today } from '@/lib/util';
 import { AddPopup, Card, CopyBtn, Empty, Popup, SelBar, useSelection } from '../ui';
-import { Chips, Combo, isUrl, LinkText } from '../Crud';
+import { Chips, Combo, isUrl, LinkText, PickField, SearchPick, workPickOptions } from '../Crud';
 import { NavCtx } from '@/lib/navigation';
 import { captureAccount } from '@/lib/accountSession';
 import { photoColorTerm, usePhotoColors } from '@/lib/photoColors';
@@ -165,10 +165,11 @@ function PhotoSide({ share, biz, onChange, names }: { share: string; biz: string
       </label>
       {owners.length ? (
         <label>🏢 Which business or job
-          <select name={names ? 'biz' : undefined} defaultValue={onChange ? undefined : biz} value={onChange ? biz : undefined} onChange={(e) => onChange?.(e.target.value ? (share === 'Personal' ? 'Work' : share) : share, e.target.value)}>
-            <option value="">—</option>
-            {owners.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
+          {onChange
+            ? <SearchPick opts={workPickOptions(list, owners)} value={biz} none="—" label="Which business or job" showSelectedLogo
+                onPick={(id) => onChange(id && share === 'Personal' ? 'Work' : share, id)} />
+            : <PickField name={names ? 'biz' : ''} opts={workPickOptions(list, owners)} initial={biz}
+                none="—" label="Which business or job" showSelectedLogo />}
         </label>
       ) : null}
     </span>
@@ -1031,4 +1032,4 @@ function Albums({ covers, setCovers, saved, setSaved, onOpen }: {
 export const PassportPhotos = () => <Gallery fixedAlbum={PASSPORT_ALBUM} />;
 
 /** 📣 Marketing › Social media (and Photos › Social media in Work mode): content saved for posting. */
-export const SocialMedia = () => <Gallery social />;
+export const SocialMedia = ({ biz }: { biz?: string }) => <Gallery social biz={biz} />;

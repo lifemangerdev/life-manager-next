@@ -4,7 +4,7 @@ import { Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react
 import { NotesTemplates, VendorDirectory } from './lists';
 import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
-import { BIZ_CATS_KEY, bizIds, C, type Field, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz, delegIds } from '@/lib/config';
+import { bizCatList, bizIds, C, type Field, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz, delegIds } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, fmtTime, ld, money, today, weekDays, weekPos, ym } from '@/lib/util';
 import { Card, ChartModeToggle, CopyBtn, Empty, FullView, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { GroupedCards, LinkText, AttImg, Avatar, Crud, Hint, isUrl, readFileField, setFieldValue, SearchPick, RichText, fieldVal, exportCell, fieldApplies } from '../Crud';
@@ -538,7 +538,7 @@ export function NotMet() {
   const [notesPerson, setNotesPerson] = useState<any>(null);
   const people = list('nm');
   const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-  const WORKS: [string, string, string][] = [['bk', 'author', '📖'], ['mv', 'dir', '🎬'], ['dcm', 'dir', '📽️'], ['mus', 'artist', '🎵'], ['crs', 'inst', '🎓'], ['video', 'creator', '▶️'], ['pod', 'host', '🎙️'], ['blog', 'author', '📰']];
+  const WORKS: [string, string, string][] = [['bk', 'author', '📖'], ['mv', 'dir', '🎬'], ['dcm', 'dir', '📽️'], ['wser', 'creator', '📺'], ['mus', 'artist', '🎵'], ['crs', 'inst', '🎓'], ['video', 'creator', '▶️'], ['pod', 'host', '🎙️'], ['blog', 'author', '📰']];
   // every credit that links a list item to a person (lyricists too); "Known for" titles only fill the main credit above
   const CREDITS: [string, string, string][] = [...WORKS, ['mus', 'lyr', '✍️']];
   /**
@@ -557,7 +557,7 @@ export function NotMet() {
     );
   };
   // names already in your lists that aren't here yet, with the role they'd get
-  const ROLE_OF: Record<string, string> = { bk: 'Author', mv: 'Director', dcm: 'Director', mus: 'Musician / Artist', 'mus:lyr': 'Lyricist', crs: 'Instructor', video: 'Creator / YouTuber' };
+  const ROLE_OF: Record<string, string> = { bk: 'Author', mv: 'Director', dcm: 'Director', wser: 'Creator / showrunner', mus: 'Musician / Artist', 'mus:lyr': 'Lyricist', crs: 'Instructor', video: 'Creator / YouTuber' };
   const missing = new Map<string, { name: string; roles: Set<string>; known: string[] }>();
   CREDITS.forEach(([k, f]) => list(k).forEach((r: any) => {
     const name = String(r[f] || '').trim();
@@ -1406,7 +1406,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
       else patch('bud', match.id, { ...payPatch(c, match), conId: c.id });
       return;
     }
-    add('bud', budgetFromContact(c, Date.now() + 9, list(BIZ_CATS_KEY)));
+    add('bud', budgetFromContact(c, Date.now() + 9, bizCatList(list, [])));
   };
   const nickFill = (c: any) => {
     const first = firstWord(c.name);

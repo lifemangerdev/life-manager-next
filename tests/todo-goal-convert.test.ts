@@ -12,7 +12,7 @@ vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => stor
 
 it('✅ ⇄ 🏔️ a todo becomes a goal (and back), keeping what both have', () => {
   const g = todoToGoal(data.todo[0], 1);
-  expect(g).toMatchObject({ id: 1, kind: 'Goal', title: 'Clear Paisabazaar debt', by: '2026-12-31', area: 'Finance', share: 'Personal', status: 'In progress', important: true, notes: 'Call them\nTags: #debt' });
+  expect(g).toMatchObject({ id: 1, kind: 'Goal', title: 'Clear Paisabazaar debt', by: '2026-12-31', area: 'Finance', share: 'Personal', status: 'In progress', important: true, notes: 'Call them', tags: ['debt'] });
   expect(todoToGoal({ text: 'Pitch', work: 'biz:7' }).biz).toEqual(['7']);
   expect(todoToGoal({ text: 'Report', work: '3' }).biz).toEqual(['wk:3']);
   const t = goalToTodo({ title: 'Launch app', by: '2027-01-15', area: 'Work', biz: ['wk:3'], status: 'Completed' }, 2);

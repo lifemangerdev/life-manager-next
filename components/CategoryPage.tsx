@@ -55,7 +55,9 @@ export const financeGroups = (): CatGroup[] => [{ k: 'bud', label: LABEL.bud, fi
 export function CategoryPage({ cat, kind, groups, onBack }: { cat: any; kind: string; groups: CatGroup[]; onBack: () => void }) {
   const { list } = useStore();
   const name = String(cat?.name || '');
-  const filled = groups.map((g) => ({ g, n: list(g.k).filter((r: any) => matches(r, g, name, list)).length }));
+  const scope = String(cat?.scope || '');
+  const inScope = (r: any) => !scope || ([] as any[]).concat(r.biz || []).map(String).includes(scope);
+  const filled = groups.map((g) => ({ g, n: list(g.k).filter((r: any) => inScope(r) && matches(r, g, name, list)).length }));
   const shown = filled.filter((x) => x.n || x.g.always);
   // ▾ / ▸ each section folds; ⊟ Collapse all / ⊞ Expand all (remembered in this browser for every category page)
   const [shut, setShutState] = useState<Set<string>>(new Set());
@@ -82,8 +84,10 @@ export function CategoryPage({ cat, kind, groups, onBack }: { cat: any; kind: st
           <section key={g.k} id={`cat-${g.k}`} className="catpage-sec">
             <h3><button type="button" className="catpage-fold" aria-expanded={!shut.has(g.k)} onClick={() => flip(g.k)} title={shut.has(g.k) ? 'Show this section' : 'Hide this section'}>{shut.has(g.k) ? '▸' : '▾'} {g.label} <span className="mu">({n})</span></button></h3>
             {/* the usual list, just this category's; one added here starts in it */}
-            {shut.has(g.k) ? null : <Crud k={g.k} filter={(r: any) => matches(r, g, name, list)} editable freeze
-              tableHide={g.cols ? (C[g.k]?.f || []).map((f) => f.n).filter((n) => !g.cols!.includes(n)) : undefined} defaults={{ ...g.defaults, [first]: name }} empty={`Nothing in ${name} yet: ＋ add one here and it’s filed under ${name}.`} />}
+            {shut.has(g.k) ? null : <Crud k={g.k} filter={(r: any) => inScope(r) && matches(r, g, name, list)} editable freeze
+              tableHide={g.cols ? (C[g.k]?.f || []).map((f) => f.n).filter((n) => !g.cols!.includes(n)) : undefined}
+              defaults={{ ...g.defaults, ...(scope ? { share: 'Work', biz: [scope] } : {}), [first]: name }}
+              empty={`Nothing in ${name} yet: ＋ add one here and it’s filed under ${name}.`} />}
           </section>
         );
       })}

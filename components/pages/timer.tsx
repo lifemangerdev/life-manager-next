@@ -1,6 +1,6 @@
 'use client';
-import { delegationLabel, timerDelegatable } from '@/lib/activityList';
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { activities, actLists, delegationLabel, norm, timerDelegatable, validActivityColor } from '@/lib/activityList';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useActivityFill } from '../activityFill';
 import { createPortal } from 'react-dom';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
@@ -8,7 +8,7 @@ import { useStore } from '@/lib/store';
 import { onDay } from '@/lib/schedDay';
 import { daysAgo, fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { Chips, Crud, Hint, SearchPick, setFieldValue } from '../Crud';
+import { Chips, Crud, Hint, PickField, SearchPick, setFieldValue, workPickOptions } from '../Crud';
 import { MeditationDndNudge } from '../MeditationDnd';
 import { chime } from '@/lib/countdown';
 import { isSilentMedRun } from '@/lib/medDnd';
@@ -105,7 +105,11 @@ const syncTodoFields = (form: HTMLFormElement, name: string, todos: any[], past:
   const todoSelect = form.elements.namedItem('todoId');
   const categorySelect = form.elements.namedItem('cat');
   // the subcategory box only shows once the category is Work, so it's set just after
-  const setWork = (v: string) => setTimeout(() => setSelect(form.elements.namedItem('work'), v), 60);
+  const setWork = (v: string) => setTimeout(() => {
+    const work = form.elements.namedItem('work');
+    if (work instanceof HTMLInputElement) setFieldValue(work, v);
+    else setSelect(work, v);
+  }, 60);
   const lastOf = (task: string) => past.find((r) => String(r.task || '').trim().toLowerCase() === task.trim().toLowerCase());
   const setSelect = (el: Element | RadioNodeList | null, value: string) => {
     if (!(el instanceof HTMLSelectElement) || el.value === value) return;
@@ -383,9 +387,16 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
   const areas = wcatValues(every);
   const cats = prodCatNames(every(PROD_CATS_KEY));
   // jobs, freelance clients and businesses a session can be logged against (Work tab); current jobs first
-  const jobs = every('wk').slice().sort((a: any, b: any) => Number(!!a.end) - Number(!!b.end));
-  const bizs = every('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status));
-  const gigs = every('frl').filter((x: any) => !['Completed', 'Cancelled'].includes(x.status));
+  const workOptions = useMemo(() => {
+    const jobs = every('wk').slice().sort((a: any, b: any) => Number(!!a.end) - Number(!!b.end));
+    const bizs = every('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status));
+    const gigs = every('frl').filter((x: any) => !['Completed', 'Cancelled'].includes(x.status));
+    return workPickOptions(every, [
+      ...jobs.map((j): [string, string] => [String(j.id), jobLabel(j)]),
+      ...bizs.map((b): [string, string] => [`biz:${b.id}`, `🏢 ${b.name}`]),
+      ...gigs.map((x): [string, string] => [`frl:${x.id}`, `🤝 ${x.client}${x.prof ? ` · ${x.prof}` : ''}`]),
+    ], 'wk');
+  }, [every]);
   const run = S[RUN_KEY];
   const [now, setNow] = useState(Date.now());
   const [focus, setFocus] = useState(false);
@@ -479,14 +490,9 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
                 <label>🏷️ Category<select name="cat" defaultValue={run.cat || ''}>{[...new Set([...(run.cat ? [run.cat] : []), ...cats])].map((c) => <option key={c} value={c}>{prodLabel(every(PROD_CATS_KEY), c)}</option>)}</select></label>
               )}
               <label>🔖 Tags<Chips f={TT_TAGS()} k="tt" hash initial={[].concat(run.tags || [])} /></label>
-              {(inWork || run.cat === 'Work' || run.work) && (jobs.length || bizs.length || gigs.length) ? (
+              {(inWork || run.cat === 'Work' || run.work) && workOptions.length ? (
                 <label>💼 Which business or job
-                  <select name="work" defaultValue={run.work || ''}>
-                    <option value="">—</option>
-                    {jobs.map((j: any) => <option key={j.id} value={String(j.id)}>{jobLabel(j)}</option>)}
-                    {bizs.map((b: any) => <option key={b.id} value={`biz:${b.id}`}>🏢 {b.name}</option>)}
-                    {gigs.map((x: any) => <option key={x.id} value={`frl:${x.id}`}>🤝 {x.client}{x.prof ? ` · ${x.prof}` : ''}</option>)}
-                  </select>
+                  <PickField name="work" label="Which business or job" initial={run.work || ''} opts={workOptions} none="—" showSelectedLogo />
                 </label>
               ) : null}
               {editErr ? <p role="alert" style={{ color: 'var(--rd)', margin: 0 }}>{editErr}</p> : null}
@@ -567,15 +573,10 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
       </label>
       {/* the job / business / client, only for Work time */}
       {/* 👤 not in Personal mode */}
-      {(inWork || (cat === 'Work' && scope !== 'life')) && (jobs.length || bizs.length || gigs.length) ? (
+      {(inWork || (cat === 'Work' && scope !== 'life')) && workOptions.length ? (
         <label style={{ flex: '1 1 160px' }}>
           💼 Which business or job
-          <select name="work" defaultValue="">
-            <option value="">—</option>
-            {jobs.map((j: any) => <option key={j.id} value={String(j.id)}>{jobLabel(j)}</option>)}
-            {bizs.map((b: any) => <option key={b.id} value={`biz:${b.id}`}>🏢 {b.name}</option>)}
-            {gigs.map((x: any) => <option key={x.id} value={`frl:${x.id}`}>🤝 {x.client}{x.prof ? ` · ${x.prof}` : ''}</option>)}
-          </select>
+          <PickField name="work" label="Which business or job" initial={''} opts={workOptions} none="—" showSelectedLogo />
         </label>
       ) : null}
       <button className="btn">▶ Start</button>
@@ -584,7 +585,7 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
 }
 
 /** Bars of minutes per key, largest first. */
-function TimeBars({ rows, title }: { rows: any[]; title?: string }) {
+function TimeBars({ rows, title, colors }: { rows: [string, number][]; title?: string; colors?: Record<string, string> }) {
   if (!rows.length) return <Empty>Nothing tracked in this period.</Empty>;
   const top = Math.max(...rows.map((r) => r[1]), 1), total = rows.reduce((a, r) => a + r[1], 0);
   return (
@@ -594,7 +595,7 @@ function TimeBars({ rows, title }: { rows: any[]; title?: string }) {
         return (
           <div className="hb-row" key={k} title={tip} tabIndex={0} aria-label={tip}>
             <span className="hb-l">{withIcon(k, title)}</span>
-            <span className="hb-track"><i style={{ width: `${(v / top) * 100}%` }} /></span>
+            <span className="hb-track"><i style={{ width: `${(v / top) * 100}%`, backgroundColor: colors?.[k] }} /></span>
             <span className="hb-v">{fmtDur(v)} <small className="mu">{Math.round((v / total) * 100)}%</small></span>
           </div>
         );
@@ -604,9 +605,9 @@ function TimeBars({ rows, title }: { rows: any[]; title?: string }) {
 }
 
 /** Minutes per key as bars or a pie, whichever the Analytics toggle is set to. */
-function TimeChart({ title, rows, mode }: { title: string; rows: [string, number][]; mode: 'pie' | 'bar' }) {
-  if (mode === 'pie') return rows.length ? <Pie title={title} mode="pie" fmt={fmtDur} data={Object.fromEntries(rows)} /> : <Card title={title}><Empty>Nothing tracked in this period.</Empty></Card>;
-  return <Card title={title}><TimeBars rows={rows} title={title} /></Card>;
+function TimeChart({ title, rows, mode, colors }: { title: string; rows: [string, number][]; mode: 'pie' | 'bar'; colors?: Record<string, string> }) {
+  if (mode === 'pie') return rows.length ? <Pie title={title} mode="pie" fmt={fmtDur} data={Object.fromEntries(rows)} colors={colors} /> : <Card title={title}><Empty>Nothing tracked in this period.</Empty></Card>;
+  return <Card title={title}><TimeBars rows={rows} title={title} colors={colors} /></Card>;
 }
 
 function TimeAnalytics() {
@@ -634,6 +635,11 @@ function TimeAnalytics() {
     rows.forEach((r: any) => { const k = key(r) || '—'; g[k] = (g[k] || 0) + minsOf(r); });
     return Object.entries(g).sort((a, b) => b[1] - a[1]);
   };
+  const tasks = group((r) => String(r.task || '').trim());
+  const activityColors = new Map(activities(actLists(list)).map((activity) => [activity.key, validActivityColor(activity.activityColor)]));
+  const taskColors = Object.fromEntries(tasks.map(([task]) => [
+    task, activityColors.get(norm(task)) || activityColors.get(norm(task.split(' › ').at(-1))),
+  ]).filter(([, color]) => color)) as Record<string, string>;
   const days = new Set(rows.map((r: any) => r.date)).size || 1;
   return (
     <>
@@ -658,7 +664,7 @@ function TimeAnalytics() {
           ? <TimeChart mode={chart} title="🧩 By business area" rows={group((r) => (r.wcat ? `${wcatIcon(list, r.wcat) ? wcatIcon(list, r.wcat) + ' ' : ''}${r.wcat}` : ''))} />
           : <TimeChart mode={chart} title="🧩 By category" rows={group((r) => (r.cat ? prodLabel(list(PROD_CATS_KEY), r.cat) : ''))} />}
         <TimeChart mode={chart} title="🤝 Delegatable vs non-delegatable — time" rows={group((r) => delegationLabel(timerDelegatable(r, list)))} />
-        <TimeChart mode={chart} title="📝 By task" rows={group((r) => String(r.task || '').trim())} />
+        <TimeChart mode={chart} title="📝 By task" rows={tasks} colors={taskColors} />
       </div>
     </>
   );

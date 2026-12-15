@@ -7,8 +7,9 @@ import { allRoutes, parseRoute, routePath } from '@/lib/slug';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const collection = 'activityAchievementLog';
-const entries: { id?: number; title: string; type: string; date: string; notes?: string }[] = [];
-const list = (key: string) => key === collection ? entries : [];
+const entries: { id?: number; title: string; type: string; date: string; notes?: string; goalId?: string }[] = [];
+let goals: any[] = [];
+const list = (key: string) => key === collection ? entries : key === 'goal' ? goals : [];
 const add = vi.fn((key, row) => { if (key === collection) entries.push(row); });
 
 vi.mock('@/lib/store', async (original) => ({
@@ -30,12 +31,12 @@ it('opens from Lists, saves an achievement, and finds it in app search', async (
   const root = createRoot(host);
   try {
     await act(async () => root.render(createElement(ActivityAchievementsLogger)));
-    expect(host.textContent).toContain('No activities or achievements logged yet.');
+    expect(host.textContent).toContain('No activities, failures, or achievements logged yet.');
     await act(async () => host.querySelector<HTMLButtonElement>('button.addbtn')!.click());
     const form = host.querySelector<HTMLFormElement>('.modal form')!;
     const title = form.elements.namedItem('title') as HTMLInputElement;
     const type = form.elements.namedItem('type') as HTMLSelectElement;
-    expect([...type.options].map(({ value }) => value)).toEqual(['Activity', 'Achievement']);
+    expect([...type.options].map(({ value }) => value)).toEqual(['Activity', 'Failure', 'Achievement']);
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(title, 'Finished the first draft');
       title.dispatchEvent(new Event('input', { bubbles: true }));
@@ -54,6 +55,39 @@ it('opens from Lists, saves an achievement, and finds it in app search', async (
     await act(async () => root.unmount());
     host.remove();
     entries.length = 0;
+  }
+});
+
+it('adds completed goals as achievements once, skipping todos and archived goals', async () => {
+  const { ActivityAchievementsLogger } = await import('@/components/pages/lists');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const previousGoals = goals;
+  goals = [
+    { id: 1, title: 'Finish the course', status: 'Completed', kind: 'Goal', why: 'Learn something new' },
+    { id: 2, title: 'Completed task', status: 'Completed', kind: 'Todo' },
+    { id: 3, title: 'Archived goal', status: 'Completed', kind: 'Goal', arch: true },
+  ];
+  try {
+    await act(async () => root.render(createElement(ActivityAchievementsLogger)));
+    const importButton = [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Add completed goals'))!;
+    expect(importButton.textContent).toContain('(1)');
+    await act(async () => importButton.click());
+    expect(add).toHaveBeenCalledWith(collection, expect.objectContaining({
+      title: 'Finish the course',
+      type: 'Achievement',
+      goalId: '1',
+      share: 'Personal',
+      notes: 'Learn something new',
+    }));
+    expect(entries).toHaveLength(1);
+    await act(async () => root.render(createElement(ActivityAchievementsLogger)));
+    expect([...host.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Add completed goals'))?.disabled).toBe(true);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    entries.length = 0;
+    goals = previousGoals;
   }
 });
 

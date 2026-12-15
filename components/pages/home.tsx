@@ -1,6 +1,6 @@
 'use client';
 import { useScope } from '@/lib/scope';
-import { ReactNode, createContext, useContext, useEffect, useState } from 'react';
+import { Fragment, ReactNode, createContext, useContext, useEffect, useState } from 'react';
 import { Scratchpad } from '../Scratchpad';
 export { Scratchpad } from '../Scratchpad';
 import { festivalOn, FIXED_DAYS, MOVING_FESTIVALS } from '@/lib/config';
@@ -107,47 +107,16 @@ function OnThisDay({ photos }: { photos: any[] | null }) {
 const OV_CELLS: [string, string][] = [['weather', '🌤️ Weather'], ['goals', '✅ Today’s tasks & goals'], ['sched', '📅 Today’s schedule'], ['habits', '🔁 Habit tracker'], ['diet', '🥗 Today’s diet plan'], ['workout', '🏋️ Today’s workout plan'], ['groom', '👕 Today’s grooming'], ['prob', '🧱 Active problems']];
 
 export function Home() {
-  const { S, list } = useStore();
-  const { photos: everyPhoto } = usePhotos();
-  // 👤 / 💼 the switch: On this day shows only that side's photos (one with nothing set is personal)
-  const pScope = useScope();
-  const photos = everyPhoto === null ? null : everyPhoto.filter((x: any) => { const side = x?.share === 'Both' ? 'both' : x?.share === 'Work' || ([] as any[]).concat(x?.biz ?? []).filter(Boolean).length ? 'work' : 'life'; return pScope === 'all' || side === 'both' || side === pScope; });
+  const { S } = useStore();
   const nav = useContext(NavCtx);
-  const t = today();
-  const dob = S.me && S.me.dob;
-  const lifeDay = dob ? Math.round((new Date(t).getTime() - new Date(dob).getTime()) / 864e5) : -1;
-  const dobDate = dob ? new Date(dob + 'T12:00') : null;
-  const todayDate = new Date(t + 'T12:00');
-  const lifeMonthsPassed = dobDate
-    ? Math.max(0, (todayDate.getFullYear() - dobDate.getFullYear()) * 12 + todayDate.getMonth() - dobDate.getMonth() - (todayDate.getDate() < dobDate.getDate() ? 1 : 0))
-    : 0;
-  // days left until the birthday that reaches the life expectancy set in Settings (whole and fractional years)
-  const lifeYrs = +(S.prof && S.prof.lifeExp) || 80;
-  const lifeEnd = dob ? new Date(dob + 'T12:00') : null;
-  if (lifeEnd) { lifeEnd.setFullYear(lifeEnd.getFullYear() + Math.floor(lifeYrs)); lifeEnd.setDate(lifeEnd.getDate() + Math.round((lifeYrs % 1) * 365.25)); }
-  const lifeLeft = lifeEnd ? Math.round((lifeEnd.getTime() - new Date(t + 'T12:00').getTime()) / 864e5) : 0;
-  // whole calendar months until then
-  const tD = new Date(t + 'T12:00');
-  const lifeMonths = lifeEnd ? (lifeEnd.getFullYear() - tD.getFullYear()) * 12 + lifeEnd.getMonth() - tD.getMonth() - (lifeEnd.getDate() < tD.getDate() ? 1 : 0) : 0;
-  const lifePct = lifeDay >= 0 && lifeDay + lifeLeft > 0 ? Math.min(100, (lifeDay / (lifeDay + lifeLeft)) * 100) : 0;
-  // either countdown can be folded to one line (remembered in this browser)
-  const [lifeFold, setLifeFold] = useState<{ passed?: boolean; left?: boolean }>({});
-  useEffect(() => { try { setLifeFold(JSON.parse(localStorage.getItem('lifemgr-life-fold') || '{}') || {}); } catch {} }, []);
-  // 🔢 numbers or 📊 a bar graph, for each card (remembered in this browser)
-  const [lifeView, setLifeView] = useState<{ passed?: 'bars'; left?: 'bars' }>({});
-  useEffect(() => { try { setLifeView(JSON.parse(localStorage.getItem('lifemgr-life-view') || '{}') || {}); } catch {} }, []);
-  const setView = (k: 'passed' | 'left', bars: boolean) => setLifeView((f) => { const n = { ...f, [k]: bars ? 'bars' : undefined }; try { localStorage.setItem('lifemgr-life-view', JSON.stringify(n)); } catch {} return n; });
-  const viewPick = (k: 'passed' | 'left') => <LifeViewPick bars={lifeView[k] === 'bars'} onPick={(b) => setView(k, b)} />;
-  const setFold = (k: 'passed' | 'left', v: boolean) => setLifeFold((f) => { const n = { ...f, [k]: v }; try { localStorage.setItem('lifemgr-life-fold', JSON.stringify(n)); } catch {} return n; });
   // ▾ each of today's panels folds to a one-line title (remembered in this browser); ⊟ Collapse all / ⊞ Expand all does them and the life cards at once
   const [ovFold, setOvFold] = useState<Record<string, boolean>>({});
   useEffect(() => { try { setOvFold(JSON.parse(localStorage.getItem('lifemgr-ov-fold') || '{}') || {}); } catch {} }, []);
   const saveOv = (n: Record<string, boolean>) => { try { localStorage.setItem('lifemgr-ov-fold', JSON.stringify(n)); } catch {} return n; };
   const foldOv = (k: string, v: boolean) => setOvFold((f) => saveOv({ ...f, [k]: v }));
-  const anyOpen = OV_CELLS.some(([k]) => !ovFold[k]) || !ovFold.day || (lifeDay >= 0 && (!lifeFold.passed || !lifeFold.left));
+  const anyOpen = OV_CELLS.some(([k]) => !ovFold[k]);
   const foldAllOv = (v: boolean) => {
-    setOvFold(saveOv(Object.fromEntries([...OV_CELLS.map(([k]) => k), 'day'].map((k) => [k, v]))));
-    setLifeFold(() => { const n = { passed: v, left: v }; try { localStorage.setItem('lifemgr-life-fold', JSON.stringify(n)); } catch {} return n; });
+    setOvFold(saveOv(Object.fromEntries(OV_CELLS.map(([k]) => [k, v]))));
   };
   const cell = (k: string, order: number, node: ReactNode, cls = '', onBody?: (e: React.MouseEvent) => void) => {
     const label = OV_CELLS.find(([x]) => x === k)![1];
@@ -191,79 +160,6 @@ export function Home() {
       </div>
     </div>
     <Running compact onOpen={() => nav('timer', 'x')} />
-    {/* 🌅 The day: which day of your life, the years left and 📸 On this day, folded together (remembered) */}
-    <section className="ov-day" aria-label="The day">
-    <button type="button" className="life life-min ov-day-h" aria-expanded={!ovFold.day} onClick={() => foldOv('day', !ovFold.day)} title={ovFold.day ? 'Show the day' : 'Hide the day'}>
-      🌅 <b>The day</b>{ovFold.day && lifeDay >= 0 ? <span className="mu"> · Day {lifeDay.toLocaleString('en-IN')} of your life</span> : null} <span className="life-tog" aria-hidden="true">{ovFold.day ? '▸' : '▾'}</span>
-    </button>
-    {ovFold.day ? null : <>
-    {lifeDay >= 0 ? (
-      <>
-      {lifeFold.passed ? (
-        <button type="button" className="life life-min" onClick={() => setFold('passed', false)} title="Show the details" aria-expanded={false}>
-          🌱 Day <b>{lifeDay.toLocaleString('en-IN')}</b> of your life <span className="life-tog" aria-hidden="true">▸</span>
-        </button>
-      ) : (
-      <div className="life">
-        <button type="button" className="life-tog life-x" onClick={() => setFold('passed', true)} title="Make this smaller" aria-label="Collapse" aria-expanded>▾</button>
-        <div className="lifen">
-          <div><i className="lic" aria-hidden="true">🌱</i><span>Today is day</span><b>{lifeDay.toLocaleString('en-IN')}</b><span>of your life</span></div>
-        </div>
-        {viewPick('passed')}
-        {lifeView.passed === 'bars' ? <LifeDecades age={lifeDay / 365.25} years={lifeYrs} /> : (
-        <div className="lifen" style={{ paddingTop: 8, borderTop: '1px solid var(--bd)' }}>
-          <div><b style={{ fontSize: 19 }}>{lifeMonthsPassed.toLocaleString('en-IN')}</b><span>months passed</span></div>
-          <div><b style={{ fontSize: 19 }}>{Math.floor(lifeMonthsPassed / 12).toLocaleString('en-IN')}</b><span>years passed</span></div>
-          <div><b style={{ fontSize: 19 }}>{Math.floor(lifeMonthsPassed / 3).toLocaleString('en-IN')}</b><span>quarters passed</span></div>
-          <div><b style={{ fontSize: 19 }}>{Math.floor(Math.max(0, lifeDay) / 7).toLocaleString('en-IN')}</b><span>weeks passed</span></div>
-        </div>
-        )}
-        {/* from the moment of birth: the date, at the birth time in Profile if there is one */}
-        <LifeSince start={new Date(`${dob}T${/^\d{2}:\d{2}/.test(S.me?.btime || '') ? S.me.btime.slice(0, 5) : '00:00'}`).getTime()} />
-      </div>
-      )}
-      {lifeFold.left ? (
-        <button type="button" className="life life-min" onClick={() => setFold('left', false)} title="Show the details" aria-expanded={false}>
-          ⏳ {lifeLeft > 0 ? <><b>{(lifeLeft / 365.25).toFixed(1)}</b> years left · {lifePct.toFixed(1)}% lived</> : <>Past your expected {lifeYrs} years</>} <span className="life-tog" aria-hidden="true">▸</span>
-        </button>
-      ) : (
-      <div className="life">
-        <button type="button" className="life-tog life-x" onClick={() => setFold('left', true)} title="Make this smaller" aria-label="Collapse" aria-expanded>▾</button>
-        <div className="gr">⏳ Based on a life expectancy of {lifeYrs} years</div>
-        {lifeLeft > 0 ? (
-          <>
-            {viewPick('left')}
-            {lifeView.left === 'bars' ? <LifeUnitBars rows={[
-              ['☀️ Days', Math.max(0, lifeDay), lifeLeft],
-              ['📆 Weeks', Math.floor(Math.max(0, lifeDay) / 7), Math.floor(lifeLeft / 7)],
-              ['🌙 Months', lifeMonthsPassed, lifeMonths],
-              ['🗓️ Quarters', Math.floor(lifeMonthsPassed / 3), Math.floor(lifeMonths / 3)],
-              ['🎂 Years', Math.round((Math.max(0, lifeDay) / 365.25) * 10) / 10, Math.round((lifeLeft / 365.25) * 10) / 10],
-            ]} /> : (
-            <div className="lifen">
-              <div><i className="lic" aria-hidden="true">☀️</i><b>{lifeLeft.toLocaleString('en-IN')}</b><span>days left</span></div>
-              <div><i className="lic" aria-hidden="true">📆</i><b>{Math.floor(lifeLeft / 7).toLocaleString('en-IN')}</b><span>weeks left</span></div>
-              <div><i className="lic" aria-hidden="true">🌙</i><b>{lifeMonths.toLocaleString('en-IN')}</b><span>months left</span></div>
-              <div><i className="lic" aria-hidden="true">🗓️</i><b>{Math.floor(lifeMonths / 3).toLocaleString('en-IN')}</b><span>quarters left</span></div>
-              <div><i className="lic" aria-hidden="true">🎂</i><b>{(lifeLeft / 365.25).toFixed(1)}</b><span>years left</span></div>
-            </div>
-            )}
-            {lifeEnd ? <LifeClock end={lifeEnd.getTime()} /> : null}
-            <div className="bar"><i style={{ width: lifePct + '%' }} /></div>
-            <small className="mu">{lifePct.toFixed(1)}% of an expected {lifeYrs}-year life lived · <button className="lk" onClick={() => nav('set', 'x')}>Change life expectancy</button></small>
-          </>
-        ) : (
-          <small className="mu">🎉 You’ve passed your expected {lifeYrs} years — every day is a bonus. <button className="lk" onClick={() => nav('set', 'x')}>Change life expectancy</button></small>
-        )}
-      </div>
-      )}
-      </>
-    ) : (
-      <button className="mu" style={{ display: 'block', marginBottom: 14, background: 'none', border: 0, padding: 0, font: 'inherit', cursor: 'pointer', textAlign: 'left' }} onClick={() => nav('profile', 'x')}>🌱 Add your date of birth in Profile to see which day of your life today is</button>
-    )}
-    <OnThisDay photos={photos} />
-    </>}
-    </section>
     {/* 🌟 your vision and mission statement (written in Goals) */}
     {S.mission?.vision || S.mission?.mission ? (
       <button type="button" className="card stmt show hstmt" onClick={() => nav('goals', 'x')} title="Open Goals">
@@ -277,13 +173,129 @@ export function Home() {
   );
 }
 
+export function LifeLeftComing() {
+  const { S } = useStore();
+  const { photos: everyPhoto } = usePhotos();
+  const scope = useScope();
+  const photos = everyPhoto === null ? null : everyPhoto.filter((photo: any) => {
+    const side = photo?.share === 'Both' ? 'both' : photo?.share === 'Work' || ([] as any[]).concat(photo?.biz ?? []).filter(Boolean).length ? 'work' : 'life';
+    return scope === 'all' || side === 'both' || side === scope;
+  });
+  const nav = useContext(NavCtx);
+  const t = today();
+  const dob = S.me?.dob;
+  const lifeDay = dob ? Math.round((new Date(t).getTime() - new Date(dob).getTime()) / 864e5) : -1;
+  const dobDate = dob ? new Date(dob + 'T12:00') : null;
+  const todayDate = new Date(t + 'T12:00');
+  const lifeMonthsPassed = dobDate
+    ? Math.max(0, (todayDate.getFullYear() - dobDate.getFullYear()) * 12 + todayDate.getMonth() - dobDate.getMonth() - (todayDate.getDate() < dobDate.getDate() ? 1 : 0))
+    : 0;
+  const lifeYrs = +(S.prof?.lifeExp) || 80;
+  const lifeEnd = dob ? new Date(dob + 'T12:00') : null;
+  if (lifeEnd) { lifeEnd.setFullYear(lifeEnd.getFullYear() + Math.floor(lifeYrs)); lifeEnd.setDate(lifeEnd.getDate() + Math.round((lifeYrs % 1) * 365.25)); }
+  const lifeLeft = lifeEnd ? Math.round((lifeEnd.getTime() - new Date(t + 'T12:00').getTime()) / 864e5) : 0;
+  const tD = new Date(t + 'T12:00');
+  const lifeMonths = lifeEnd ? (lifeEnd.getFullYear() - tD.getFullYear()) * 12 + lifeEnd.getMonth() - tD.getMonth() - (lifeEnd.getDate() < tD.getDate() ? 1 : 0) : 0;
+  const lifePct = lifeDay >= 0 && lifeDay + lifeLeft > 0 ? Math.min(100, (lifeDay / (lifeDay + lifeLeft)) * 100) : 0;
+  const [lifeFold, setLifeFold] = useState<{ passed?: boolean; left?: boolean }>({});
+  useEffect(() => { try { setLifeFold(JSON.parse(localStorage.getItem('lifemgr-life-fold') || '{}') || {}); } catch {} }, []);
+  const [lifeView, setLifeView] = useState<{ passed?: 'bars' | 'weeks'; left?: 'bars' }>({});
+  useEffect(() => { try { setLifeView(JSON.parse(localStorage.getItem('lifemgr-life-view') || '{}') || {}); } catch {} }, []);
+  const setView = (key: 'passed' | 'left', view: 'numbers' | 'bars' | 'weeks') => setLifeView((current) => {
+    const next = { ...current, [key]: view === 'numbers' ? undefined : view };
+    try { localStorage.setItem('lifemgr-life-view', JSON.stringify(next)); } catch {}
+    return next;
+  });
+  const viewPick = (key: 'passed' | 'left') => <LifeViewPick view={lifeView[key] || 'numbers'} showWeeks={key === 'passed'} onPick={(view) => setView(key, view)} />;
+  const setFold = (key: 'passed' | 'left', folded: boolean) => setLifeFold((current) => {
+    const next = { ...current, [key]: folded };
+    try { localStorage.setItem('lifemgr-life-fold', JSON.stringify(next)); } catch {}
+    return next;
+  });
+
+  return (
+    <section className="ov-day" aria-label="Life left and coming">
+      <h2>🌅 Life left &amp; coming</h2>
+      {lifeDay >= 0 ? (
+        <>
+          {lifeFold.passed ? (
+            <button type="button" className="life life-min" onClick={() => setFold('passed', false)} title="Show the details" aria-expanded={false}>
+              🌱 Day <b>{lifeDay.toLocaleString('en-IN')}</b> of your life <span className="life-tog" aria-hidden="true">▸</span>
+            </button>
+          ) : (
+            <div className="life">
+              <button type="button" className="life-tog life-x" onClick={() => setFold('passed', true)} title="Make this smaller" aria-label="Collapse" aria-expanded>▾</button>
+              <div className="lifen">
+                <div><i className="lic" aria-hidden="true">🌱</i><span>Today is day</span><b>{lifeDay.toLocaleString('en-IN')}</b><span>of your life</span></div>
+              </div>
+              {viewPick('passed')}
+              {lifeView.passed === 'weeks' ? <LifeWeeksGrid years={lifeYrs} weeksLived={Math.floor(Math.max(0, lifeDay) / 7)} />
+                : lifeView.passed === 'bars' ? <LifeDecades age={lifeDay / 365.25} years={lifeYrs} /> : (
+                <div className="lifen" style={{ paddingTop: 8, borderTop: '1px solid var(--bd)' }}>
+                  <div><b style={{ fontSize: 19 }}>{lifeMonthsPassed.toLocaleString('en-IN')}</b><span>months passed</span></div>
+                  <div><b style={{ fontSize: 19 }}>{Math.floor(lifeMonthsPassed / 12).toLocaleString('en-IN')}</b><span>years passed</span></div>
+                  <div><b style={{ fontSize: 19 }}>{Math.floor(lifeMonthsPassed / 3).toLocaleString('en-IN')}</b><span>quarters passed</span></div>
+                  <div><b style={{ fontSize: 19 }}>{Math.floor(Math.max(0, lifeDay) / 7).toLocaleString('en-IN')}</b><span>weeks passed</span></div>
+                </div>
+              )}
+              <LifeSince start={new Date(`${dob}T${/^\d{2}:\d{2}/.test(S.me?.btime || '') ? S.me.btime.slice(0, 5) : '00:00'}`).getTime()} />
+            </div>
+          )}
+          {lifeFold.left ? (
+            <button type="button" className="life life-min" onClick={() => setFold('left', false)} title="Show the details" aria-expanded={false}>
+              ⏳ {lifeLeft > 0 ? <><b>{(lifeLeft / 365.25).toFixed(1)}</b> years left · {lifePct.toFixed(1)}% lived</> : <>Past your expected {lifeYrs} years</>} <span className="life-tog" aria-hidden="true">▸</span>
+            </button>
+          ) : (
+            <div className="life">
+              <button type="button" className="life-tog life-x" onClick={() => setFold('left', true)} title="Make this smaller" aria-label="Collapse" aria-expanded>▾</button>
+              <div className="gr">⏳ Based on a life expectancy of {lifeYrs} years</div>
+              {lifeLeft > 0 ? (
+                <>
+                  {viewPick('left')}
+                  {lifeView.left === 'bars' ? <LifeUnitBars rows={[
+                    ['☀️ Days', Math.max(0, lifeDay), lifeLeft],
+                    ['📆 Weeks', Math.floor(Math.max(0, lifeDay) / 7), Math.floor(lifeLeft / 7)],
+                    ['🌙 Months', lifeMonthsPassed, lifeMonths],
+                    ['🗓️ Quarters', Math.floor(lifeMonthsPassed / 3), Math.floor(lifeMonths / 3)],
+                    ['🎂 Years', Math.round((Math.max(0, lifeDay) / 365.25) * 10) / 10, Math.round((lifeLeft / 365.25) * 10) / 10],
+                  ]} /> : (
+                    <div className="lifen">
+                      <div><i className="lic" aria-hidden="true">☀️</i><b>{lifeLeft.toLocaleString('en-IN')}</b><span>days left</span></div>
+                      <div><i className="lic" aria-hidden="true">📆</i><b>{Math.floor(lifeLeft / 7).toLocaleString('en-IN')}</b><span>weeks left</span></div>
+                      <div><i className="lic" aria-hidden="true">🌙</i><b>{lifeMonths.toLocaleString('en-IN')}</b><span>months left</span></div>
+                      <div><i className="lic" aria-hidden="true">🗓️</i><b>{Math.floor(lifeMonths / 3).toLocaleString('en-IN')}</b><span>quarters left</span></div>
+                      <div><i className="lic" aria-hidden="true">🎂</i><b>{(lifeLeft / 365.25).toFixed(1)}</b><span>years left</span></div>
+                    </div>
+                  )}
+                  {lifeEnd ? <LifeClock end={lifeEnd.getTime()} /> : null}
+                  <div className="bar"><i style={{ width: lifePct + '%' }} /></div>
+                  <small className="mu">{lifePct.toFixed(1)}% of an expected {lifeYrs}-year life lived · <button className="lk" onClick={() => nav('set', 'x')}>Change life expectancy</button></small>
+                </>
+              ) : (
+                <small className="mu">🎉 You’ve passed your expected {lifeYrs} years — every day is a bonus. <button className="lk" onClick={() => nav('set', 'x')}>Change life expectancy</button></small>
+              )}
+            </div>
+          )}
+        </>
+      ) : (
+        <button className="mu" style={{ display: 'block', marginBottom: 14, background: 'none', border: 0, padding: 0, font: 'inherit', cursor: 'pointer', textAlign: 'left' }} onClick={() => nav('profile', 'x')}>🌱 Add your date of birth in Profile to see which day of your life today is</button>
+      )}
+      <OnThisDay photos={photos} />
+    </section>
+  );
+}
+
 /** Hours, minutes and seconds since `start` (birth), counting up every second while the page is open. */
-/** 🔢 Numbers / 📊 Bar graph, for a life card. */
-function LifeViewPick({ bars, onPick }: { bars: boolean; onPick: (bars: boolean) => void }) {
+/** 🔢 Numbers, 📊 bar graph or 🗓️ week grid for a life card. */
+function LifeViewPick({ view, showWeeks, onPick }: {
+  view: 'numbers' | 'bars' | 'weeks'; showWeeks: boolean;
+  onPick: (view: 'numbers' | 'bars' | 'weeks') => void;
+}) {
   return (
     <div className="life-view" role="group" aria-label="Show as">
-      <button type="button" aria-pressed={!bars} onClick={() => onPick(false)}>🔢 Numbers</button>
-      <button type="button" aria-pressed={bars} onClick={() => onPick(true)}>📊 Bar graph</button>
+      <button type="button" aria-pressed={view === 'numbers'} onClick={() => onPick('numbers')}>🔢 Numbers</button>
+      <button type="button" aria-pressed={view === 'bars'} onClick={() => onPick('bars')}>📊 Bar graph</button>
+      {showWeeks ? <button type="button" aria-pressed={view === 'weeks'} onClick={() => onPick('weeks')}>🗓️ Life in weeks</button> : null}
     </div>
   );
 }
@@ -329,6 +341,49 @@ export function LifeUnitBars({ rows }: { rows: [string, number, number][] }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+export function LifeWeeksGrid({ years, weeksLived }: { years: number; weeksLived: number }) {
+  const totalWeeks = Math.ceil(Math.max(0, years) * 52);
+  const completed = Math.min(totalWeeks, Math.max(0, Math.floor(weeksLived)));
+  const yearRows = Math.ceil(totalWeeks / 52);
+  return (
+    <div className="life-weeks-wrap">
+      <div className="life-weeks-legend" aria-hidden="true">
+        <span><i className="life-week lived" /> Lived</span>
+        <span><i className="life-week current" /> This week</span>
+        <span><i className="life-week" /> Ahead</span>
+      </div>
+      <div className="life-weeks" role="img"
+        aria-label={`Life in weeks: ${completed.toLocaleString('en-IN')} completed weeks out of ${totalWeeks.toLocaleString('en-IN')}, based on ${years} years.`}>
+        <div className="life-weeks-axis" aria-hidden="true">
+          {Array.from({ length: yearRows }, (_, year) => (
+            <Fragment key={year}>
+              <span>{year % 5 === 0 ? year : ''}</span>
+              {(year + 1) % 5 === 0 && year + 1 < yearRows ? <i className="life-weeks-gap" /> : null}
+            </Fragment>
+          ))}
+        </div>
+        <div className="life-weeks-grid" aria-hidden="true">
+          {Array.from({ length: yearRows }, (_, year) => (
+            <Fragment key={year}>
+              <div className="life-weeks-year">
+                {Array.from({ length: Math.min(52, totalWeeks - year * 52) }, (_, column) => {
+                  const week = year * 52 + column;
+                  const lived = week < completed;
+                  const current = week === completed && completed < totalWeeks;
+                  return <i key={week} className={'life-week' + (lived ? ' lived' : current ? ' current' : '')}
+                    title={`Week ${week + 1}: ${lived ? 'completed' : current ? 'in progress' : 'ahead'}`} />;
+                })}
+              </div>
+              {(year + 1) % 5 === 0 && year + 1 < yearRows ? <div className="life-weeks-gap" /> : null}
+            </Fragment>
+          ))}
+        </div>
+      </div>
+      <small className="mu">{completed.toLocaleString('en-IN')} weeks completed · {Math.max(0, totalWeeks - completed).toLocaleString('en-IN')} weeks remaining</small>
     </div>
   );
 }

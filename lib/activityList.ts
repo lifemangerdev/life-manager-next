@@ -4,7 +4,7 @@
  */
 import { DAYS } from './util';
 
-export const SCHED_KEYS = ['sch', 'schi', 'scho', 'scha', 'schs', 'schos'] as const;
+export const SCHED_KEYS = ['sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn'] as const;
 export const ACTIVITY_SCHEDULE_KEYS = [...SCHED_KEYS, 'workScheduleActivity'] as const;
 export const REMOVED_ACTIVITY_KEYS = 'activityListRemoved';
 export const ACTIVITY_REPEATS = ['Once', 'Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
@@ -16,7 +16,7 @@ export type Lists = Partial<Record<SchedKey | 'hab' | 'act' | 'sk', any[]>>;
 const ACTIVITY_LIST_KEYS = [...ACTIVITY_SCHEDULE_KEYS, 'hab', 'act', 'sk'] as const;
 export const actLists = (list: (k: string) => any[]): Lists => Object.fromEntries(ACTIVITY_LIST_KEYS.map((k) => [k, list(k)]));
 export type Use = { k: SchedKey | 'hab' | 'act' | 'sk'; id: any; where: string; main: boolean };
-type Details = { share?: string; biz?: string[]; plc?: string[]; deleg?: string[]; using?: string[]; why?: string; notesHtml?: string; notesTemplate?: string };
+type Details = { activityColor?: string; share?: string; biz?: string[]; plc?: string[]; deleg?: string[]; using?: string[]; why?: string; notesHtml?: string; notesTemplate?: string };
 export type Activity = Details & { key: string; name: string; photo: any; mins: number | null; notes: string; delegatable: boolean; uses: Use[]; cat?: string; repeat?: ActivityRepeat; inheritedRepeat?: ActivityRepeat };
 /** Optional fields left undefined keep each use's own value. */
 export type Change = Details & { name?: string; mins?: number | null; photo?: any; notes?: string; delegatable?: boolean; cat?: string; repeat?: ActivityRepeat };
@@ -70,8 +70,9 @@ export function activityRepeatTargets(lists: Lists, key: string, repeat: Activit
   );
 }
 
-export function activityDetailChanges({ share, biz, plc, deleg, using, why, notesHtml, notesTemplate }: Details) {
+export function activityDetailChanges({ activityColor, share, biz, plc, deleg, using, why, notesHtml, notesTemplate }: Details) {
   return {
+    ...(activityColor !== undefined ? { activityColor: validActivityColor(activityColor) } : {}),
     ...(share !== undefined ? { share } : {}),
     ...(biz !== undefined ? { biz } : {}),
     ...(plc !== undefined ? { plc } : {}),
@@ -82,6 +83,8 @@ export function activityDetailChanges({ share, biz, plc, deleg, using, why, note
     ...(notesTemplate !== undefined ? { notesTemplate } : {}),
   };
 }
+
+export const validActivityColor = (value: unknown): string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : '';
 
 export const norm = (s: any) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -110,7 +113,7 @@ const num = (v: any) => (v === '' || v == null || Number.isNaN(+v) || +v <= 0 ? 
 const toM = (t: any) => { const [h, m] = String(t || '').split(':').map(Number); return Number.isNaN(h) ? -1 : h * 60 + (m || 0); };
 /** A main activity's length: its minimum duration, else start to end. */
 const span = (r: any) => num(r.minDur) ?? (r.from && r.to && toM(r.from) >= 0 && toM(r.to) >= 0 ? ((toM(r.to) - toM(r.from) + 1440) % 1440) || null : null);
-const LABEL = { sch: ['🗓️', 'Current schedule'], schi: ['✨', 'Ideal schedule (early morning)'], scho: ['🦉', 'Ideal schedule (night owl)'], scha: ['🤝', 'Ideal schedule (assisted)'], schs: ['💪', 'Ideal schedule (self-dependent)'], schos: ['🌙', 'Ideal schedule (night owl) (self-dependent)'], workScheduleActivity: ['💼', 'Work schedule'], hab: ['🎯', 'Habit'] } as const;
+const LABEL = { sch: ['🗓️', 'Current schedule'], schi: ['✨', 'Ideal schedule (early morning)'], scho: ['🦉', 'Ideal schedule (night owl)'], scha: ['🤝', 'Ideal schedule (assisted)'], schs: ['💪', 'Ideal schedule (self-dependent)'], schos: ['🌙', 'Ideal schedule (night owl) (self-dependent)'], schsn: ['🌙', 'Ideal schedule (night shift) (self-dependent)'], workScheduleActivity: ['💼', 'Work schedule'], hab: ['🎯', 'Habit'] } as const;
 
 /** Every activity, sub-activity, habit and sub-habit, once each (by name), A–Z. */
 export function activities(lists: Lists): Activity[] {
@@ -121,6 +124,9 @@ export function activities(lists: Lists): Activity[] {
     if (!key) return;
     const a: Activity = by.get(key) || { key, name: String(name).trim(), photo: null, mins: null, notes: '', delegatable: false, uses: [] };
     if (details.delegatable) a.delegatable = true;
+    if (typeof details.activityColor === 'string' && (a.activityColor === undefined || use.k === 'act')) {
+      a.activityColor = validActivityColor(details.activityColor);
+    }
     if (!a.photo && photo) a.photo = photo;
     if (!a.why && String(details.why ?? '').trim()) a.why = String(details.why).trim();
     if (!a.notes && String(notes ?? '').trim()) a.notes = String(notes).trim();

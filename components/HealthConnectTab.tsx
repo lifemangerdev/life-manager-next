@@ -4,6 +4,7 @@ import { useStore } from '@/lib/store';
 import { stepsByDay } from '@/lib/healthConnect';
 import { fmtDate, ld, today } from '@/lib/util';
 import { Card, Empty, Pie, Stat, Stats, useChartMode, ChartModeToggle } from './ui';
+import { AnalyticsOrderSurface } from './AnalyticsOrder';
 import { Crud, Hint } from './Crud';
 import { hcAvailability, hcConnect, hcNative, hcOn, hcOpenSettings, hcSync, useHcStatus } from './HealthSync';
 
@@ -74,6 +75,7 @@ export function HealthConnectTab() {
     <>
       <HealthConnectCard />
       {latest || Object.keys(stepWeek).length ? (
+        <AnalyticsOrderSurface id="health-connect-week">
         <>
           <Stats>
             <Stat l="👟 Steps today" v={steps[t] ? n(steps[t]) : '—'} />
@@ -88,10 +90,13 @@ export function HealthConnectTab() {
             </> : null}
           </Stats>
           <div className="lbar" style={{ justifyContent: 'flex-end', margin: '10px 0' }}><ChartModeToggle mode={mode} setMode={setMode} /></div>
-          {Object.keys(stepWeek).length ? <Pie title="👟 Steps (last 7 days)" mode={mode} data={stepWeek} fmt={n} /> : null}
-          {Object.keys(calWeek).length ? <Pie title="🔥 Active calories (last 7 days)" mode={mode} data={calWeek} fmt={(v) => `${n(v)} kcal`} /> : null}
-          {Object.keys(exWeek).length ? <Pie title="🏃 Exercise minutes (last 7 days)" mode={mode} data={exWeek} fmt={(v) => `${v} min`} /> : null}
+          <div className="an-grid">
+            {Object.keys(stepWeek).length ? <Pie title="👟 Steps (last 7 days)" mode={mode} data={stepWeek} fmt={n} /> : null}
+            {Object.keys(calWeek).length ? <Pie title="🔥 Active calories (last 7 days)" mode={mode} data={calWeek} fmt={(v) => `${n(v)} kcal`} /> : null}
+            {Object.keys(exWeek).length ? <Pie title="🏃 Exercise minutes (last 7 days)" mode={mode} data={exWeek} fmt={(v) => `${v} min`} /> : null}
+          </div>
         </>
+        </AnalyticsOrderSurface>
       ) : on ? <Empty>Nothing read yet: 🔄 Sync now.</Empty> : null}
       <h3>🩺 Daily health</h3>
       <Crud k="hday" editable confirmDelete="day" addLabel="Add a day" defaults={{ date: today() }} empty="No days yet: they fill in from Health Connect, or ＋ add one yourself." />

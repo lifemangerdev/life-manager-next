@@ -42,6 +42,7 @@ export const INNER_TABS: [string, string, string, string][] = [
   ['org', 'x', 'Vendors', 'vendors'],
   ['org', 'x', 'Leads', 'leads'],
   ['org', 'x', 'Customers', 'customers'],
+  ['mkt', 'x', 'Overview', 'overview'],
   ['mkt', 'x', 'Campaigns', 'campaigns'],
   ['mkt', 'x', 'Channels', 'channels'],
   ['mkt', 'x', 'Touchpoints', 'touchpoints'],

@@ -1,6 +1,7 @@
 'use client';
 
 import { type DragEvent, type FormEvent, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { captureAccount } from '@/lib/accountSession';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { AttImg } from '../Crud';
@@ -23,6 +24,7 @@ type BoardCard = {
   placement?: Placement;
 };
 type LocatedCard = BoardCard & { placement: Placement };
+type Pan = { pointerId: number; x: number; y: number; left: number; top: number };
 type Gesture = { cardId: number; pointerId: number; mode: 'move' | 'resize'; x: number; y: number; start: Placement };
 
 const gridPlacement = (index: number): Placement => ({
@@ -62,6 +64,10 @@ export function VisionBoard({ owner }: { owner: string }) {
   const [removePhoto, setRemovePhoto] = useState(false);
   const [pastedPhoto, setPastedPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<{ id: number; placement: Placement } | null>(null);
+  const [hand, setHand] = useState(false);
+  const [panning, setPanning] = useState(false);
+  const pan = useRef<Pan | null>(null);
+  const viewport = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
   const gesture = useRef<Gesture | null>(null);
   const canvas = useRef<HTMLDivElement>(null);
@@ -204,6 +210,63 @@ export function VisionBoard({ owner }: { owner: string }) {
     onLostPointerCapture: (event: PointerEvent<HTMLButtonElement>) => endGesture(event, false),
     onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => keyboardMove(event, card, mode),
   });
+  const startPan = (event: PointerEvent<HTMLDivElement>) => {
+    const view = viewport.current;
+    if (!hand || !view || pan.current || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pan.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, left: view.scrollLeft, top: view.scrollTop };
+    setPanning(true);
+  };
+  const movePan = (event: PointerEvent<HTMLDivElement>) => {
+    const active = pan.current;
+    const view = viewport.current;
+    if (!active || active.pointerId !== event.pointerId || !view) return;
+    view.scrollLeft = active.left + active.x - event.clientX;
+    view.scrollTop = active.top + active.y - event.clientY;
+  };
+  const endPan = (event: PointerEvent<HTMLDivElement>) => {
+    if (pan.current?.pointerId !== event.pointerId) return;
+    pan.current = null;
+    setPanning(false);
+  };
+  const [fullPage, setFullPage] = useState(false);
+  useEffect(() => {
+    if (!fullPage) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const exit = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) setFullPage(false);
+    };
+    window.addEventListener('keydown', exit);
+    return () => {
+      window.removeEventListener('keydown', exit);
+      document.body.style.overflow = overflow;
+    };
+  }, [fullPage]);
+
+  const boardKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+    const view = viewport.current;
+    if (!hand || !view || event.target !== event.currentTarget) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      const active = pan.current;
+      pan.current = null;
+      if (active && event.currentTarget.hasPointerCapture(active.pointerId)) event.currentTarget.releasePointerCapture(active.pointerId);
+      setPanning(false);
+      setHand(false);
+      return;
+    }
+    const direction: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const delta = direction[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    const step = event.shiftKey ? 160 : 40;
+    view.scrollLeft += delta[0] * step;
+    view.scrollTop += delta[1] * step;
+  };
   const download = async (format: 'png' | 'pdf') => {
     if (!canvas.current || !cards.length || busy.current || preview) return;
     const account = captureAccount();
@@ -241,11 +304,19 @@ export function VisionBoard({ owner }: { owner: string }) {
   const width = Math.max(740, ...shown.map(({ placement }) => placement.x + placement.width + 80));
   const height = Math.max(440, ...shown.map(({ placement }) => placement.y + Math.max(ROW_HEIGHT, placement.width * .75 + 170)));
 
-  return (
-    <section ref={board} className="vision-board" aria-label="Vision board">
+  const content = (
+    <section ref={board} className={fullPage ? "vision-board vision-board-full" : "vision-board"} aria-label="Vision board">
       <div className="vision-board-heading">
         <h3>🖼️ Vision board</h3>
         <div className="vision-board-actions">
+          <button type="button" className="fclear" onClick={() => setFullPage(!fullPage)}>
+            {fullPage ? '🗗 Exit full page' : '⛶ Full page'}
+          </button>
+          <button type="button" className="fclear vision-board-hand" aria-pressed={hand} title="Drag the canvas to pan, or use the arrow keys while the canvas is focused"
+            onClick={() => {
+              setHand(!hand);
+              if (!hand) canvas.current?.focus({ preventScroll: true });
+            }}>✋ Hand tool</button>
           {cards.length ? <>
             <button type="button" className="fclear" disabled={saving || !!exporting || !!preview} onClick={() => void download('png')}>Download photo</button>
             <button type="button" className="fclear" disabled={saving || !!exporting || !!preview} onClick={() => void download('pdf')}>Download PDF</button>
@@ -258,6 +329,7 @@ export function VisionBoard({ owner }: { owner: string }) {
           <label>Title<input name="title" required defaultValue={current?.title} /></label>
           <label>Notes<textarea name="notes" rows={3} defaultValue={current?.notes} /></label>
           <label>{current?.photo ? 'Replace image' : 'Image'}<input name="photo" type="file" accept="image/*" onChange={() => setPastedPhoto(null)} /></label>
+          <span className="mu">Choose or paste a photo while editing this card.</span>
           {pastedPhoto && <span className="mu">Pasted image ready to save</span>}
           {current?.photo && (
             <label className="vision-board-remove"><input type="checkbox" checked={removePhoto} onChange={(event) => setRemovePhoto(event.target.checked)} /> Remove current image</label>
@@ -274,23 +346,35 @@ export function VisionBoard({ owner }: { owner: string }) {
           </div>
         </form>
       )}
-      {!readOnly && <p className="mu vision-board-help">Paste or drop photos onto the canvas. Drag a card’s move handle to place it anywhere, or drag its corner to resize it.</p>}
+      {!readOnly && <p className="mu vision-board-help">Paste or drop photos onto the canvas to create cards. Edit a card to paste or choose its photo. Drag a card’s move handle to place it anywhere, or drag its corner to resize it.</p>}
       {saving && !editing && <p role="status">Adding photos…</p>}
       {exporting && <p role="status">Preparing {exporting === 'png' ? 'photo' : 'PDF'}…</p>}
       {error && <p role="alert">{error}</p>}
-      <div className="vision-board-viewport">
-        <div ref={canvas} className="vision-board-canvas" role="region" aria-label="Vision board canvas" tabIndex={0}
+      <div ref={viewport} className="vision-board-viewport">
+        <div ref={canvas} className={`vision-board-canvas${hand ? ' hand' : ''}${panning ? ' panning' : ''}`} role="region" aria-label="Vision board canvas" tabIndex={0}
           style={{ minWidth: width, minHeight: height }}
+          onPointerDownCapture={startPan}
+          onPointerMove={movePan}
+          onPointerUp={endPan}
+          onPointerCancel={endPan}
+          onLostPointerCapture={endPan}
+          onKeyDown={boardKeys}
+          onClickCapture={(event) => { if (hand && event.detail > 0) event.stopPropagation(); }}
           onClick={(event) => { if (event.target === event.currentTarget) canvas.current?.focus(); }}
+          onDragStart={(event) => { if (hand) event.preventDefault(); }}
           onDragOver={(event) => { if (!readOnly && event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
           onDrop={dropPhotos}>
           {!shown.length && readOnly && <p className="mu vision-board-empty">No cards yet.</p>}
           {shown.map((card) => (
             <article className={`card vision-board-card${preview?.id === card.id ? ' moving' : ''}`} key={card.id}
               style={{ left: card.placement.x, top: card.placement.y, width: card.placement.width }}>
-              {!readOnly && <div className="vision-board-card-tools">
-                <button type="button" className="x vision-board-move" aria-label={`Move ${card.title}`} title="Drag to move or use the arrow keys" {...handle(card, 'move')}>⠿</button>
-                <button type="button" className="fclear" aria-label={`Edit ${card.title}`} disabled={saving || !!editing} onClick={() => open(card)}>Edit</button>
+              {(!readOnly || card.photo) && <div className="vision-board-card-tools">
+                {!readOnly && <button type="button" className="x vision-board-move" aria-label={`Move ${card.title}`} title="Drag to move or use the arrow keys" {...handle(card, 'move')}>⠿</button>}
+                {!readOnly && <button type="button" className="fclear" aria-label={`Edit ${card.title}`} disabled={saving || !!editing} onClick={() => open(card)}>Edit</button>}
+                {card.photo && <button type="button" className="fclear" aria-label={`View ${card.title} full size`} title="View full size" onClick={(event) => {
+                  event.stopPropagation();
+                  event.currentTarget.closest('article')?.querySelector<HTMLImageElement>('.vision-board-image')?.click();
+                }}>⛶</button>}
               </div>}
               {card.photo && <AttImg att={card.photo} alt={card.title} className="vision-board-image" />}
               <div className="vision-board-caption">
@@ -305,4 +389,5 @@ export function VisionBoard({ owner }: { owner: string }) {
       </div>
     </section>
   );
+  return fullPage && typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }

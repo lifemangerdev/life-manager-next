@@ -74,3 +74,30 @@ it('🖼️ a word’s cover photo can be set from a link, or removed, in its de
   expect(patch.mock.calls.at(-1)![2]).toMatchObject({ photo: null, picTried: true });
   await act(async () => { root.unmount(); });
 });
+
+it('suggests saved subjects for the active comma-separated entry in Word notes', async () => {
+  const { WordSheet } = await import('@/components/pages/lists');
+  rows.wsub = [{ id: 1, name: 'Psychology' }, { id: 2, name: 'Physics' }, { id: 3, name: 'English' }];
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(WordSheet, { w, onClose() {}, onOpen() {} })));
+    const panel = host.querySelector('[role="dialog"]')!;
+    const subjects = panel.querySelector<HTMLButtonElement>('button[aria-label^="Subjects:"]')!;
+    await act(async () => subjects.click());
+    const input = panel.querySelector<HTMLInputElement>('input[aria-label="Subjects"]')!;
+    await type(input, 'psy');
+    const options = [...panel.querySelectorAll('[role="option"]')];
+    expect(options.map(option => option.textContent)).toEqual(['Psychology']);
+    await act(async () => options[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
+    const second = panel.querySelector('[role="option"]')!;
+    expect(second.textContent).toBe('Physics');
+    await act(async () => second.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
+    await act(async () => input.blur());
+    expect(patch).toHaveBeenLastCalledWith('word', 3, expect.objectContaining({ subj: ['English', 'Psychology', 'Physics'] }));
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    delete rows.wsub;
+  }
+});

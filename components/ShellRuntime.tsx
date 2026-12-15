@@ -12,8 +12,8 @@ import { QuickCapture } from './QuickCapture';
 import { SharedPhotos } from './SharedPhotos';
 import { MacUsageSync } from './MacAppUsage';
 import { useStore } from '@/lib/store';
-export function ShellRuntime({ go }: { go: (tab: string, sub: string) => void }) {
-  return <><MacUsageSync /><JournalDailyScheduler /><DailyTicksReset /><ProductivityAlbumBackfill /><Reminders /><NativeAlarms /><LocationTracker /><HealthSync /><MeditationDnd /><PullRefresh /><LiveTimerNotice /><QuickCapture go={go} /><SharedPhotos go={go} /></>;
+export function ShellRuntime({ go, locked }: { locked?: boolean; go: (tab: string, sub: string) => void }) {
+  return <><MacUsageSync /><JournalDailyScheduler /><DailyTicksReset /><ProductivityAlbumBackfill /><Reminders /><NativeAlarms /><LocationTracker /><HealthSync /><MeditationDnd /><PullRefresh /><LiveTimerNotice />{!locked && <><QuickCapture go={go} /><SharedPhotos go={go} /></>}</>;
 }
 export function ScheduleStrip({ go, right }: { go: (tab: string, sub: string) => void; right: ReactNode }) {
   const { S } = useStore();

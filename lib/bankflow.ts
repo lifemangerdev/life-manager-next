@@ -4,6 +4,19 @@
  */
 type Row = any;
 export const OTHER_EXPENSE_BANK = 'other';
+/**
+ * Gross simple-interest estimates at the current balance and an unchanged annual rate.
+ * A missing rate or balance means there is no estimate.
+ */
+export function bankInterestEstimate(balance: unknown, annualRate: unknown) {
+  const amount = (value: unknown) =>
+    typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN;
+  const principal = amount(balance), rate = amount(annualRate);
+  if (!Number.isFinite(principal) || !Number.isFinite(rate) || rate < 0) return null;
+  const yearly = Math.max(0, principal) * (rate / 100);
+  return Number.isFinite(yearly) ? { rate, yearly, monthly: yearly / 12 } : null;
+}
+
 /** How much a row moves its account: + for money in, − for an expense or a refund given; nothing in cash, or if someone else paid. */
 export function bankMove(k: 'inc' | 'exp' | 'rfd', r: Row): [string, number] | null {
   if (!r || !r.bank || r.pay === 'Cash' || (k === 'exp' && (r.bank === OTHER_EXPENSE_BANK || r.payer === 'Someone else paid'))) return null;

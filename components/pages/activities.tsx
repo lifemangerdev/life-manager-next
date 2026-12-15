@@ -3,8 +3,9 @@ import { FormEvent, type ReactNode, useContext, useState, useEffect, useRef } fr
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { useLocalPreference } from '@/lib/useLocalPreference';
-import { activities, activityDetailChanges, activityNamed, activityRepeat, activityRepeatTargets, ACTIVITY_REPEATS, Activity, actLists, applyToSchedules, Change, norm, REMOVED_ACTIVITY_KEYS, roleActivityNames, updateRoleActivityNames, withBudgetActivityDetails } from '@/lib/activityList';
+import { activities, activityDetailChanges, activityNamed, activityRepeat, activityRepeatTargets, ACTIVITY_REPEATS, Activity, actLists, applyToSchedules, Change, norm, REMOVED_ACTIVITY_KEYS, roleActivityNames, updateRoleActivityNames, validActivityColor, withBudgetActivityDetails } from '@/lib/activityList';
 import { ACTIVITY_USING, ASSIGNED_TO, C, delegIds, delegName, MONTH_WD, placeTitle, NTH, RECUR, REPEAT, type Field } from '@/lib/config';
+import { ActivityColorDot } from '../ScheduleSentence';
 import { TxCurve } from '../TxCurve';
 import { ActivityDetailView, Card, Empty, Popup, Stat, Stats, useScopedList } from '../ui';
 import { AttImg, CheckPhoto, checkItems, copyAtt, findInList, fmtMinsShort, Hint, linkedItems, LinksInput, RefMany, RichText, takeFindInList } from '../Crud';
@@ -19,7 +20,7 @@ import { activityMinutes, activitySpendingLinks } from '@/lib/activitySpending';
 import { fmtDate, moneyFine, weekDays } from '@/lib/util';
 import { budFamily, budgetOf, periodRange } from './finance';
 
-const OPEN: Record<string, [string, string]> = { sch: ['sched', 'ideal'], schi: ['sched', 'ideal'], scho: ['sched', 'ideal'], scha: ['sched', 'ideal'], schs: ['sched', 'ideal'], schos: ['sched', 'ideal'], workScheduleActivity: ['sched', 'ideal'], hab: ['habits', 'x'], sk: ['study', 'sk'] };
+const OPEN: Record<string, [string, string]> = { sch: ['sched', 'ideal'], schi: ['sched', 'ideal'], scho: ['sched', 'ideal'], scha: ['sched', 'ideal'], schs: ['sched', 'ideal'], schos: ['sched', 'ideal'], schsn: ['sched', 'ideal'], workScheduleActivity: ['sched', 'ideal'], hab: ['habits', 'x'], sk: ['study', 'sk'] };
 const placesField = C.sch.f.find((field) => field.n === 'plc')!;
 const businessField = { ...C.role.f.find((field) => field.n === 'biz')!, search: true };
 const rolesField = { ...C.role.f.find((field) => field.n === 'reportsTo')!, n: 'roles', l: 'Roles / designations', many: true, none: 'No roles yet', rimg: 'photo' };
@@ -327,9 +328,27 @@ export function ActivityList() {
   const [notesActivity, setNotesActivity] = useState<Activity | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<Activity | null>(null);
   const [openKey, setOpenKey] = useState('');
+  const [pendingDatabaseActivity, setPendingDatabaseActivity] = useState('');
+  useEffect(() => {
+    const receive = () => {
+      const target = takeFindInList('act');
+      if (target) setPendingDatabaseActivity(target.text);
+    };
+    receive();
+    window.addEventListener('lm-find', receive);
+    return () => window.removeEventListener('lm-find', receive);
+  }, []);
+  useEffect(() => {
+    if (!pendingDatabaseActivity) return;
+    const activity = all.find((entry) => entry.key === norm(pendingDatabaseActivity));
+    if (activity) {
+      setOpenKey(activity.key);
+      setPendingDatabaseActivity('');
+    }
+  }, [all, pendingDatabaseActivity]);
   const openActivity = all.find((activity) => activity.key === openKey);
   const activityName = (a: Activity) => <b><button className="lk act-page-link" type="button"
-    aria-label={`Open ${a.name}`} onClick={() => setOpenKey(a.key)}>{a.name}</button></b>;
+    aria-label={`Open ${a.name}`} onClick={() => setOpenKey(a.key)}><ActivityColorDot value={a.activityColor} />{a.name}</button></b>;
   const notesButton = (activity: Activity) => !readOnly || activity.notesHtml ? (
     <button type="button" className="x" title="Rebirth Notes" aria-label={`Rebirth Notes for ${activity.name}`}
       onClick={() => setNotesActivity(activity)}>📄</button>
@@ -719,7 +738,7 @@ function ActivityPage({ activity, activityKeys, onOpenActivity, onClose }: {
   const activeDays = new Set(datedTime.map((row) => row.date)).size;
   const dailyAverage = activeDays ? datedTime.reduce((total, row) => total + activityMinutes(row), 0) / activeDays : 0;
   return (
-    <ActivityDetailView title={activity.name} onClose={onClose} facts={facts}
+    <ActivityDetailView title={<><ActivityColorDot value={activity.activityColor} />{activity.name}</>} onClose={onClose} facts={facts}
       cover={activity.photo ? <AttImg att={activity.photo} alt="" className="prj-cover" /> : null} meta={word ? <button type="button" className="lk" onClick={() => {
       findInList('word', word.word);
       onClose();
@@ -847,6 +866,7 @@ export function LevelBadge({ a }: { a: Activity }) {
 function EditActivity({ a, cats, catLabel, inBudget, recurring, roleIds, inWords = false, onClose, onSave, create = false }: { a: Activity; cats: string[]; catLabel: (c: string) => string; inBudget: boolean; recurring: string; roleIds?: string[]; inWords?: boolean; onClose: () => void; onSave: (ch: ActivityChanges, inBudget?: boolean, recurring?: string, roles?: RoleChanges) => Promise<void | string>; create?: boolean }) {
   const { list } = useStore();
   const [name, setName] = useState(a.name);
+  const [activityColor, setActivityColor] = useState(validActivityColor(a.activityColor));
   const [addToBudget, setAddToBudget] = useState(inBudget);
   const [addToWords, setAddToWords] = useState(inWords);
   const [paymentRecurring, setPaymentRecurring] = useState(recurring);
@@ -895,6 +915,7 @@ function EditActivity({ a, cats, catLabel, inBudget, recurring, roleIds, inWords
     try {
       const message = await onSave({
         delegatable, name: name.trim(), mins: mins.trim() && +mins > 0 ? +mins : null, photo,
+        activityColor: activityColor !== validActivityColor(a.activityColor) ? activityColor : undefined,
         inWords: addToWords !== inWords ? addToWords : undefined,
         repeat: repeatChanged ? rule : undefined,
         why: why.trim() !== (a.why || '') ? why.trim() : undefined,
@@ -919,6 +940,11 @@ function EditActivity({ a, cats, catLabel, inBudget, recurring, roleIds, inWords
     <Popup title={create ? 'New activity' : `✏️ ${a.name}`} onClose={onClose}>
       <form onSubmit={submit} className="act-edit">
         <label>🧩 Name<input value={name} onChange={(e) => setName(e.target.value)} required autoFocus /></label>
+        <div className="mf">
+          <label>🎨 Activity color<input type="color" value={activityColor || '#5b8ff9'} onChange={event => setActivityColor(event.target.value)} /></label>
+          {activityColor ? <button type="button" className="fclear" onClick={() => setActivityColor('')}>Use default color</button> : null}
+        </div>
+        <small className="mu">Used in Schedule Day view and activity charts.</small>
         <label>👥 Related to<select value={share} onChange={(e) => setShare(e.target.value)}>{['Personal', 'Work', 'Both'].map((side) => <option key={side}>{side}</option>)}</select></label>
         {share !== 'Personal' ? <div className="mf"><span>🏢 Business or job</span><RefMany f={businessField} initial={a.biz || []} /></div> : null}
         <div className="mf"><span>🧑‍💼 Roles / designations</span><RefMany f={rolesField} initial={initialRoles} /></div>

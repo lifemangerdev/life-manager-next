@@ -1,5 +1,6 @@
 'use client';
 import { type ComponentPropsWithoutRef, FormEvent, Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { PickField, workPickOptions } from './Crud';
 import { InlineTableCell } from './crud/InlineTableCell';
 import { placeManyIn, usePointerSort } from './PointerSort';
 import {
@@ -177,6 +178,7 @@ export function Projects() {
 function ProjectForm({ p, cover: had, defaults, onClose, onSaved }: { p?: Row; cover?: string; defaults?: { side: 'Personal' | 'Work'; biz: string }; onClose: () => void; onSaved: (id: string) => void }) {
   const [err, setErr] = useState('');
   const works = useWorks();
+  const { list } = useStore();
   const [side, setSide] = useState<'Personal' | 'Work'>(p?.side || defaults?.side || 'Personal');
   // 🖼️ the cover: picked here, made small (about 320 px) so it's quick for everyone on the project
   const [cover, setCover] = useState<string | null | undefined>(undefined);
@@ -199,7 +201,7 @@ function ProjectForm({ p, cover: had, defaults, onClose, onSaved }: { p?: Row; c
           {shown ? <button type="button" className="fclear" onClick={() => setCover(null)}>✕ Remove</button> : null}
         </div>
         <label>👥 Related to<select value={side} onChange={(e) => setSide(e.target.value as 'Personal' | 'Work')}><option value="Personal">👤 Personal</option><option value="Work">💼 Work</option></select></label>
-        {side === 'Work' ? <label>🏢 Which business / job<select name="biz" defaultValue={p?.biz || defaults?.biz || ''}><option value="">💼 Work (general)</option>{works.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label> : null}
+        {side === 'Work' ? <label>🏢 Which business / job<PickField name="biz" label="Which business or job" initial={p?.biz || defaults?.biz || ''} opts={workPickOptions(list, works)} none="💼 Work (general)" showSelectedLogo /></label> : null}
         <label>🔖 Status<select name="status" defaultValue={p?.status || 'Active'}>{PROJECT_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
         <label>▶️ Starts<input type="date" name="start_on" defaultValue={p?.start_on || ''} /></label>
         <label>🏁 Due<input type="date" name="due_on" defaultValue={p?.due_on || ''} /></label>

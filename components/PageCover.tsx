@@ -1,4 +1,5 @@
 'use client';
+import { useEditLock } from '@/lib/editLock';
 import { useEffect, useRef, useState } from 'react';
 import { attDB, fullPhoto, photoDB, photoToAlbum, shrinkImage, useStore } from '@/lib/store';
 import { Popup } from './ui';
@@ -101,6 +102,7 @@ const PAGE_LOOKS: Record<string, Look> = {
   'sched:ideal': ['#3a0ca3', '#7209b7', ['🌟', '🗓️', '🧘']],
   'study:bk': ['#7f4f24', '#d4a373', ['📚', '📖', '🔖']],
   'study:mv': ['#14213d', '#fca311', ['🎬', '🍿', '🎥']],
+  'study:wser': ['#3a0ca3', '#f72585', ['📺', '🎞️', '🍿']],
   'study:mus': ['#3c096c', '#ff6d00', ['🎵', '🎧', '🎸']],
   'study:word': ['#264653', '#2a9d8f', ['🔤', '📖', '✏️']],
   'study:dcm': ['#283618', '#a7c957', ['📽️', '🌍', '🔎']],
@@ -141,7 +143,8 @@ export function DefaultCover({ page }: { page: string }) {
  * Change / Link / Default / Hide; a hidden cover leaves small links to bring it back.
  */
 export function PageCover({ page: base }: { page: string }) {
-  const { S, setKey } = useStore();
+  const { S, setKey, readOnly } = useStore();
+  const locked = useEditLock();
   const covers = S[COVERS_KEY] || {};
   const latest = useRef(covers);
   latest.current = covers;
@@ -161,6 +164,11 @@ export function PageCover({ page: base }: { page: string }) {
     setKey(COVERS_KEY, next);
   };
   const cover = covers[page] ?? covers[MOVED_COVERS[page]];
+  if (locked || readOnly) return cover === false ? null : (
+    <div className="cover">
+      {cover ? <AttImg key={cover.id} att={cover} alt="" className="cover-img" style={cover.pos ? { objectPosition: `${cover.pos[0]}% ${cover.pos[1]}%` } : undefined} /> : <DefaultCover page={page} />}
+    </div>
+  );
   return <CoverEditor key={page} page={page} cur={cover} setCover={setCover} showControls={base === 'places:x'} />;
 }
 

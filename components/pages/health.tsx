@@ -9,7 +9,7 @@ import { AttImg, chipValues, copyAtt, Crud, LinkText, SearchPick, setChipValues,
 import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
 import { dailyProtein, latestBodyWeight, dailyTargetShare } from '@/lib/dietProtein';
 import { MEAL_SLOTS, mealTimeFromTracker } from '@/lib/meals';
-import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
+import { COOL_DOWN, EVERY_DAY, compareWorkoutOrder, fitnessCategory, moveWorkoutExercise, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
 import { BulkMeal } from '../BulkMeal';
 import { dishesWith, IngredientPage, IngredientTemplates } from '../IngredientPage';
 import { DISH_INGR_CAT, dishCost, dishMacros, foodsOf, ingrFromDish, newIngrFromDish, mealCost, mealQty, newDishes, planJoins, planLines, planSlotMacros, planText, renameInPlan } from '@/lib/dishes';
@@ -20,6 +20,7 @@ import { stepsByDay } from '@/lib/healthConnect';
 import { askHave, budHave, budNeed, stockText } from '@/lib/budstock';
 import { ListExport } from '../ListExport';
 import { HealthConnectTab } from '../HealthConnectTab';
+import { useGroupedRowDrag } from '../GroupedRowDrag';
 
 // Common diet types; Eggetarian and Jain are widely used in India
 const DIET_TYPES = [
@@ -914,7 +915,21 @@ const exDetail = (r: any, list?: (k: string) => any[]) => [
 ].filter(Boolean).join(' · ');
 
 const WP_DAYS = 'wpDays'; // { Mon: ['Chest', 'Triceps'], … }: each day's muscle targets
+
+function workoutTargets(day: string, saved: Record<string, string[]>, rows: { day: string; mus?: string }[]): string[] {
+  if (Array.isArray(saved[day])) return saved[day];
+  return [...new Set(rows.filter(row => row.day === day).map(row => String(row.mus || '').trim()).filter(Boolean))];
+}
+
+function WorkoutDayMuscles({ names }: { names: string[] }) {
+  if (!names.length) return null;
+  return <span className="day-divider-muscles">💪 {names.join(', ')}</span>;
+}
 const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+function workoutPhoto(row: any, list: (key: string) => any[]) {
+  return row.photo || [...list('exer'), ...list('yoga')].find(exercise => same(exercise.name, row.ex))?.photo;
+}
 const MUS_PHOTOS = 'musPhotos'; // muscle photos from before the Muscles tab: moved into the muscles list when it opens
 
 /** A muscle's own photo (Physical › Muscles) as a small round icon, or 💪 when it has none. */
@@ -1077,9 +1092,10 @@ function Yoga() {
 }
 
 /** Puts an exercise you've already got on a day, in one pick: for a muscle, its own and those of the muscles under it. */
-function PickExercise({ day, mus }: { day: string; mus?: string }) {
+function PickExercise({ day, mus, compact = false }: { day: string; mus?: string; compact?: boolean }) {
   const { list, add } = useStore();
   const [phase, setPhase] = useState(day === EVERY_DAY ? 'Warm-up' : day === COOL_DOWN ? 'Stretching' : 'Workout');
+  const [choosing, setChoosing] = useState(false);
   const family = mus ? muscleFamily(list('muscle'), mus) : null;
   const onIt = list('wp').filter((r: any) => r.day === day);
   // physical exercises by their muscle, yoga poses by what they work / stretch
@@ -1088,16 +1104,27 @@ function PickExercise({ day, mus }: { day: string; mus?: string }) {
     ...list('exer').filter((x: any) => fits([String(x.mus || '').trim()].filter(Boolean))),
     ...list('yoga').filter((x: any) => fits([].concat(x.focus || []).map((m: any) => String(m).trim()).filter(Boolean))).map((x: any) => ({ ...x, yoga: true })),
   ].filter((x: any) => !onIt.some((r: any) => same(r.ex, x.name))).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+  const pick = (id: string) => {
+    const x = can.find((y: any) => `${y.yoga ? 'y' : 'e'}${y.id}` === id);
+    if (x) add('wp', { id: Date.now(), day, phase, ex: x.name, mus: x.mus || mus || '', etype: x.yoga ? 'Yoga' : 'Physical exercise', ...(x.yoga ? {} : { via: x.via || '', equip: [].concat(x.equip || []) }), created: new Date().toISOString() });
+    setChoosing(false);
+  };
+  const opts = can.map((x: any) => ({ v: `${x.yoga ? 'y' : 'e'}${x.id}`, l: String(x.name), img: x.photo, hint: x.yoga ? '🧘 Yoga' : undefined }));
+  if (compact) return (
+    <span className="wplan-pick-inline">
+      {choosing ? <>
+        <SearchPick className="wplan-pick-compact" value="" none="Choose exercise…" label={`Add exercise to ${DAY_NAMES[day] || day}`} opts={opts} onPick={pick} />
+        <button type="button" className="x" aria-label={`Close exercise picker for ${DAY_NAMES[day] || day}`} onClick={() => setChoosing(false)}>×</button>
+      </> : <button type="button" className="x wplan-add-ex" title={can.length ? `Add exercise to ${DAY_NAMES[day] || day}` : 'Add an exercise in Exercises first'} aria-label={`Add exercise to ${DAY_NAMES[day] || day}`} disabled={!can.length} onClick={() => setChoosing(true)}>＋</button>}
+    </span>
+  );
   if (!can.length) return null;
   return (
     <>
       <select aria-label={`Workout type for ${day}`} value={phase} onChange={(e) => setPhase(e.target.value)}>
         {WORKOUT_PHASES.map((type) => <option key={type} value={type}>{type}</option>)}
       </select>
-      <SearchPick className="wplan-pick" value="" none="Pick existing…" label={`Pick an exercise for ${day}${mus ? `, ${mus}` : ''}`} opts={can.map((x: any) => ({ v: `${x.yoga ? 'y' : 'e'}${x.id}`, l: String(x.name), img: x.photo, hint: x.yoga ? '🧘 Yoga' : undefined }))} onPick={(id) => {
-        const x = can.find((y: any) => `${y.yoga ? 'y' : 'e'}${y.id}` === id);
-        if (x) add('wp', { id: Date.now(), day, phase, ex: x.name, mus: x.mus || mus || '', etype: x.yoga ? 'Yoga' : 'Physical exercise', ...(x.yoga ? {} : { via: x.via || '', equip: [].concat(x.equip || []) }), created: new Date().toISOString() });
-      }} />
+      <SearchPick className="wplan-pick" value="" none="Pick existing…" label={`Pick an exercise for ${day}${mus ? `, ${mus}` : ''}`} opts={opts} onPick={pick} />
     </>
   );
 }
@@ -1127,26 +1154,18 @@ function PlanVia({ date, dayLabel }: { date: string; dayLabel: string }) {
 }
 
 /** `only`: just that day (☀️ Today), with the every-day warm-up and cool-down — to follow, so it has no ＋ Add exercise. */
-function WeekPlan({ onAdd, onEdit, onDelete, only, date, via }: { onAdd: (day: string, mus: string) => void; onEdit: (r: any) => void; onDelete: (r: any) => void; only?: string; date?: string; via?: string }) {
-  const { S, list, setKey, patch, del, add } = useStore();
+function WeekPlan({ onAdd, onEdit, onDelete, onMove, only, date, via }: { onAdd: (day: string, mus: string) => void; onEdit: (r: any) => void; onDelete: (r: any) => void; onMove: (source: number, target: number) => void; only?: string; date?: string; via?: string }) {
+  const { S, list, setKey, patch, del, add, readOnly } = useStore();
   const nav = useContext(NavCtx);
   // ☀️ Today can follow the gym (equipment) or the bodyweight version of the day; exercises with no Via are in both
   const rows = list('wp').filter((r: any) => !via || !r.via || r.via === via || r.etype === 'Yoga' || r.etype === 'Other');
   const td = todayName();
   const saved = S[WP_DAYS] || {};
   // a day's targets: the ones set for it, else the muscles its exercises name (plans made before targets were per day)
-  const targetsOf = (d: string): string[] => Array.isArray(saved[d]) ? saved[d]
-    : [...new Set(rows.filter((r: any) => r.day === d).map((r: any) => String(r.mus || '').trim()).filter(Boolean))] as string[];
+  const targetsOf = (d: string) => workoutTargets(d, saved, rows);
   const setTargets = (d: string, t: string[]) => setKey(WP_DAYS, { ...Object.fromEntries(weekDays().map((x) => [x, targetsOf(x)])), [d]: t });
   const [adding, setAdding] = useState<string | null>(null);
-  // a muscle's exercises in their own order (↑ / ↓ swap neighbours; the order is saved as `ord`)
-  const ordered = (ex: any[]) => ex.map((r, i) => [r, i] as const).sort((a, b) => (a[0].ord ?? a[1]) - (b[0].ord ?? b[1])).map(([r]) => r);
-  const move = (ex: any[], i: number, by: number) => {
-    const o = ordered(ex), j = i + by;
-    if (j < 0 || j >= o.length) return;
-    [o[i], o[j]] = [o[j], o[i]];
-    o.forEach((r, k) => { if (r.ord !== k) patch('wp', r.id, { ord: k }); });
-  };
+  const drag = useGroupedRowDrag(onMove);
   // ☀️ Today: each exercise is ticked like a schedule activity (blank → ✓ done → ✕ missed → blank), kept per date so every day starts blank
   const day = date || ld(new Date());
   const tracking = !!only && day === ld(new Date());
@@ -1159,15 +1178,19 @@ function WeekPlan({ onAdd, onEdit, onDelete, only, date, via }: { onAdd: (day: s
   };
   const tick = { get: (r: any) => markOf(r) === 'd', set: (r: any, v: boolean) => setMark(r, v ? 'd' : ''), missed: (r: any) => markOf(r) === 'x', setMissed: (r: any, v: boolean) => setMark(r, v ? 'x' : '') };
   const exercises = (ex: any[]) => {
-    const o = ordered(ex);
+    const o = ex.slice().sort(compareWorkoutOrder);
+    const ids = o.map((r) => r.id);
+    const canReorder = !readOnly && o.length > 1;
     return (
       <ul>
-        {o.map((r: any, i: number) => { const pic = r.photo || [...list('exer'), ...list('yoga')].find((x: any) => same(x.name, r.ex))?.photo; return (
-          <li key={r.id} className={'wplan-ex' + (pic ? ' withpic' : '') + (tracking ? ' ticks' + (markOf(r) === 'd' ? ' done' : markOf(r) === 'x' ? ' missed' : '') : '')}>
+        {o.map((r: any, i: number) => { const pic = workoutPhoto(r, list); return (
+          <li key={r.id} className={'wplan-ex' + (pic ? ' withpic' : '') + (tracking ? ' ticks' + (markOf(r) === 'd' ? ' done' : markOf(r) === 'x' ? ' missed' : '') : '') + (canReorder ? drag.className(r.id) : '')} {...(canReorder ? drag.row(r.id, r.day) : {})}>
+            {canReorder ? drag.handle(r.id, r.day, r.ex, ids) : null}
             {tracking ? <ThreeTick t={tick} r={r} name={r.ex} /> : null}
             {pic ? <AttImg att={pic} alt="" className="wplan-thumb" /> : null}
             <span className="wplan-ext">
               <b>{r.ex}</b>
+              {r.mus ? <span className="mu"> · {r.mus}</span> : null}
               {exDetail(r, list) ? <span className="mu"> — {exDetail(r, list)}</span> : null}
               {r.notes ? <div className="mu" style={{ fontSize: 12, whiteSpace: 'pre-line' }}><LinkText text={r.notes} /></div> : null}
             </span>
@@ -1176,10 +1199,9 @@ function WeekPlan({ onAdd, onEdit, onDelete, only, date, via }: { onAdd: (day: s
               {String(S[RUN_KEY]?.todoId || '') === `wp:${r.id}`
                 ? <button type="button" className="x" title="Running: open the timer" onClick={() => nav('timer', 'x')}>⏺</button>
                 : <button type="button" className="ttplay" title={`Start timer for “${r.ex}”`} aria-label={`Start timer for ${r.ex}`} onClick={() => startTimerFor(r.ex, fitnessCategory(prodCatNames(list(PROD_CATS_KEY))), `wp:${r.id}`, S[RUN_KEY], add, setKey)}>▶</button>}
-              {/* ☀️ Today is for doing it (tick, ▶ timer): moving, editing and deleting are on 📅 Workout plan and 🛠️ Manage plan */}
               {only ? null : <>
-              <button type="button" className="x" disabled={i === 0} title="Move up" aria-label={`Move ${r.ex} up`} onClick={() => move(ex, i, -1)}>↑</button>
-              <button type="button" className="x" disabled={i === o.length - 1} title="Move down" aria-label={`Move ${r.ex} down`} onClick={() => move(ex, i, 1)}>↓</button>
+              <button type="button" className="x" disabled={!canReorder || i === 0} title="Move up" aria-label={`Move ${r.ex} up`} onClick={() => onMove(r.id, o[i - 1].id)}>↑</button>
+              <button type="button" className="x" disabled={!canReorder || i === o.length - 1} title="Move down" aria-label={`Move ${r.ex} down`} onClick={() => onMove(r.id, o[i + 1].id)}>↓</button>
               <button type="button" className="x" title={`Edit “${r.ex}”`} aria-label={`Edit ${r.ex}`} onClick={() => onEdit(r)}>✏️</button>
               <button type="button" className="x" title={`Delete “${r.ex}”`} aria-label={`Delete ${r.ex}`} onClick={() => onDelete(r)}>✕</button>
               </>}
@@ -1225,7 +1247,6 @@ function WeekPlan({ onAdd, onEdit, onDelete, only, date, via }: { onAdd: (day: s
         {(only ? [only] : weekDays()).map((d) => {
           const ex = rows.filter((r: any) => r.day === d);
           const targets = targetsOf(d);
-          const other = ex.filter((r: any) => !targets.some((t) => inMuscle(t, r.mus)));
           const addTarget = (v: string) => { v = v.trim(); if (v && !targets.some((t) => same(t, v))) setTargets(d, [...targets, v]); setAdding(null); };
           return (
             <div key={d} className={'wplan-day' + (d === td ? ' wp-today' : '')}>
@@ -1240,21 +1261,14 @@ function WeekPlan({ onAdd, onEdit, onDelete, only, date, via }: { onAdd: (day: s
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTarget(e.currentTarget.value); } else if (e.key === 'Escape') setAdding(null); }}
                     onBlur={(e) => addTarget(e.currentTarget.value)} />
                 ) : <button type="button" className="fclear" onClick={() => setAdding(d)}>＋ Add target</button>}
+                {only ? null : <PickExercise day={d} compact />}
               </div>
-              {targets.map((t) => {
-                const mine = ex.filter((r: any) => inMuscle(t, r.mus));
-                const stretching = mine.filter((r: any) => r.phase === 'Stretching');
-                const workout = mine.filter((r: any) => r.phase !== 'Stretching');
-                return (
+              {!only ? targets.map((t) => (
                   <div key={t} className="wplan-mus">
-                    <div className="wplan-mh">{hasPic(t) ? <span className="withpic"><MusclePhoto name={t} /><b>{t}</b></span> : <span>💪 <b>{t}</b></span>}{only ? null : <><button type="button" className="fclear" onClick={() => onAdd(d, t)}>＋ Add {t} exercise</button><PickExercise day={d} mus={t} /></>}</div>
-                    {workout.length ? exercises(workout) : null}
-                    {stretching.length ? <div className="wplan-stretch"><b className="mu">🧊 Cool-down · {t}</b>{exercises(stretching)}</div> : null}
-                    {!mine.length ? <p className="mu" style={{ margin: '2px 0 0 20px', fontSize: 13 }}>No exercises yet.</p> : null}
+                    <div className="wplan-mh">{hasPic(t) ? <span className="withpic"><MusclePhoto name={t} /><b>{t}</b></span> : <span>💪 <b>{t}</b></span>}<button type="button" className="fclear" onClick={() => onAdd(d, t)}>＋ Add {t} exercise</button><PickExercise day={d} mus={t} /></div>
                   </div>
-                );
-              })}
-              {other.length ? <div className="wplan-mus"><div className="wplan-mh"><span className="mu">Other exercises</span></div>{exercises(other)}</div> : null}
+              )) : null}
+              {ex.length ? exercises(ex) : null}
             </div>
           );
         })}
@@ -1330,19 +1344,25 @@ function FitnessEquipment() {
   </Card>;
 }
 
-/** 🏋️ Today's workout plan in short (Overview): the plan's exercises for today, by workout type and muscle. */
+/** 🏋️ Today's workout plan in short (Overview), in the same exercise order as Physical. */
 export function TodayWorkoutPanel({ onOpen }: { onOpen: () => void }) {
   const { S, list } = useStore();
   const td = todayName();
-  const plan = list('wp').filter((r: any) => onDay(r, td));
-  const groups = new Map<string, any[]>();
-  plan.forEach((r: any) => { const g = r.day === COOL_DOWN ? '🧊 Cool-down' : r.phase || r.mus || 'Exercises'; groups.set(g, [...(groups.get(g) || []), r]); });
+  const rows = list('wp');
+  const plan = [EVERY_DAY, td, COOL_DOWN].flatMap((day) => rows.filter((r: any) => r.day === day).sort(compareWorkoutOrder));
+  const groups: { name: string; rows: any[] }[] = [];
+  for (const row of plan) {
+    const name = row.day === COOL_DOWN ? '🧊 Cool-down' : row.phase || row.mus || 'Exercises';
+    const last = groups.at(-1);
+    if (last?.name === name) last.rows.push(row);
+    else groups.push({ name, rows: [row] });
+  }
   const muscles = (Array.isArray(S.wpDays?.[td]) ? S.wpDays[td] : [...new Set(plan.map((r: any) => r.mus).filter(Boolean))]).join(' + ');
   return (
     <section className="card ov-sec" aria-label="Today’s workout plan">
       <div className="ov-h"><h3>🏋️ Today’s workout plan{muscles ? <span className="mu"> · {muscles}</span> : null}</h3><button type="button" className="fclear" onClick={onOpen}>Open →</button></div>
-      {plan.length ? [...groups.entries()].map(([g, rs]) => (
-        <div key={g} className="ov-wo">
+      {plan.length ? groups.map(({ name: g, rows: rs }) => (
+        <div key={rs[0].id} className="ov-wo">
           <div className="hdiv ov-div" role="separator"><span>{g} ({rs.length})</span></div>
           <ul className="ov-list">{rs.map((r: any) => <li key={r.id} className="ov-row ov-sched-row"><span className="ov-sched-t">{r.ex || 'Exercise'}</span>{r.mus && g !== r.mus ? <small className="mu">💪 {r.mus}</small> : null}{+r.dur ? <small className="mu">⏱️ {fmtMins(+r.dur)}</small> : null}</li>)}</ul>
         </div>
@@ -1352,20 +1372,27 @@ export function TodayWorkoutPanel({ onOpen }: { onOpen: () => void }) {
 }
 
 export function Workout() {
-  const { S, list } = useStore();
+  const { S, list, add, patch, transaction, readOnly } = useStore();
   const td = todayName();
   const tomorrowDate = new Date();
   tomorrowDate.setHours(12, 0, 0, 0);
   tomorrowDate.setDate(tomorrowDate.getDate() + 1);
   const tomorrow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][tomorrowDate.getDay()];
   const tomorrowKey = ld(tomorrowDate);
-  const plan = list('wp').filter((r: any) => onDay(r, td));
-  const planApi = useRef<{ add: (defaults?: Record<string, string>) => void; edit: (r: any) => void; remove: (r: any) => void } | null>(null);
   const all = list('wp'), days = new Set(all.map((r: any) => r.day)).size;
-  // like Habits: 📅 the week to follow, and 🛠️ the list to manage (the week's ＋ / ✏️ / ✕ open the list's pop-ups either way)
+  const plan = [EVERY_DAY, td, COOL_DOWN].flatMap((day) => all.filter((r: any) => r.day === day).sort(compareWorkoutOrder));
+  const planApi = useRef<{ add: (defaults?: Record<string, string>) => void; edit: (r: any) => void; remove: (r: any) => void } | null>(null);
   const [ptab, setPtab] = useState<'today' | 'tomorrow' | 'week' | 'manage' | 'an'>('today');
+  const [weekOverview, setWeekOverview] = useState(false);
+  const emptyDays = weekDays().filter((day) => !all.some((row: any) => row.day === day));
   useExercisesFromPlan();
-  const { add, patch } = useStore();
+  const moveExercise = (source: number, target: number) => {
+    if (readOnly) return;
+    const changes = moveWorkoutExercise(all, source, target);
+    if (!changes.length) return;
+    const save = () => changes.forEach(({ id, ord }) => patch('wp', id, { ord }));
+    if (transaction) transaction(save); else save();
+  };
   // picking an exercise fills in its muscle; a new one joins Exercises
   const fillExercise = (form: HTMLFormElement, name: string) => {
     if (name !== 'ex') return;
@@ -1409,11 +1436,22 @@ export function Workout() {
             <Stat l="Planned this week" v={`${all.length} exercise${all.length === 1 ? '' : 's'}`} s={`over ${days} day${days === 1 ? '' : 's'}`} />
           </Stats> : null}
           {ptab === 'today' ? <PlanVia date={today()} dayLabel="Today" /> : ptab === 'tomorrow' ? <PlanVia date={tomorrowKey} dayLabel="Tomorrow" /> : null}
-          {ptab === 'today' || ptab === 'tomorrow' || ptab === 'week' ? <WeekPlan key={ptab} only={ptab === 'today' ? td : ptab === 'tomorrow' ? tomorrow : undefined} date={ptab === 'tomorrow' ? tomorrowKey : undefined} via={ptab === 'today' ? viaOn(S, today()) : ptab === 'tomorrow' ? viaOn(S, tomorrowKey) : undefined} onAdd={(day, mus) => planApi.current?.add({ day, phase: day === EVERY_DAY ? 'Warm-up' : day === COOL_DOWN ? 'Stretching' : 'Workout', ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} /> : null}
-          {/* the same exercises as the week, as a list to manage; on the week tab it stays hidden, there for its pop-ups */}
-          <div className={ptab !== 'manage' ? 'crud-popups-only' : undefined}>
-          <Crud k="wp" empty="Build your weekly plan." editable photoInTitle confirmDelete="exercise" onChange={fillExercise} onAdded={toExercises} onEdited={(_, r) => toExercises(r)} controller={(api) => (planApi.current = api)} />
+          {ptab === 'today' || ptab === 'tomorrow' ? <WeekPlan key={ptab} only={ptab === 'today' ? td : tomorrow} date={ptab === 'tomorrow' ? tomorrowKey : undefined} via={ptab === 'today' ? viaOn(S, today()) : viaOn(S, tomorrowKey)} onMove={moveExercise} onAdd={(day, mus) => planApi.current?.add({ day, phase: day === EVERY_DAY ? 'Warm-up' : day === COOL_DOWN ? 'Stretching' : 'Workout', ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} /> : null}
+          {ptab === 'week' ? <button type="button" className="fclear" aria-pressed={weekOverview} onClick={() => setWeekOverview(!weekOverview)}>Week at a glance</button> : null}
+          {ptab === 'week' && weekOverview ? <WeekPlan
+            onMove={moveExercise}
+            onAdd={(day, mus) => planApi.current?.add({ day, phase: day === EVERY_DAY ? 'Warm-up' : day === COOL_DOWN ? 'Stretching' : 'Workout', ...(mus ? { mus } : {}) })}
+            onEdit={(r) => planApi.current?.edit(r)}
+            onDelete={(r) => planApi.current?.remove(r)}
+          /> : null}
+          <div className={ptab === 'manage' || (ptab === 'week' && !weekOverview) ? undefined : 'crud-popups-only'}>
+          <Crud k="wp" empty="Build your weekly plan." editable photoInTitle galleryPhotoFallback={(r) => workoutPhoto(r, list)} confirmDelete="exercise" reorderable dayBreak="day" dayReorder={{ days: [EVERY_DAY, ...weekDays(), COOL_DOWN], compare: compareWorkoutOrder, move: moveExercise }} dayBreakLabel={(r) => DAY_NAMES[r.day] || r.day} dayBreakDetail={(r) => <WorkoutDayMuscles names={workoutTargets(r.day, S[WP_DAYS] || {}, all)} />} dayBreakAction={(r) => <PickExercise day={r.day} compact />} onChange={fillExercise} onAdded={toExercises} onEdited={(_, r) => toExercises(r)} controller={(api) => (planApi.current = api)} />
           </div>
+          {ptab === 'week' && !weekOverview ? emptyDays.map((day) => (
+            <div key={day} className="hdiv day-divider" role="group" aria-label={`${DAY_NAMES[day]} workout plan`}>
+              <span>{DAY_NAMES[day]}</span><WorkoutDayMuscles names={workoutTargets(day, S[WP_DAYS] || {}, all)} /><span className="day-divider-action"><PickExercise day={day} compact /></span>
+            </div>
+          )) : null}
         </>
   );
 }

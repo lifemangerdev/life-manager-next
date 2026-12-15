@@ -44,10 +44,10 @@ function layout(subjects: [string, Subject][], words: Word[]) {
     return [node];
   });
   const all = [...hubs, ...nodes];
-  for (let step = 0; step < 52; step++) {
+  for (let step = 0; step < 72; step++) {
     for (const [hub, word] of links) {
       const dx = hub.x - word.x, dy = hub.y - word.y, distance = Math.hypot(dx, dy) || 1;
-      const pull = (distance - 94) * 0.035;
+      const pull = (distance - 110) * 0.035;
       word.x += dx / distance * pull;
       word.y += dy / distance * pull;
     }
@@ -55,7 +55,7 @@ function layout(subjects: [string, Subject][], words: Word[]) {
       for (const other of all) {
         if (word === other) continue;
         const dx = word.x - other.x, dy = word.y - other.y, distance = Math.hypot(dx, dy) || 1;
-        const push = Math.max(0, (other.subject ? 70 : 43) - distance) * 0.12;
+        const push = Math.max(0, (other.subject ? 78 : 68) - distance) * 0.14;
         word.x += dx / distance * push;
         word.y += dy / distance * push;
       }

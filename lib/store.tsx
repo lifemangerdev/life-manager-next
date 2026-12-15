@@ -1,11 +1,15 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import { isEditLocked, requireEditing } from './editLock';
 import { Base, saveSection, SectionDb } from './sync';
 import { withFinishDate } from './resources';
 import { withDebtBalances } from './debts';
 import { setCurrency, setDateFormat, setWeekStart, today } from './util';
 import { setLang } from './i18n';
+import { isWordDocument, syncDocWord } from './docWord';
+import { syncWordBudget } from './wordBudget';
 import { withSubjects } from './wordsubjects';
+import { withBudgetPriceHistory, withInitialBudgetPriceHistory } from './budgetPriceHistory';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
 import { createVault, hasPlain, isSealed, mapSections, openRows, rewrapVault, SEALED, sealRows, unlockVault, VaultMeta } from './vault';
 import { REPEAT_KEYS, upgrade, withRepeat, withTodoStatus } from './upgrade';
@@ -64,6 +68,7 @@ type Ctx = {
   del: (k: string, id: number) => void;
   patch: (k: string, id: number, changes: any) => void;
   setKey: (k: string, v: any) => void;
+  recordBackupStatus: (status: { last?: string; err: string }) => void;
   patchProfile: (changes: Record<string, unknown>) => void;
   replaceAll: (data: any) => void;
   /** ↶ what the last change you made was ('' when there's nothing to undo), and undoing it */
@@ -550,7 +555,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
   // 🧾 a transaction: several changes saved (and undone) as one
   const transactionFns = useRef<((s: any) => any)[] | null>(null);
-  const commit = useCallback((fn: (s: any) => any, label?: string) => {
+  const commit = useCallback((fn: (s: any) => any, label?: string, source: 'edit' | 'backupStatus' = 'edit') => {
+    if (source === 'edit' && isEditLocked()) return;
     if (transactionFns.current) { transactionFns.current.push(fn); return; }
     if (!uid) return;
     setS((prev: any) => {
@@ -574,6 +580,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [flush, persist]);
 
   const transaction = useCallback((action: () => void) => {
+    if (isEditLocked()) return;
     if (transactionFns.current) { action(); return; }
     transactionFns.current = [];
     let operations: ((s: any) => any)[];
@@ -588,7 +595,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const add = useCallback((k: string, row: any) => commit((s) => {
     const rows = s[k] || [];
     if (k === 'jr' && rows.some((r: any) => r.id === row.id || r.date === row.date)) return s;
-    return { ...s, [k]: [...rows, withFinishDate(k, undefined, row, today())] };
+    const added = k === 'bud' ? withInitialBudgetPriceHistory(row, new Date().toISOString()) : row;
+    const next = { ...s, [k]: [...rows, withFinishDate(k, undefined, added, today())] };
+    if (k === 'word' && row.inBudget) return syncWordBudget(next, row);
+    if (row.inWords && isWordDocument(k)) return syncDocWord(next, k, row);
+    return next;
   }, 'adding'), [commit]);
   // 🗑️ deleted rows go to Deleted items (restore or remove for good from there)
   const del = useCallback((k: string, id: number) => commit((s) => {
@@ -621,11 +632,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const previous = rows.find((r: any) => r.id === id);
           if (previous?.date !== changes.date && rows.some((r: any) => r.date === changes.date)) return s;
         }
-        return { ...s, [k]: rows.map((r: any) => r.id === id ? withFinishDate(k, r, { ...r, ...changes }, today()) : r) };
+        const previous = k === 'bud' ? rows.find((r: any) => r.id === id) : undefined;
+        const date = typeof changes.edited === 'string' ? changes.edited : new Date().toISOString();
+        const next = { ...s, [k]: rows.map((r: any) => {
+          if (r.id !== id) return r;
+          const next = { ...r, ...changes };
+          const tracked = previous && k === 'bud' ? withBudgetPriceHistory(previous, next, date) : next;
+          return withFinishDate(k, r, tracked, today());
+        }) };
+        if (isWordDocument(k)) {
+          const doc = next[k].find((row: any) => row.id === id);
+          return doc?.inWords ? syncDocWord(next, k, doc, rows.find((row: any) => row.id === id)) : next;
+        }
+        if (k !== 'word') return next;
+        const word = next.word.find((row: any) => row.id === id);
+        if (!word?.inBudget) return next;
+        return syncWordBudget(next, word, rows.find((row: any) => row.id === id));
       }, 'the change'),
     [commit]
   );
   const undo = useCallback(() => {
+    if (isEditLocked()) return;
     const step = undos.current.pop();
     setUndoLabel(undos.current[undos.current.length - 1]?.label || '');
     if (step) commit((s) => ({ ...s, ...step.prev }));
@@ -634,6 +661,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const value = typeof v === 'function' ? v(s[k]) : v;
     return value === s[k] ? s : { ...s, [k]: value };
   }), [commit]);
+  // Scheduled backups still run during an edit lock. Only their result may change.
+  const recordBackupStatus = useCallback(({ last, err }: { last?: string; err: string }) => commit((s) => ({
+    ...s, bak: { ...s.bak, ...(last == null ? {} : { last }), err },
+  }), undefined, 'backupStatus'), [commit]);
   const patchProfile = useCallback((changes: Record<string, unknown>) => commit((s) => ({ ...s, prof: { ...s.prof, ...changes } })), [commit]);
   // decrypted values shown in the app aren't a change: they don't count as edits to save
   const showOpened = useCallback(async () => {
@@ -653,6 +684,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
   const vaultSetup = useCallback(async (passphrase: string) => {
     if (latest.current?.vault) throw new Error('Encryption is already on.');
+    requireEditing();
     const account = captureAccount();
     const { meta, key, recovery } = await createVault(passphrase);
     account.assert();
@@ -689,6 +721,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [flush]);
   const vaultChange = useCallback(async (passphrase: string) => {
     if (!vaultKey) throw new Error('Unlock first.');
+    requireEditing();
     const account = captureAccount();
     const meta = await rewrapVault(latest.current.vault, vaultKey, passphrase);
     account.assert();
@@ -723,7 +756,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   setWeekStart(S.prof && S.prof.wstart);
   const list = (k: string) => S[k] || [];
   return (
-    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, resetPassword, recovering, setNewPassword, logout, syncedAt, saveError, saveStatus: saveError ? (isOffline() ? 'offline' : 'error') : saving ? 'saving' : 'saved', retrySync: async () => { await sendPendingFiles(); return flush(); }, restoreDeleted, purgeDeleted, transaction, loginPhone, add, del, patch, setKey, patchProfile, replaceAll, undo, undoLabel, list, vault: !S.vault ? 'off' : vaultOpen ? 'open' : 'locked', vaultSetup, vaultUnlock, vaultLock, vaultChange }}>
+    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, resetPassword, recovering, setNewPassword, logout, syncedAt, saveError, saveStatus: saveError ? (isOffline() ? 'offline' : 'error') : saving ? 'saving' : 'saved', retrySync: async () => { await sendPendingFiles(); return flush(); }, restoreDeleted, purgeDeleted, transaction, loginPhone, add, del, patch, setKey, recordBackupStatus, patchProfile, replaceAll, undo, undoLabel, list, vault: !S.vault ? 'off' : vaultOpen ? 'open' : 'locked', vaultSetup, vaultUnlock, vaultLock, vaultChange }}>
       {children}
     </StoreCtx.Provider>
   );
@@ -789,6 +822,7 @@ function files(store: 'p' | 'att' | 'bak') {
       return data ? data.value : undefined;
     },
     put: async (x: any) => {
+      if (store !== 'bak') requireEditing();
       const account = owned();
       if (isOffline()) { await queueFile({ uid: account.id, store, id: String(x.id), op: 'put', x }); return; }
       try { await upload(x, account); } catch (err) {
@@ -798,6 +832,7 @@ function files(store: 'p' | 'att' | 'bak') {
       }
     },
     remove: async (id: string | number) => {
+      if (store !== 'bak') requireEditing();
       const account = owned();
       if (isOffline()) { await queueFile({ uid: account.id, store, id: String(id), op: 'remove' }); return; }
       try { await removeNow(id, account); } catch (err) {
@@ -807,6 +842,7 @@ function files(store: 'p' | 'att' | 'bak') {
       }
     },
     clear: async () => {
+      if (store !== 'bak') requireEditing();
       const account = owned();
       const { error } = await supabase.from('user_files').delete().eq('user_id', account.id).eq('store', store);
       account.assert();

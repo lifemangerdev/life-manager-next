@@ -180,7 +180,7 @@ describe('goals', () => {
     expect(by('measure')).toMatchObject({ hide: true, noShow: true }); // 📏 Done when… is no longer asked
     expect(by('why').opt).toBeFalsy(); expect(by('deleg')).toMatchObject({ l: 'Delegate to', ref: 'con' });
     expect(by('prog')).toBeUndefined();
-    expect(by('status').o).toEqual(['Not started', 'In progress', 'Completed']);
+    expect(by('status').o).toEqual(['Not started', 'In progress', 'On hold', 'Completed']);
     expect(by('biz').many).toBe(true);
     expect(by('share').o).toEqual(['Personal', 'Work', 'Both']);
     // 🗂️ All first, then the jobs

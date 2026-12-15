@@ -144,3 +144,49 @@ it('groups separate roles under the same name and opens each role from its group
     history.replaceState(null, '', '/');
   }
 });
+
+it('opens full-page role notes, applies a template and keeps the edits on the role', async () => {
+  window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as any;
+  localStorage.setItem('lifemgr-view-role', 'table');
+  const { Roles } = await import('@/components/pages/lists');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const role = data.role[0];
+  data.roleNoteTemplates = [{ id: 4, name: 'Kitchen handbook', html: '<h3>Name</h3><p></p><h3>Opening checks</h3>' }];
+  const patch = vi.spyOn(store, 'patch').mockImplementation((key, id, changes) => {
+    if (key === 'role' && id === role.id) Object.assign(role, changes);
+  });
+  const button = (label: string) => [...host.querySelectorAll('button')].find(item => item.textContent?.includes(label))!;
+  const editor = () => host.querySelector<HTMLDivElement>('[role="textbox"][aria-label="Role notes"]')!;
+  try {
+    await act(async () => root.render(h(Roles)));
+    await act(async () => host.querySelector<HTMLButtonElement>('.name-open')!.click());
+    await act(async () => button('Open notes').click());
+    expect(editor().closest('.fullv')?.querySelector('h1')?.textContent).toContain('Notes · Head chef');
+    expect(patch).not.toHaveBeenCalled();
+    await act(async () => button('Start from template').click());
+    expect(editor().textContent).toContain('Head chef');
+    expect(editor().textContent).toContain('Opening checks');
+    await act(async () => {
+      editor().insertAdjacentHTML('beforeend', '<p>Check the ovens.</p>');
+      editor().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const close = editor().closest('.fullv')!.querySelector<HTMLButtonElement>('[aria-label="Close full page view"]')!;
+    await act(async () => close.click());
+    expect(patch).toHaveBeenCalledWith('role', role.id, expect.objectContaining({
+      notesHtml: expect.stringContaining('Check the ovens.'),
+      notesTemplate: '4',
+    }));
+    await act(async () => button('Open notes').click());
+    expect(editor().textContent).toContain('Check the ovens.');
+  } finally {
+    await act(async () => root.unmount());
+    patch.mockRestore();
+    delete role.notesHtml;
+    delete role.notesTemplate;
+    delete role.edited;
+    delete data.roleNoteTemplates;
+    host.remove();
+    history.replaceState(null, '', '/');
+  }
+});

@@ -17,6 +17,7 @@ it('👤 adding a contact: only Main open, the other boxes folded; ⊞ Expand al
   await act(async () => { api.add(); });
   const boxes = [...document.querySelectorAll('form fieldset.fsect')] as HTMLElement[];
   expect(boxes.length).toBeGreaterThan(2);
+  expect(el.querySelector('form [data-f="admire"] input[type="checkbox"]')).toBeTruthy();
   expect(boxes.map((b) => b.classList.contains('shut'))).toEqual(boxes.map((_, i) => i > 0));
   const expand = [...document.querySelectorAll('form .fsect-all button')].find((b) => /Expand all/.test(b.textContent || '')) as HTMLButtonElement;
   await act(async () => { expand.click(); });
@@ -29,11 +30,13 @@ it('👤 adding a contact: only Main open, the other boxes folded; ⊞ Expand al
 it('🎭 Known as is a searchable dropdown (Figures)', async () => {
   const { C } = await import('@/lib/config');
   expect(C.nm.f.find((f) => f.n === 'roles')).toMatchObject({ t: 'multi', search: true });
+  expect(C.nm.f.find((f) => f.n === 'admire')).toMatchObject({ t: 'checkbox', l: 'Admire?' });
   const { Crud } = await import('@/components/Crud');
   const el = document.createElement('div'); document.body.append(el);
   let api: any;
   await act(async () => { createRoot(el).render(h(Crud as any, { k: 'nm', empty: '', editable: true, controller: (a: any) => (api = a) })); });
   await act(async () => { api.add(); });
+  expect(el.querySelector('form [data-f="admire"] input[type="checkbox"]')).toBeTruthy();
   const wrap = el.querySelector('form [data-f="roles"]') as HTMLElement;
   expect(wrap.querySelector('input[type="search"]')).toBeTruthy();
   expect(wrap.querySelectorAll('input[type="checkbox"]').length).toBe(0);

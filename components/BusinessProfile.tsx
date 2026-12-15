@@ -19,7 +19,7 @@ type F = [string, string, string, 'text' | 'para' | 'url' | 'email' | 'tel' | 'm
 const SECTIONS: [string, F[]][] = [
   ['🏷️ About', [
     ['tagline', 'Tagline', 'e.g. Home-style meals, delivered hot', 'text'], ['bnature', 'Business nature', 'Pick or type one, e.g. Service provider', 'nature'],
-    ['about', 'About', 'What the business does, for whom', 'para'], ['offer', 'Products / services', 'e.g. Tiffins, catering, meal plans', 'para'],
+    ['brief', 'Business brief', 'A short description of the business', 'para'], ['about', 'About', 'What the business does, for whom', 'para'], ['offer', 'Products / services', 'e.g. Tiffins, catering, meal plans', 'para'],
     // 🌟 the same vision and mission as in Vision and Goals (the business's statement there): edited in either place
     ['vision', 'Vision', 'Where it’s headed, what it will become', 'para'], ['mission', 'Mission', 'What it does each day to get there', 'para'], ['staff', 'Team size', 'e.g. 12', 'text'],
   ]],
@@ -53,7 +53,7 @@ export function BusinessProfiles() {
     <>
       {bizs.length > 1 ? (
         <div className="sub" role="tablist" aria-label="Which business">
-          {bizs.map((b: any) => <button key={b.id} type="button" role="tab" aria-selected={b === cur} className={b === cur ? 'on' : ''} onClick={() => setPick(String(b.id))}>🏢 {b.name || 'Business'}</button>)}
+          {bizs.map((b: any) => <button key={b.id} type="button" role="tab" aria-selected={b === cur} className={b === cur ? 'on' : ''} onClick={() => setPick(String(b.id))}><span className="withpic">{b.logo ? <AttImg att={b.logo} alt="" className="logo" /> : <span aria-hidden="true">🏢</span>}{b.name || 'Business'}</span></button>)}
         </div>
       ) : null}
       <BusinessProfile key={cur.id} b={cur} />
@@ -71,6 +71,7 @@ function BusinessProfile({ b }: { b: any }) {
   // the form starts afresh when Google fills the address parts, so they show
   const [formKey, setFormKey] = useState(0);
   const [fullAddr, setFullAddr] = useState(String(b.fullAddr || ''));
+  const [brief, setBrief] = useState(String(b.brief || ''));
   // 🏭 the same choices as an organization's business nature (and any typed before)
   const natures = [...new Set([...list('bnat').map((x: any) => String(x.name || '').trim()), ...((C.ven.f.find((f) => f.n === 'bnature')?.o || []) as string[]), ...list('ven').flatMap((x: any) => naturesOf(x.bnature)), ...list('biz').map((x: any) => String(x.bnature || '').trim())].filter(Boolean))];
   const id = b.id, month = today().slice(0, 7);
@@ -146,6 +147,8 @@ function BusinessProfile({ b }: { b: any }) {
                     : t === 'para' && k === 'fullAddr'
                       // 🏠 always copyable: what's typed now, saved or not
                       ? <span className="inwrap"><textarea name={k} rows={3} value={fullAddr} onChange={(e) => setFullAddr(e.target.value)} placeholder={ph} /><CopyBtn text={fullAddr} label="Copy Full address" /></span>
+                    : t === 'para' && k === 'brief'
+                      ? <span className="inwrap"><textarea name={k} rows={3} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={ph} /><CopyBtn text={brief} label="Copy Business brief" /></span>
                     : t === 'para' ? <textarea name={k} rows={3} defaultValue={valOf(k)} placeholder={ph} />
                     // 📋 links, email and phone can be copied (what's saved)
                     : <span className="inwrap"><input name={k} type={t === 'text' ? 'text' : t} defaultValue={b[k] || ''} placeholder={ph} />{['url', 'email', 'tel'].includes(t) && b[k] ? <CopyBtn text={String(b[k])} label={`Copy ${l}`} /> : null}</span>}

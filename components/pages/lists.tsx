@@ -8,13 +8,16 @@ import { ListExport } from '../ListExport';
 import { InlineTableCell } from '../crud/InlineTableCell';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, BIZ_NATURES, C, Field, naturesOf, FEAT_STATUS, PROB_STATUS, isCustOrg, isEmailAccount, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, PRODCAT_KEY, placeTitle, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, BIZ_NATURES, C, Field, naturesOf, FEAT_STATUS, PROB_STATUS, isCustOrg, isEmailAccount, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, onSide, PRODCAT_KEY, placeTitle, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY, workOptionLogo } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
-import { activities, actLists, norm, roleActivityNames } from '@/lib/activityList';
+import { activities, actLists, norm, REMOVED_ACTIVITY_KEYS, roleActivityNames } from '@/lib/activityList';
+import { buildDatabaseRows, databaseRoute, DATABASE_PLACE_KINDS, DATABASE_SOURCES, filterDatabaseRows } from '@/lib/databaseList';
+import { wordBudgetAttachmentIds } from '@/lib/wordBudget';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { cm, fmtDate, fmtMins, money, sumOf, today, ym, weekDays, weekPos, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, ListOrAnalytics, CopyBtn, MaskCell, Empty, FullView, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AddressInput, AttImg, PasswordInput, SearchPick, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, RefMany, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
+import { addInList, AddressInput, AttImg, PasswordInput, SearchPick, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, RefMany, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder, takeFindInList, useDropdown } from '../Crud';
+import { WordSubjectChips } from '../WordSubjectChips';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
@@ -36,6 +39,7 @@ import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerFor, startTimerForCourse, t
 import { inertBox } from '@/lib/links';
 import { WordSpiderweb } from './WordSpiderweb';
 import { DEFAULT_WORD_TEMPLATE, notesFromTemplate } from '@/lib/notesTemplate';
+import { CourseNotes } from './notes';
 import { cleanHtml, makeChecklist, runTool, JournalDayAssignment, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
 import { fromBudget, fromPlace } from '@/lib/placeitems';
 export { ActivityList } from './activities';
@@ -188,9 +192,75 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
  * 📋 Lists › Overview: what's in Lists itself (Areas, Places, Passwords, Ideas, Weaknesses, and Belongings: Clothing,
  * Software, Bags, Vendors). Books, movies and other learning resources are in Study now.
  */
+
+/** A searchable, live directory of existing records across Lists, Study and the other source pages. */
+export function DatabaseList() {
+  const { list, S } = useStore();
+  const scoped = useScopedList();
+  const nav = useContext(NavCtx);
+  const [query, setQuery] = useState('');
+  const [type, setType] = useState('');
+  const activityRows = activities(actLists(scoped));
+  const rows = buildDatabaseRows(scoped, activityRows, S[REMOVED_ACTIVITY_KEYS] || [], list, list);
+  const shown = filterDatabaseRows(rows, query, type);
+  const counts = new Map<string, number>();
+  rows.forEach((row) => counts.set(row.type, (counts.get(row.type) || 0) + 1));
+  const types = [...DATABASE_SOURCES.map((source) => source.type), 'Activities', 'Places']
+    .filter((name) => counts.has(name));
+  const open = (row: (typeof rows)[number]) => {
+    const route = databaseRoute(row.k);
+    if (!route) throw new Error(`No Database list route is configured for “${row.k}”.`);
+    findInList(row.k, row.title, row.k === 'act' ? undefined : row.id);
+    nav(route[0], route[1]);
+  };
+  const summary = (row: (typeof rows)[number]) => {
+    const record = row.record;
+    const parts = [record.meaning, record.subj, record.area, record.cat, record.status, record.author,
+      record.publisher, record.year, record.city, record.roleGroup]
+      .flatMap((value) => Array.isArray(value) ? value : [value])
+      .filter((value) => typeof value === 'string' || typeof value === 'number')
+      .map((value) => String(value).trim()).filter(Boolean);
+    return [...new Set(parts)].join(' · ').slice(0, 180);
+  };
+  return (
+    <>
+      <Hint>One live directory of your existing records. Choose a type or search, then open an item in its original list.</Hint>
+      <div className="lbar" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+          placeholder="🔎 Search the database list" aria-label="Search Database list" style={{ flex: 1, minWidth: 200 }} />
+        <span className="mu" aria-live="polite">{shown.length} of {rows.length}</span>
+      </div>
+      <div className="sub" role="radiogroup" aria-label="Database list type" style={{ marginTop: 0 }}>
+        <button type="button" role="radio" aria-checked={!type} className={!type ? 'on' : ''} onClick={() => setType('')}>
+          All ({rows.length})
+        </button>
+        {types.map((name) => <button key={name} type="button" role="radio" aria-checked={type === name}
+          className={type === name ? 'on' : ''} onClick={() => setType(type === name ? '' : name)}>
+          {name} ({counts.get(name)})
+        </button>)}
+      </div>
+      {!shown.length ? <Empty>{rows.length ? 'Nothing matches your search.' : 'No records yet in the included lists.'}</Empty> : (
+        <div className="cgrid" data-k="database">
+          {shown.map((row) => (
+            <article key={`${row.k}:${row.id ?? row.title}`} className="card ccard open database-card">
+              <button type="button" className="database-card-button" onClick={() => open(row)} aria-label={`Open ${row.title} in ${row.type}`}>
+                {row.photo ? <AttImg att={row.photo} alt="" className="cph" /> : <span className="cph" aria-hidden="true">{row.icon}</span>}
+                <h4>{row.title}</h4>
+                <span className="tag">{row.icon} {row.type}</span>
+                {summary(row) ? <span className="mu database-card-summary">{summary(row)}</span> : null}
+                <span className="database-card-open-label">Open in original list ↗</span>
+              </button>
+            </article>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 /**
  * 📚 Study › Overview: words, subjects, skills, institutes and quotes, then each learning resource (books, videos,
- * courses, music, movies, documentaries, podcasts), and what was added lately — each card opening its page.
+ * courses, music, movies, web series, documentaries, podcasts), and what was added lately — each card opening its page.
  */
 export function StudyOverview() {
   const { list } = useStore();
@@ -202,7 +272,7 @@ export function StudyOverview() {
   const words = list('word').filter((w: any) => !w.arch && !isWeakness(w));
   const LISTS: [string, string, string, string][] = [
     ['word', '🔤', 'Words', 'word'], ['wsub', '📘', 'Subjects', 'name'], ['sk', '🛠️', 'Skills', 'title'], ['edu', '🏫', 'Institutes', 'name'], ['qt', '💬', 'Quotes', 'quote'],
-    ['bk', '📖', 'Books', 'title'], ['video', '▶️', 'Videos', 'title'], ['crs', '🎓', 'Courses', 'title'], ['mus', '🎵', 'Music', 'title'], ['mv', '🎬', 'Movies', 'title'], ['dcm', '📽️', 'Documentaries', 'title'], ['pod', '🎙️', 'Podcasts', 'title'], ['blog', '📰', 'Blogs', 'title'],
+    ['bk', '📖', 'Books', 'title'], ['video', '▶️', 'Videos', 'title'], ['crs', '🎓', 'Courses', 'title'], ['mus', '🎵', 'Music', 'title'], ['mv', '🎬', 'Movies', 'title'], ['wser', '📺', 'Web series', 'title'], ['dcm', '📽️', 'Documentaries', 'title'], ['pod', '🎙️', 'Podcasts', 'title'], ['blog', '📰', 'Blogs', 'title'],
   ];
   const recent = LISTS.flatMap(([k, i, l, nf]) => list(k).map((x: any) => ({ i, l, name: x[nf] || x.name || x.title, at: x.created || '' })))
     .filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
@@ -211,7 +281,7 @@ export function StudyOverview() {
       <Stats>
         <Stat l="🔤 Words" v={words.length} />
         <Stat l="📖 Reading now" v={n('bk', 'Reading')} />
-        <Stat l="▶️ Watching now" v={n('mv', 'Watching') + n('dcm', 'Watching') + n('video', 'In progress')} />
+        <Stat l="▶️ Watching now" v={n('mv', 'Watching') + n('wser', 'Watching') + n('dcm', 'Watching') + n('video', 'In progress')} />
         <Stat l="🎓 Courses in progress" v={n('crs', 'In progress')} />
       </Stats>
       {/* ℹ️ info on / off: each card's numbers, or just its cover and title (remembered in this browser) */}
@@ -226,6 +296,7 @@ export function StudyOverview() {
         <HomeCard cover defCover bare={noInfo} go="study:qt" icon="💬" title="Quotes" rows={[['Quotes', n('qt')], ['Favourites', list('qt').filter((q: any) => q.fav).length]]} />
         <HomeCard cover defCover bare={noInfo} go="study:bk" icon="📖" title="Books" rows={[['Finished', of('bk', 'Finished')], ['Reading', n('bk', 'Reading')], ['To read', n('bk', 'To read')]]} />
         <HomeCard cover defCover bare={noInfo} go="study:mv" icon="🎬" title="Movies" rows={[['Watched', of('mv', 'Watched')], ['Watching', n('mv', 'Watching')], ['To watch', n('mv', 'To watch')]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:wser" icon="📺" title="Web series" rows={[['Watched', of('wser', 'Watched')], ['Watching', n('wser', 'Watching')], ['To watch', n('wser', 'To watch')]]} />
         <HomeCard cover defCover bare={noInfo} go="study:mus" icon="🎵" title="Favourite Music" rows={[['Songs', n('mus')], ['Singers', new Set(list('mus').map((x: any) => String(x.artist || '').trim()).filter(Boolean)).size]]} />
         <HomeCard cover defCover bare={noInfo} go="study:crs" icon="🎓" title="Courses" rows={[['Completed', of('crs', 'Completed')], ['In progress', n('crs', 'In progress')], ['Want to take', n('crs', 'Want to take')]]} />
         <HomeCard cover defCover bare={noInfo} go="study:video" icon="▶️" title="Videos" rows={[['Watched', of('video', 'Watched')], ['In progress', n('video', 'In progress')], ['To watch', n('video', 'To watch')]]} />
@@ -243,8 +314,38 @@ export function StudyOverview() {
 }
 
 export function ActivityAchievementsLogger() {
-  return <Crud k="activityAchievementLog" editable editInName dayBreak="date" addLabel="Log an entry"
-    confirmDelete="entry" empty="No activities or achievements logged yet." />;
+  const { list, add, readOnly } = useStore();
+  const scope = useScope();
+  const entries = list('activityAchievementLog');
+  const existing = new Set(entries.map((entry: any) => String(entry.goalId || '')).filter(Boolean));
+  const completed = list('goal').filter((goal: any) => !goal.arch && goal.status === 'Completed' && goal.kind !== 'Todo' && String(goal.title || '').trim() && onSide(goal, scope === 'all' ? '*' : scope));
+  const pending = completed.filter((goal: any) => !existing.has(String(goal.id)));
+  const addCompleted = () => {
+    const now = new Date().toISOString(), date = today(), added = new Set(existing);
+    pending.forEach((goal: any, index) => {
+      const goalId = String(goal.id);
+      if (added.has(goalId)) return;
+      const ids = bizIds(goal);
+      const biz = ids.find((id) => !id.startsWith('wk:'));
+      add('activityAchievementLog', {
+        id: Date.now() + index,
+        title: String(goal.title).trim(),
+        date,
+        type: 'Achievement',
+        share: goal.share || (ids.length ? 'Work' : 'Personal'),
+        ...(biz ? { biz } : {}),
+        goalId,
+        notes: [goal.why, goal.notes].filter((value) => String(value || '').trim()).join('\n\n'),
+        created: now,
+      });
+      added.add(goalId);
+    });
+  };
+  return <>
+    {!readOnly ? <div className="lbar"><button type="button" className="btn" disabled={!pending.length} onClick={addCompleted}>🏆 Add completed goals as achievements ({pending.length})</button></div> : null}
+    <Crud k="activityAchievementLog" editable editInName dayBreak="date" addLabel="Log an entry"
+      confirmDelete="entry" empty="No activities, failures, or achievements logged yet." />
+  </>;
 }
 
 export function ListsOverview() {
@@ -300,7 +401,7 @@ export function ListsOverview() {
         {shownHere('weak') ? <HomeCard cover bare={noInfo} go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} /> : null}
         <HomeCard cover bare={noInfo} go="lists:act" icon="🧩" title="Activity list" rows={[['Activities', acts.filter((a) => a.uses.some((u) => u.main)).length], ['Sub-activities', acts.filter((a) => a.uses.some((u) => !u.main)).length], ['With a photo', acts.filter((a) => a.photo).length]]} />
         <HomeCard bare={noInfo} go="lists:activityAchievementLog" icon="🏅" title="Activity , Failures & Achievements Logger"
-          rows={[['Activities', activityEntries.filter((entry: any) => entry.type === 'Activity').length], ['Achievements', activityEntries.filter((entry: any) => entry.type === 'Achievement').length]]} />
+          rows={[['Activities', activityEntries.filter((entry: any) => entry.type === 'Activity').length], ['Failures', activityEntries.filter((entry: any) => entry.type === 'Failure').length], ['Achievements', activityEntries.filter((entry: any) => entry.type === 'Achievement').length]]} />
         <HomeCard cover bare={noInfo} go="lists:prob" icon="🧱" title="Problems" rows={[['Active', list('prob').filter(isActiveProb).length], ['Past', list('prob').filter((r: any) => !isActiveProb(r)).length]]} />
         {shownHere('dream') ? <HomeCard cover bare={noInfo} go="lists:dream" icon="🌙" title="Sleep dream log" rows={[['Dreams', list('dream').length], ['Last', list('dream').map((d: any) => String(d.date || '')).sort().pop() || '—']]} /> : null}
         {shownHere('mood') ? <HomeCard cover bare={noInfo} go="lists:mood" icon="😊" title="Feelings, mood & urges" rows={[['Today', todayMood ? todayMood.mood : '—'], ['Days logged', moodDays], ['Logs', moods.length], ['🌊 Urges today', list('urge').filter((u: any) => u.date === today()).length]]} /> : null}
@@ -614,14 +715,14 @@ function WordsContaining({ word, onOpen }: { word: string; onOpen: (r: any) => v
 
 /** 🖼️ A word's cover photo, changed right in its details page: a photo from the device, a link to one, or removed. */
 function WordCover({ w }: { w: any }) {
-  const { patch } = useStore();
+  const { patch, list } = useStore();
   const [linking, setLinking] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const f = C.word.f.find((x) => x.n === 'photo')!;
   const put = async (fd: FormData) => {
     setBusy(true); setErr('');
-    const res = await readFileField(f, fd, w.photo, `word-${w.id}-photo`);
+    const res = await readFileField(f, fd, w.photo, `word-${w.id}-photo`, wordBudgetAttachmentIds(list, 'word', w));
     setBusy(false);
     if ('err' in res) { setErr(res.err); return; }
     setLinking(false);
@@ -646,6 +747,41 @@ function WordCover({ w }: { w: any }) {
 
 /** The kinds of a word's details that can be changed right in its details page. */
 const WORD_INLINE = ['text', 'select', 'combo', 'checkbox', 'chips', 'tags', 'date', 'number'];
+function WordSubjectInput({ initial, save, cancel }: { initial: string; save: (value: string) => void; cancel: () => void }) {
+  const { list } = useStore();
+  const [selected, setSelected] = useState(() => initial.split(',').map(v => v.trim()).filter(Boolean));
+  const [value, setValue] = useState('');
+  const parts = value.split(',');
+  const query = parts.pop() || '';
+  const merge = (extra: string[]) => [...new Map([...selected, ...extra].map(v => v.trim()).filter(Boolean).map(v => [norm(v), v])).values()];
+  const chosen = new Set(merge(parts).map(v => norm(v)));
+  const finish = () => save(merge([...parts, query]).join(','));
+  const suggestions = new Map<string, { v: string; img: any }>();
+  for (const subject of list('wsub')) {
+    const name = String(subject.name || '').trim();
+    const key = norm(name);
+    if (name && !subject.arch && !chosen.has(key) && !suggestions.has(key)) suggestions.set(key, { v: name, img: subject.photo });
+  }
+  const dropdown = useDropdown([...suggestions.values()].sort((a, b) => a.v.localeCompare(b.v)), query,
+    name => { setSelected(merge([...parts, name])); setValue(''); },
+    undefined, '', false, undefined, true);
+  return <div className="chips sug">
+    {selected.map(name => <span className="tag" key={name}>{name}
+      <button type="button" aria-label={`Remove ${name}`} onMouseDown={e => e.preventDefault()}
+        onClick={() => setSelected(selected.filter(item => item !== name))}>×</button>
+    </span>)}
+    <input {...dropdown.inputProps} autoFocus value={value} aria-label="Subjects" placeholder="Pick or type subjects"
+      onChange={event => { setValue(event.target.value); dropdown.setHi(0); }}
+      onBlur={() => { dropdown.inputProps.onBlur(); finish(); }}
+      onKeyDown={event => {
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel(); }
+        else if (!dropdown.onKey(event) && event.key === 'Enter') { event.preventDefault(); finish(); }
+      }} />
+    <button type="button" className="fclear" onMouseDown={e => e.preventDefault()} onClick={finish}>Done</button>
+    {dropdown.menu}
+  </div>;
+}
+
 /**
  * ✏️ One of a word's details, changed right in its details page: a click on it (or Enter) opens it to edit; leaving
  * it, or Enter (Ctrl + Enter in a paragraph), saves; Esc puts it back. Lists (subjects, tags) are comma separated.
@@ -672,6 +808,7 @@ function WordProp({ f, w }: { f: Field; w: any }) {
       {shown ? (f.n === 'word' ? shown : <LinkText text={shown} />) : <span className="mu">＋ Add</span>} <span className="wprop-ic" aria-hidden="true">✏️</span>
     </button>
   );
+  if (f.n === 'subj') return <WordSubjectInput initial={shown} save={save} cancel={() => setEditing(false)} />;
   const opts: string[] = t === 'select' || t === 'combo' ? flatOptions([...(Array.isArray(f.o) ? f.o : []), ...(f.opts ? f.opts(list) : [])]).map((o) => o.v) : [];
   const keys = (e: any) => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEditing(false); }
@@ -1024,6 +1161,7 @@ function WordBulk({ rows }: { rows: any[] }) {
 function AddManyWords({ onClose, after }: { onClose: () => void; after?: (r: any) => void }) {
   const { list, add } = useStore();
   const [text, setText] = useState('');
+  const [inBudget, setInBudget] = useState(false);
   // 📷 words read from photos (a line each), added to the box to check before adding
   const [ocr, setOcr] = useState('');
   const fromPhotos = async (files: FileList | null) => {
@@ -1044,7 +1182,7 @@ function AddManyWords({ onClose, after }: { onClose: () => void; after?: (r: any
   const fresh = names.filter((n) => !have.has(n.toLowerCase()));
   const go = () => {
     const now = Date.now(), at = new Date().toISOString();
-    fresh.forEach((n, i) => { const r = { id: now + i, word: n, status: 'Not started', created: at }; add('word', r); after?.(r); });
+    fresh.forEach((n, i) => { const r = { id: now + i, word: n, status: 'Not started', ...(inBudget ? { inBudget } : {}), created: at }; add('word', r); after?.(r); });
     onClose();
   };
   return (
@@ -1055,6 +1193,7 @@ function AddManyWords({ onClose, after }: { onClose: () => void; after?: (r: any
       {ocr ? <p className="mu" role="status" style={{ fontSize: 13, margin: '0 0 6px' }}>{ocr}</p> : null}
       <textarea autoFocus rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={'One word a line, or comma-separated:\nserendipity\nephemeral, ubiquitous'} style={{ width: '100%' }} />
       <p className="mu" style={{ fontSize: 13 }}>{fresh.length} new{names.length - fresh.length ? ` · ${names.length - fresh.length} already in your words` : ''}</p>
+      <label><input type="checkbox" checked={inBudget} onChange={(e) => setInBudget(e.target.checked)} /> Add these words to Budget too?</label>
       <div className="modal-act"><button type="button" className="btn" disabled={!fresh.length} onClick={go}>Add {fresh.length} word{fresh.length === 1 ? '' : 's'}</button></div>
     </Popup>
   );
@@ -1261,6 +1400,8 @@ export function Words() {
           onChange={suggestFromWord}
           copyOf={(r) => String(r.word || '')}
           charts={(rows) => <WordAnalytics rows={rows} />}
+          cardTop={(r) => <WordSubjectChips word={r} editable={!readOnly} />}
+          galleryHide={['subj']}
           // 🌳 Hierarchy: each word with the narrower ones under it (Capitalism under Economics); the other views stay a flat list
           ownView={[
             { label: 'Hierarchy', ic: '🌳', render: (rows, act) => <WordTree rows={rows} act={act} onOpen={setOpen} rowAct={wordActions} /> },
@@ -1311,6 +1452,7 @@ export function Subjects() {
   const { list, setKey } = useStore();
   const [openSub, setOpenSub] = useState<string | null>(null);
   const [openWord, setOpenWord] = useState<any>(null);
+  const [subjectTab, setSubjectTab] = useState<'all' | 'fav'>('all');
   const words = list('word'), subs = list('wsub');
   // several deleted at once each build on the last
   const wordsNow = useRef(words);
@@ -1337,21 +1479,34 @@ export function Subjects() {
     wordsNow.current = wordsNow.current.map((w: any) => (inSub(w, name) ? { ...w, subj: to([].concat(w.subj || [])), edited } : w));
     setKey('word', wordsNow.current);
   };
-  const shown = openSub ? words.filter((w: any) => !w.arch && inSub(w, openSub)).sort((a: any, b: any) => textOrder.compare(String(a.word), String(b.word))) : [];
+  const shown = openSub ? words.filter((w: any) => !w.arch && inSub(w, openSub)) : [];
   return (
     <>
+      <div className="sub" role="tablist" aria-label="Subject list">
+        <button type="button" role="tab" aria-selected={subjectTab === 'all'} className={subjectTab === 'all' ? 'on' : ''} onClick={() => setSubjectTab('all')}>All subjects ({subs.length.toLocaleString('en-IN')})</button>
+        <button type="button" role="tab" aria-selected={subjectTab === 'fav'} className={subjectTab === 'fav' ? 'on' : ''} onClick={() => setSubjectTab('fav')}>⭐ Favourites ({subs.filter((subject: any) => !!subject.fav).length.toLocaleString('en-IN')})</button>
+      </div>
       <Crud
-        k="wsub" editable parentField="parent" childLabel="sub-subject" collapsibleChildren noSubBox confirmDelete="subject" empty="No subjects yet: add one, or type one on a word."
+        key={subjectTab}
+        k="wsub" editable parentField="parent" childLabel="sub-subject" collapsibleChildren noSubBox confirmDelete="subject" empty="No subjects yet: add one, or type one on a word." photoInTitle
+        filter={subjectTab === 'fav' ? (subject) => !!subject.fav : undefined}
         onOpen={(r) => setOpenSub(r.name)}
         extra={[{ l: 'Words', ic: '🔤', cell: (r) => <button type="button" className="fclear" onClick={() => setOpenSub(r.name)}>🔤 {(counts.get(String(r.name).toLowerCase()) || 0).toLocaleString('en-IN')}</button> }]}
         onEdited={(before, after) => { if (before.name !== after.name) changeWords(before.name, (l) => [...new Set(l.map((s) => (s.toLowerCase() === before.name.toLowerCase() ? after.name : s)))]); }}
         onDeleted={(r) => changeWords(r.name, (l) => l.filter((s) => s.toLowerCase() !== String(r.name).toLowerCase()))}
       />
       {openSub && !openWord ? (
-        <Popup title={<>🎓 {openSub} ({shown.length.toLocaleString('en-IN')})</>} onClose={() => setOpenSub(null)}>
-          {shown.length ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{shown.slice(0, 500).map((w: any) => <button key={w.id} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={() => setOpenWord(w)}>{w.word}</button>)}</div> : <Empty>No words in this subject yet.</Empty>}
-          {shown.length > 500 ? <p className="mu">Showing the first 500. Filter by this subject in Words to see them all.</p> : null}
-        </Popup>
+        <FullView title={<>🎓 {openSub}</>} meta={<span className="mu">{shown.length.toLocaleString('en-IN')} related words</span>} onClose={() => setOpenSub(null)}>
+          <Crud
+            k="word"
+            filter={(word) => !word.arch && inSub(word, openSub)}
+            editable
+            noAdd
+            photoInTitle
+            empty="No words in this subject yet."
+            onOpen={setOpenWord}
+          />
+        </FullView>
       ) : null}
       {openWord ? <WordSheet key={openWord.id} w={words.find((x: any) => x.id === openWord.id) || openWord} onClose={() => setOpenWord(null)} onOpen={setOpenWord} /> : null}
     </>
@@ -1865,6 +2020,10 @@ function CourseView({ id, onClose }: { id: any; onClose: () => void }) {
           <textarea key={`notes-${c.id}`} rows={4} defaultValue={c.notes || ''} placeholder="What you’re learning, takeaways…" style={{ width: '100%' }} aria-label="Course notes"
             onBlur={(e) => { if (e.target.value !== (c.notes || '')) patch('crs', c.id, { notes: e.target.value, edited: new Date().toISOString() }); }} />
         </section>
+        <section aria-label="Full-page course notes">
+          <h3>📄 Full-page notes</h3>
+          <CourseNotes key={c.id} courseId={String(c.id)} />
+        </section>
       </div>
     </FullView>
   );
@@ -2004,6 +2163,7 @@ export function Videos() {
   );
 }
 export const Documentaries = () => <StatusList k="dcm" label="Documentaries" statuses={WATCH} empty="No documentaries yet." tabs={WATCH_TABS} person={['Director', 'dir']} />;
+export const WebSeries = () => <StatusList k="wser" label="Web series" statuses={WATCH} empty="No web series yet." tabs={WATCH_TABS} person={['Creator / showrunner', 'creator']} />;
 export const Podcasts = () => <StatusList k="pod" label="Podcasts" statuses={['To listen', 'Listening', 'Listened']} empty="No podcasts yet." tabs={[['To listen', '🎧 To listen'], ['Listening', '▶️ Listening'], ['Listened', '✅ Listened']]} person={['Host', 'host']} />;
 // 📰 a pasted blog link fills in its title and cover (where the site shares them)
 const fillBlog = (form: HTMLFormElement, name: string) => { if (name !== 'url') return; const u = ((form.elements as any).namedItem('url') as HTMLInputElement | null)?.value.trim() || ''; if (/^https?:\/\//i.test(u)) fillFromLink(form, u); };
@@ -2021,7 +2181,7 @@ export function tagUses(list: (k: string) => any[]) {
   }))));
   return uses;
 }
-const ADD_NAMES: Record<string, string> = { exp: 'Expenses', inc: 'Money in', bud: 'Budget', todo: 'Todo', goal: 'Goals', word: 'Words', road: 'Roads', ven: 'Organization', bank: 'Banks', con: 'Contacts', note: 'Notes' };
+const ADD_NAMES: Record<string, string> = { exp: 'Expenses', inc: 'Money in', bud: 'Budget', todo: 'Todo', goal: 'Goals', word: 'Words', wser: 'Web series', road: 'Roads', ven: 'Organization', bank: 'Banks', con: 'Contacts', note: 'Notes' };
 export function ProductCategories() {
   const { list, patch, transaction } = useStore();
   const rename = (before: any, after: any) => {
@@ -2594,7 +2754,12 @@ export function PlacesImport({ k, label, defaults, bizPick, askAll }: { k: strin
               {bizPick && owners.length ? (
                 <fieldset className="imp-biz">
                   <legend>🏢 For which businesses / jobs</legend>
-                  {owners.map(([id, l]) => <label key={id}><input type="checkbox" checked={forBiz.includes(id)} onChange={(e) => setForBiz((x) => (e.target.checked ? [...x, id] : x.filter((y) => y !== id)))} /> {l}</label>)}
+                  {owners.map(([id, label]) => {
+                    const logo = workOptionLogo(list, id);
+                    return <label key={id}><input type="checkbox" checked={forBiz.includes(id)} onChange={(e) => setForBiz((x) => (e.target.checked ? [...x, id] : x.filter((y) => y !== id)))} />
+                      {logo ? <AttImg att={logo} alt="" className="logo" /> : null} {label}
+                    </label>;
+                  })}
                   {preview!.again.length ? <small className="mu">{preview!.again.length} already in your list: they’re added to these too, and get the logo if they have none.</small> : null}
                 </fieldset>
               ) : null}
@@ -2853,6 +3018,7 @@ export function Places() {
   }];
   // 📍 Places, 🏘️ Sector / Locality, 🏢 Office buildings (each in a sector)
   const [tab, setTab] = useState<'ov' | 'plc' | 'sect' | 'bldg' | 'road' | 'soc' | 'hotel' | 'banq' | 'pg' | 'school' | 'mall' | 'metro' | 'chowk' | 'cowork' | 'room' | 'sport' | 'costudy' | 'houses'>('plc');
+  const [pendingDatabasePlace, setPendingDatabasePlace] = useState<ReturnType<typeof takeFindInList>>(null);
   const categoryTabs: Partial<Record<typeof tab, { type: string; label: string; empty: string }>> = {
     sport: { type: SPORTS_AREA, label: 'Sports areas', empty: 'No sports areas yet: add one, e.g. a cricket ground, turf or swimming pool.' },
     costudy: { type: CO_STUDY_PLACE, label: 'Co-study (Library)', empty: 'No co-study places yet. Add a library or study space.' },
@@ -2896,7 +3062,7 @@ export function Places() {
   const fillRegion = useFillRegion();
   const autoSectLoc = useAutoSectLoc();
   // 🗂️ everything that's a place, for the 📍 Places tab: places, office buildings, residentials, hotels, co-living / PG, schools, malls
-  const KINDS: [string, string, string][] = [['plc', '📍', 'Place'], ['bldg', '🏢', 'Office building'], ['soc', '🏡', 'Residential'], ['hotel', '🏨', 'Hotel'], ['banq', '🎉', 'Banquet hall / resort'], ['pg', '🛏️', 'Co-living / PG'], ['school', '🏫', 'School'], ['mall', '🛍️', 'Mall'], ['metro', '🚇', 'Metro station'], ['chowk', '🚦', 'Chowk'], ['cowork', '💻', 'Co-working space']];
+  const KINDS = DATABASE_PLACE_KINDS;
   const allRows = KINDS.flatMap(([k, ic, l]) => list(k).filter((r: any) => !r.arch).map((r: any) => ({ ...r, __k: k, __ic: ic, __kind: l, __name: String(r.title || r.name || '') })));
   const [plcView, setPlcViewState] = useState<'all' | 'plc'>('all');
   // 🏘️ a sector / locality opened as its own page
@@ -2915,6 +3081,31 @@ export function Places() {
   const saveNear = (w: number, d: string[]) => { setWithinState(w); setDirsState(d); try { localStorage.setItem('lifemgr-places-near', JSON.stringify({ within: w, dirs: d })); } catch {} };
   useEffect(() => { try { if (localStorage.getItem('lifemgr-places-view') === 'plc') setPlcViewState('plc'); } catch {} }, []);
   const setPlcView = (v: 'all' | 'plc') => { setPlcViewState(v); try { localStorage.setItem('lifemgr-places-view', v); } catch {} };
+  useEffect(() => {
+    const receive = () => {
+      for (const [kind] of DATABASE_PLACE_KINDS) {
+        const target = takeFindInList(kind);
+        if (!target) continue;
+        setPendingDatabasePlace(target);
+        setSectSub(false);
+        setTab(kind as typeof tab);
+        if (kind === 'plc') setPlcView('plc');
+        break;
+      }
+    };
+    receive();
+    window.addEventListener('lm-find', receive);
+    return () => window.removeEventListener('lm-find', receive);
+  }, []);
+  useEffect(() => {
+    if (!pendingDatabasePlace || pendingDatabasePlace.k !== tab
+      || (pendingDatabasePlace.k === 'plc' && plcView !== 'plc')) return;
+    const timer = window.setTimeout(() => {
+      findInList(pendingDatabasePlace.k, pendingDatabasePlace.text, pendingDatabasePlace.id, pendingDatabasePlace.intent);
+      setPendingDatabasePlace(null);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [pendingDatabasePlace, tab, plcView]);
   // 📄 a place opened from a sector's page (another tab's) is worked out too, so its page can say how far it is
   const dist = usePlaceDistances([...(tab === 'plc' && plcView === 'all' ? allRows : list(tk)), ...(placePage ? [placePage.r] : [])], String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim(), S.weatherLoc, S.prof?.defLoc);
   const distCol: Extra = { l: 'Distance', ic: '📏', after: tk === 'plc' ? 'title' : tab === 'bldg' ? 'addr' : 'name', cell: (r) => {
@@ -4469,8 +4660,65 @@ export function Values() {
  */
 /** 🧑‍💼 A role's page: what it is (business / job, department, level, reports to, pay, what it does, skills) and its 👥 people,
  * the contacts with that designation (one added here gets it). */
+const ROLE_NOTE_TEMPLATES = 'roleNoteTemplates';
+const DEFAULT_ROLE_NOTE_TEMPLATE = '<h3>Name</h3><p><br></p><h3>Responsibilities</h3><p><br></p><h3>Procedures</h3><p><br></p><h3>Notes</h3><p><br></p>';
+
+function RoleNotes({ role, onClose }: { role: any; onClose: () => void }) {
+  const { list, patch, readOnly } = useStore();
+  const templates = list(ROLE_NOTE_TEMPLATES);
+  const defaultId = String((templates.find(template => template.def) || templates[0])?.id ?? '');
+  const [selected, setSelected] = useState(() => templates.some(template => String(template.id) === role.notesTemplate)
+    ? String(role.notesTemplate) : defaultId);
+  const applied = useRef(selected);
+  const editor = useRef<HTMLDivElement | null>(null);
+  const fromTemplate = (id: string) => {
+    const template = templates.find(item => String(item.id) === id);
+    return cleanHtml(notesFromTemplate({ name: role.name || 'Role' }, template?.html || DEFAULT_ROLE_NOTE_TEMPLATE));
+  };
+  const saver = useRef(autoSaver<{ notesHtml: string; notesTemplate: string }>(
+    (notes) => patch('role', role.id, { ...notes, edited: new Date().toISOString() }),
+  )).current;
+  useEffect(() => saver.flush, [saver]);
+  const changed = () => {
+    if (!readOnly && editor.current) saver.change({ notesHtml: cleanHtml(editor.current.innerHTML), notesTemplate: applied.current });
+  };
+  return <FullView title={<>📄 Notes · {role.name || 'Role'}</>} onClose={onClose}>
+    {!readOnly ? <>
+      <div className="lbar">
+        <label>Template <select aria-label="Role notes template" value={selected} onChange={event => setSelected(event.target.value)} style={{ width: 'auto' }}>
+          <option value="">Built-in template</option>
+          {templates.map(template => <option key={template.id} value={String(template.id)}>{template.def ? '⭐ ' : ''}{template.name}</option>)}
+        </select></label>
+        <button type="button" className="fclear" onClick={() => {
+          const element = editor.current;
+          if (!element) return;
+          if (element.innerHTML !== fromTemplate(applied.current) && !window.confirm('Replace these notes with the selected template?')) return;
+          element.innerHTML = fromTemplate(selected);
+          applied.current = selected;
+          changed();
+        }}>↺ Start from template</button>
+        <button type="button" className="btn" onClick={() => { changed(); saver.flush(); }}>Save notes</button>
+      </div>
+      <div className="tb">
+        {TOOLBAR.map(([command, label, title, arg]) => <button key={title} type="button" className="tbb" aria-label={title} data-tip={title}
+          onMouseDown={event => { event.preventDefault(); runTool(command, arg); }}>{label}</button>)}
+      </div>
+    </> : null}
+    <div className="ed rt" role="textbox" aria-label="Role notes" aria-multiline="true" aria-readonly={!!readOnly}
+      contentEditable={!readOnly} suppressContentEditableWarning data-ph="Write about this role…"
+      ref={element => {
+        editor.current = element;
+        if (element && !element.dataset.init) {
+          element.dataset.init = '1';
+          element.innerHTML = role.notesHtml === undefined ? fromTemplate(applied.current) : cleanHtml(role.notesHtml);
+        }
+      }} onInput={changed} onKeyDown={event => { if (!readOnly && editor.current) stampOnAt(event, editor.current); }} />
+  </FullView>;
+}
+
 function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[]; onClose: () => void }) {
   const { list, patch } = useStore();
+  const [notesOpen, setNotesOpen] = useState(false);
   const nav = useContext(NavCtx);
   const scoped = useScopedList();
   const role = list('role').find((x: any) => String(x.id) === String(r.id)) || r;
@@ -4493,7 +4741,8 @@ function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[];
     ['🧠 Skills', linkedItems(C.role.f.find((f) => f.n === 'skills')!, role.skills, list).map((skill) => skill.name).join(', ')],
   ] as [string, any][]).filter(([, v]) => v);
   return (
-    <FullView title={<span className="withpic">{role.photo ? <AttImg att={role.photo} alt="" className="logo" /> : '🧑‍💼'} {role.name || 'Role'}</span>} onClose={onClose} meta={<span className="mu">{people.length} {people.length === 1 ? 'person' : 'people'}</span>}>
+    <>
+    <FullView title={<span className="withpic">{role.photo ? <AttImg att={role.photo} alt="" className="logo" /> : '🧑‍💼'} {role.name || 'Role'}</span>} onClose={onClose} toolbarActions={<button type="button" className="fclear" onClick={() => setNotesOpen(true)}>📄 Open notes</button>} meta={<span className="mu">{people.length} {people.length === 1 ? 'person' : 'people'}</span>}>
       {role.photo ? <AttImg att={role.photo} alt="" className="prj-cover" /> : null}
       {facts.length ? <dl className="kv">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{String(v)}</dd></div>)}</dl> : null}
       {linkedActivities.length ? <dl className="kv"><div><dt>🧩 Activities</dt><dd>{[...new Set(linkedActivities)].map((name) => {
@@ -4505,6 +4754,7 @@ function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[];
         }}>{activity}</button> : <span key={name} className="tag">{name}</span>;
       })}</dd></div></dl> : null}
       {role.does ? <><h4 style={{ margin: '12px 0 4px' }}>📋 What they do</h4><p style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}>{role.does}</p></> : null}
+      {role.notes ? <section><h4>🗒️ Notes</h4><RichText text={role.notes} /></section> : null}
       <h4 style={{ margin: '14px 0 6px' }}>👥 People <span className="mu">({people.length})</span></h4>
       {/* ＋ someone you already have in Contacts gets this designation (added to any they have) */}
       <div className="lbar role-pick" style={{ margin: '0 0 8px', gap: 8 }}>
@@ -4521,6 +4771,8 @@ function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[];
         defaults={{ desig: [role.name], side: role.share === 'Personal' ? 'Personal' : 'Professional', ...(bizIds(role).length ? { biz: bizIds(role) } : {}) }}
         empty={`No one is a ${role.name || 'holder of this role'} yet: ＋ add a person, or set this designation on a contact.`} />
     </FullView>
+    {notesOpen ? <RoleNotes key={role.id} role={role} onClose={() => setNotesOpen(false)} /> : null}
+    </>
   );
 }
 
@@ -4589,7 +4841,7 @@ export function BusinessNatures() {
 
 export const ROLE_SEEN_KEY = 'roleSeen';
 export function Roles() {
-  const { S, list, add, setKey } = useStore();
+  const { S, list, add, setKey, readOnly } = useStore();
   const key = (v: any) => String(v ?? '').trim().toLowerCase();
   // 🧑‍💼 every designation your contacts have is a role here too: added once, then kept like any other. Each one added is
   // remembered (roleSeen), so a role you delete stays deleted even while a contact still has that designation.
@@ -4637,7 +4889,12 @@ export function Roles() {
     <>
       <Hint>Each role in your businesses and jobs: what it does, the skills and salary, who it reports to and how many people it needs. 👥 People are the contacts with that designation (set on the contact); roles here are suggested there.</Hint>
       {openRole ? <RolePage r={openRole} holders={holders} onClose={() => setOpenRole(null)} /> : null}
-      <Tabbed label="Roles" main={roleList()} more={work.map(([id, name]) => [name, roleList(id, name)] as [string, ReactNode])} />
+      <Tabbed label="Roles" main={roleList()} more={[
+        ...work.map(([id, name]) => [name, roleList(id, name)] as [string, ReactNode]),
+        ...(!readOnly ? [['📄 Notes templates', <NotesTemplates collection="role" templateCollection={ROLE_NOTE_TEMPLATES}
+          templateField="notesTemplate" title="📄 Role notes templates" description="Create templates for full-page role notes. The Name section is filled from the role."
+          builtIn={DEFAULT_ROLE_NOTE_TEMPLATE} />] as [string, ReactNode]] : []),
+      ]} />
     </>
   );
 }

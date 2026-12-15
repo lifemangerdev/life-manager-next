@@ -1,13 +1,15 @@
+import { DOC_WORD_LABEL } from './docWord';
+import { WORD_BUDGET_LABEL } from './wordBudget';
 import { DAY_HORIZON, horizonAt, horizonLabel } from './dayHorizon';
-import { DAYS, fmtMins, maskLast4 } from './util';
+import { DAYS, fmtMins, maskLast4, moneyFine } from './util';
 import { isFoodBudget } from './dishes';
 import { COOL_DOWN, EVERY_DAY } from './workout';
 import { MEAL_SLOTS } from './meals';
 import { isSealed } from './vault';
-import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon, SUB_SEP, uniqByName } from './categories';
+import { catIcon, catOptions, FIN_CATS_KEY, nameKey, PROD_CATS_KEY, prodCatNames, prodIcon, SUB_SEP, uniqByName } from './categories';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from './countries';
 import { GST_RATES } from './expenseGst';
-import { OTHER_EXPENSE_BANK } from './bankflow';
+import { bankInterestEstimate, OTHER_EXPENSE_BANK } from './bankflow';
 import { activities, ACTIVITY_REPEATS, actLists, MONTH_WD } from './activityList';
 import { debtDeadlineStatus } from './debts';
 import { budgetEmi, budgetPayType } from './budgetEmi';
@@ -23,6 +25,7 @@ export type Field = {
   t?: 'text' | 'number' | 'date' | 'time' | 'email' | 'url' | 'password' | 'color' | 'checkbox' | 'select' | 'multi' | 'phone' | 'ref' | 'combo' | 'chips' | 'tags' | 'file' | 'checklist' | 'links'; // checklist: tickable items and sub-items; links: items picked from other lists
   o?: any[]; // options for select / multi (strings or {g, o, self?} groups)
   opts?: (list: (k: string) => any[]) => any[]; // options read from the store instead of `o`
+  formOpts?: (list: (k: string) => any[], values: FormData) => any[]; // options that also depend on other fields in the current form
   vic?: (list: (k: string) => any[], v: string) => string; // icon shown before a 'select' value (in the dropdown, table and filters)
   m?: boolean; // show as money
   opt?: boolean; // not required
@@ -92,6 +95,8 @@ export type Field = {
   derive?: (row: any, list?: (key: string) => any[]) => any; // worked out from the row (not asked, not stored), e.g. time of day from the start time
   fallback?: (row: any) => any; // default display / filter value for older rows where the field wasn't stored yet
   fallbackIc?: (list: (k: string) => any[], row: any) => string; // photo field: icon shown when the row has no photo (e.g. its category's)
+  photoFallback?: (list: (key: string) => any[], row: any) => any; // inherited cover when the row has no photo
+  coverBg?: (row: any) => string; // photo field: background for a text cover when there is no photo
   maps?: boolean; // address: suggestions while typing, a Google Maps link and a map preview
   crop?: number; // 'file' photo: the shape the ⬚ Crop box starts as (width ÷ height, e.g. 1 for a square profile photo)
   search?: boolean; // 'ref' / 'select' / 'multi': a search box instead of a plain dropdown (long lists, e.g. contacts to delegate to)
@@ -121,6 +126,8 @@ export type Field = {
   refIds?: (list: (k: string) => any[], values: unknown) => string[];
   refsFirst?: boolean; // list referenced rows before extra choices in a multi-select
   rimg?: string; // photo field on the referenced row to show next to a 'ref' label (e.g. a bank logo)
+  suggestionPhotos?: Record<string, string>; // photo field for each suggestion source
+  suggestionLink?: string; // stores the selected combo suggestion as collection:id in this field
   from?: ([string, string] | [string, string, string] | [string, string, string, (r: any, list: (k: string) => any[]) => string])[]; // [collection, field, label?, after?] pairs a 'combo' / 'chips' field takes suggestions from; the label is shown beside each one, `after` (e.g. a contact's phone) right after the name
   yn?: [string, string]; // labels for a ticked / unticked 'checkbox' (default Yes / No)
   many?: boolean; // 'ref': several can be picked (tick boxes), saved as a list of ids, e.g. Which business
@@ -137,6 +144,22 @@ export type Field = {
 export type Collection = { foldSections?: boolean; f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string; uniqueIn?: string; noScope?: boolean; sections?: [string, string[]][]; workSections?: [string, string[]][]; subsHideWhen?: [string, string[]]; keepInfo?: string[]; defSort?: string; addDefs?: (list: (k: string) => any[]) => Record<string, string> }; // sections: the form in titled boxes, each [title, field names] ('§ …' a sub-heading, '__pics' the More photos box); fields left out go at the end of the last box // noScope: the Life / Work switch leaves this list alone // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces), among rows with the same `uniqueIn` (e.g. parent) when set
 
 const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<Field> = {}): Field => ({ n, l, ic, t, ...x });
+
+const marketingCover = (source: (row: any) => string) => f('photo', 'Cover image', '🖼️', 'file', {
+  img: true, opt: true,
+  photoFallback: (list, row) => {
+    const match = /^(sw|ven):(.+)$/.exec(source(row) || '');
+    if (!match) return undefined;
+    const [, collection, id] = match;
+    const linked = list(collection).find(item => String(item.id) === id);
+    return collection === 'sw' ? linked?.photo : linked?.logo;
+  },
+});
+const wordCoverBg = (row: any) => {
+  let hash = 0;
+  for (const char of String(row.word || '').toLocaleLowerCase()) hash = (Math.imul(hash, 31) + (char.codePointAt(0) || 0)) | 0;
+  return `hsl(${Math.abs(hash % 360)} 62% 30%)`;
+};
 
 // a category dropdown over the Finance categories, showing each category's icon
 /** Which tab a row shows in: Both is on each side, and a row for a business counts as work. */
@@ -158,7 +181,7 @@ export const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
   adh: ['docImage', 'docPdf'], pan: ['docImage', 'docPdf'], vid: ['docImage', 'docPdf'], bcert: ['docImage', 'docPdf'], dlc: ['docImage', 'docPdf'], psp: ['docImage', 'docPdf'], msh: ['docImage', 'docPdf'],
-  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr', 'cal', 'pro', 'carb', 'fat', 'fib', 'season', 'notes'], hab: ['share'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], scho: ['uses', 'why'], scha: ['uses', 'why'], schs: ['uses', 'why'], schos: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['activitySync', 'activityKey', 'pcatg', 'tags', 'idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'brands', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw', 'inBag'], exp: ['pcatg', 'tags', 'brand', 'merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen', 'emailAccount'],
+  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr', 'cal', 'pro', 'carb', 'fat', 'fib', 'season', 'notes'], hab: ['share'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], scho: ['uses', 'why'], scha: ['uses', 'why'], schs: ['uses', 'why'], schos: ['uses', 'why'], schsn: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['activitySync', 'activityKey', 'pcatg', 'tags', 'idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'brands', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw', 'inBag'], exp: ['pcatg', 'tags', 'brand', 'merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen', 'emailAccount'],
   prodcat: ['gstRate'], video: ['prio', 'tags'], ven: ['web', 'phone', 'email', 'logo'], pw: ['user', 'email', 'pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['docImage', 'docPdf', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -224,11 +247,28 @@ export const relCatIcon = (l: (k: string) => any[], value: string) => {
   return '';
 };
 // until they're set up in Settings › Business, the starting set
-export const bizCatList = (l: (k: string) => any[]) => (l(BIZ_CATS_KEY).length ? uniqByName(l(BIZ_CATS_KEY)) : DEFAULT_BIZ_CATS.map(([name, icon], i) => ({ id: i + 1, name, icon, subs: [] })));
+export const bizCatList = (l: (k: string) => any[], scopes?: string[]) => {
+  const all = l(BIZ_CATS_KEY);
+  if (!all.length) return DEFAULT_BIZ_CATS.map(([name, icon], i) => ({ id: i + 1, name, icon, subs: [] }));
+  const selected = scopes === undefined ? all : all.filter((c: any) => !c.scope || scopes.includes(String(c.scope)));
+  const merged = new Map<string, any>();
+  selected.forEach((c: any) => {
+    const key = String(c.name || '').trim().toLowerCase();
+    if (!key) return;
+    const old = merged.get(key);
+    merged.set(key, old ? {
+      ...old,
+      icon: old.icon || c.icon,
+      subs: [...new Set([...(old.subs || []), ...(c.subs || [])])],
+      subIc: { ...(c.subIc || {}), ...(old.subIc || {}) },
+    } : c);
+  });
+  return [...merged.values()];
+};
 /** For something related to both: personal and business categories together; one in both lists has the sub-categories of each. */
-export const bothCats = (l: (k: string) => any[]) => {
+export const bothCats = (l: (k: string) => any[], scopes?: string[]) => {
   const out = new Map<string, any>();
-  [...l(FIN_CATS_KEY), ...bizCatList(l)].forEach((c: any) => {
+  [...l(FIN_CATS_KEY), ...bizCatList(l, scopes)].forEach((c: any) => {
     const key = String(c.name || '').trim().toLowerCase();
     if (!key) return;
     const had = out.get(key);
@@ -236,6 +276,7 @@ export const bothCats = (l: (k: string) => any[]) => {
   });
   return [...out.values()];
 };
+const selectedBizScopes = (values: FormData) => values.getAll('biz').map(String).filter(Boolean);
 // the expense / budget category list: 💼 Work has the business ones, 👥 Both has both
 const bizCats = (when: [string, string[]]): Field['alt'] => ({ when, opts: (l, dep) => catOptions(dep === 'Both' ? bothCats(l) : bizCatList(l)), vic: (l, v) => catIcon(bothCats(l), v) });
 
@@ -255,7 +296,7 @@ export const EXP_HEADS = ['Operating expense', 'Cost of goods sold', 'Asset purc
 export const INC_HEADS = ['Revenue', 'Other income', 'Refund received', 'Loan received', 'Loan recovered', 'Capital introduced', 'Asset sale'];
 export const DEBT_TERMS = ['Short term (due within a year)', 'Long term'];
 const ACCT_PH = '— Worked out for you';
-export const TODO_STATUS = ['Not started', 'In progress', 'Completed'];
+export const TODO_STATUS = ['Not started', 'In progress', 'On hold', 'Completed'];
 export const TIME_HORIZONS = ['1 hour', '1 day', '1 week', '1 month', '1 quarter', '1 year', '3 years', '5 years', '10 years', 'Lifetime'];
 /** A task still to do. Tasks saved before Todo had a status only have `done`. */
 export const todoOpen = (r: any) => (r.status ? r.status !== 'Completed' : !r.done);
@@ -328,17 +369,18 @@ export const MOVIE_GENRES = [
 ];
 // language suggestions for contacts, profile, books, movies, documentaries, music and words (anything else can be typed in)
 export const LANGUAGES = ['English', 'Hindi', 'Bengali', 'Marathi', 'Telugu', 'Tamil', 'Gujarati', 'Urdu', 'Kannada', 'Odia', 'Malayalam', 'Punjabi', 'Assamese', 'Sanskrit', 'Arabic', 'French', 'German', 'Spanish', 'Japanese', 'Mandarin', 'Korean', 'Russian', 'Portuguese', 'Italian', 'Turkish', 'Persian'];
-const LANG_FROM: [string, string][] = [['pod', 'lang'], ['mv', 'lang'], ['bk', 'lang'], ['dcm', 'lang'], ['mus', 'lang'], ['word', 'lang'], ['crs', 'lang'], ['video', 'lang'], ['blog', 'lang']];
+const LANG_FROM: [string, string][] = [['pod', 'lang'], ['mv', 'lang'], ['wser', 'lang'], ['bk', 'lang'], ['dcm', 'lang'], ['mus', 'lang'], ['word', 'lang'], ['crs', 'lang'], ['video', 'lang'], ['blog', 'lang']];
 const LANG_F = (x: Partial<Field> = {}) => f('lang', 'Language', '🗣️', 'combo', { opt: true, o: LANGUAGES, from: LANG_FROM, ph: 'Search or type a language', ...x });
 
 // people you know of but haven't met (Relationships › Not Met): authors, directors, artists… picked from book / movie / music forms
-export const NOT_MET_ROLES = ['Author', 'Director', 'Actor', 'Musician / Artist', 'Lyricist', 'Instructor', 'Speaker', 'Creator / YouTuber', 'Athlete', 'Entrepreneur', 'Leader', 'Other'];
+export const NOT_MET_ROLES = ['Author', 'Director', 'Showrunner', 'Actor', 'Musician / Artist', 'Lyricist', 'Instructor', 'Speaker', 'Creator / YouTuber', 'Athlete', 'Entrepreneur', 'Leader', 'Other'];
 /**
- * The "📚 Learning resources" group (Lists menu): Books, Courses, Movies, Documentaries, Favourite Music and Videos, as
+ * The "📚 Learning resources" group (Lists menu): Books, Courses, Movies, Web series, Documentaries, Favourite Music and Videos, as
  * [collection, name field, label, photo field] for a 'links' field that picks from any of them.
  */
 export const LEARNING_RESOURCES: [string, string, string, string][] = [
   ['bk', 'title', '📖 Book', 'photo'], ['crs', 'title', '🎓 Course', 'photo'], ['mv', 'title', '🎬 Movie', 'photo'],
+  ['wser', 'title', '📺 Web series', 'photo'],
   ['dcm', 'title', '📽️ Documentary', 'photo'], ['mus', 'title', '🎵 Music', 'photo'], ['video', 'title', '▶️ Video', 'photo'],
   ['pod', 'title', '🎙️ Podcast', 'photo'], ['blog', 'title', '📰 Blog', 'photo'],
 ];
@@ -363,6 +405,7 @@ export const DOC_LINKS: [string, string | ((r: any) => string), string][] = [
   ['psp', docName('Passport'), '🛂 Passport'], ['msh', (r) => r.qual || 'Marksheet', '🎓 Marksheet'], ['cdoc', 'title', '📄 Document'],
 ];
 // "Add in budget?": ticked, the document gets a budget item for what it costs (a fee, a renewal), linked both ways
+const DOC_WORD_F = () => f('inWords', DOC_WORD_LABEL, '🔤', 'checkbox', { noCol: true, noShow: true });
 const BUD_ASK_F = (): Field[] => [f('inBud', 'Add in budget?', '🎯', 'checkbox', { noShow: true }), f('budCost', 'Cost', '💵', 'number', { m: true, opt: true, noCol: true, noShow: true, ph: 'e.g. government charges', showWhen: ['inBud', ['on']] })];
 
 export const MUSIC_GENRES = [
@@ -421,6 +464,16 @@ const TOD_F = (from: string) => f('tod', 'Time of day', '🕰️', 'select', {
 
 /** "💼 Acme · Developer" for a job (Work › Job). */
 export const jobLabel = (r: any) => `💼 ${r.company || 'Job'}${r.role ? ' · ' + r.role : ''}`;
+/** Jobs can use the logo of the company saved in Organizations or Businesses. */
+export function workOptionLogo(list: (key: string) => any[], value: string, kind: 'biz' | 'wk' = 'biz') {
+  const id = value.replace(/^(biz|wk):/, '');
+  if (!id || id === '*' || value.startsWith('frl:')) return undefined;
+  const business = value.startsWith('biz:') || (kind === 'biz' && !value.startsWith('wk:'));
+  if (business) return list('biz').find(row => String(row.id) === id)?.logo;
+  const job = list('wk').find(row => String(row.id) === id);
+  const company = nameKey(job?.company);
+  return job?.logo || (company ? [...list('ven'), ...list('biz')].find(row => row.logo && nameKey(row.name) === company)?.logo : undefined);
+}
 /** Work an entry is for: a job (stored as its id) or a business (stored as "biz:<id>"). */
 // the job / business / client a Work-category time entry is for (asked only when the category is Work)
 // the job, business or freelance client a Work row is for, shown once `on` (its category field) is Work
@@ -519,7 +572,7 @@ const RELATED_F = f('rel', 'Related to', '🔗', 'chips', {
   opt: true, ph: 'Search people, books, budgets, documents…',
   from: [
     ['con', 'name', '👤 Contact'], ['bk', 'title', '📖 Book'], ['mv', 'title', '🎬 Movie'], ['mus', 'title', '🎵 Music'], ['word', 'word', '🔤 Word'],
-    ['dcm', 'title', '📽️ Documentary'], ['crs', 'title', '🎓 Course'], ['video', 'title', '▶️ Video'], ['pod', 'title', '🎙️ Podcast'], ['blog', 'title', '📰 Blog'],
+    ['dcm', 'title', '📽️ Documentary'], ['crs', 'title', '🎓 Course'], ['video', 'title', '▶️ Video'], ['pod', 'title', '🎙️ Podcast'], ['blog', 'title', '📰 Blog'], ['wser', 'title', '📺 Web series'],
     ['sw', 'name', '💻 Software'], ['sk', 'title', '🛠️ Skill'], ['pw', 'site', '🔑 Password'], ['idea', 'title', '💡 Idea'], ['ven', 'name', '🏪 Vendor'],
     ['wk', 'company', '💼 Job'], ['frl', 'client', '🤝 Client'], ['biz', 'name', '🏢 Business'], ['cdoc', 'title', '📄 Document'], ['bud', 'name', '🎯 Budget'],
   ],
@@ -531,6 +584,14 @@ const RELATED_F = f('rel', 'Related to', '🔗', 'chips', {
 // 🤝 one or more people (or vendors, apps, devices); older rows hold just one
 const DELEG_F = f('deleg', 'Delegate to', '🤝', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '— (me)', opt: true, search: true, many: true,
   refExtra: (l) => delegExtras(l) });
+const roleDelegates = (list: (k: string) => any[]): [string, string][] => list('role')
+  .filter(role => role.name && !role.arch)
+  .map(role => [`role:${role.id}`, `🧑‍💼 ${role.name}`]);
+
+const GOAL_TODO_DELEG_F: Field = {
+  ...DELEG_F, refsFirst: true, ph: 'Search contacts, designations, vendors, apps or devices',
+  refExtra: list => [...roleDelegates(list), ...delegExtras(list)],
+};
 /** Treat legacy “Myself” and the profile contact as the same assignee. */
 export function assignmentIds(list: (k: string) => any[], values: unknown): string[] {
   const selfIds = list('con').filter((contact) => contact.self).map((contact) => String(contact.id));
@@ -542,7 +603,7 @@ export const ASSIGNED_TO: Field = {
   ...DELEG_F, l: 'Assigned to', opt: false, refsFirst: true, refIds: assignmentIds, ph: 'Search contacts, roles, vendors, apps or devices',
   refExtra: (list) => [
     ['me', '👤 Myself'],
-    ...list('role').filter((role) => role.name && !role.arch).map((role): [string, string] => [`role:${role.id}`, `🧑‍💼 ${role.name}`]),
+    ...roleDelegates(list),
     ...delegExtras(list),
   ],
 };
@@ -753,7 +814,7 @@ export const C: Record<string, Collection> = {
       // which shows in that business's tab and uses its categories
       // 🏠 Household: for the home and family (groceries, rent, bills), on the personal side like Personal
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Household', 'Group', 'Work'], filter: true }),
-      { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']], filter: true },
+      { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']], filter: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
       // 🧩 the business area it was for (else its budget item's)
       { ...WCAT_F, showWhen: ['share', ['Work']] as [string, string[]] },
       // a budget item or a dish (Diet › Dishes) picked here links the expense to it (its photo shows with the name)
@@ -772,9 +833,13 @@ export const C: Record<string, Collection> = {
       // 🎓 a paid course (Study › Courses) named here: linked, like a dish (its cover shows with the name; the course shows what it cost)
       f('crs', 'Course', '🎓', 'ref', { ref: 'crs', rl: (r) => r.title, none: '—', hide: true, noCol: true, noShow: true }),
       f('doc', 'Document', '📄', 'ref', { ref: 'cdoc', rl: (r) => r.title, none: '—', hide: true, noCol: true, noShow: true }),
+      f('itemCondition', 'Bought new or second-hand?', '🛍️', 'select', { o: ['New', 'Second-hand'], none: '—', opt: true, filter: true }),
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
-      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }),
+      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]), formOpts: (l, values) => {
+        const share = String(values.get('share') || 'Personal'), scopes = selectedBizScopes(values);
+        return catOptions(share === 'Work' ? bizCatList(l, scopes) : share === 'Both' ? bothCats(l, scopes) : l(FIN_CATS_KEY));
+      } }),
       PRODUCT_CAT_F(true),
       // 🔧 Repairs & Maintenance: servicing, AMCs and spare parts kept apart from buying the equipment (CapEx), so the
       // month's running cost of keeping things working is clear (Money Out › Analytics)
@@ -824,7 +889,7 @@ export const C: Record<string, Collection> = {
     sort: 'date',
     // the add / edit form in three boxes: what it was, what it cost and who was paid, and the rest
     sections: [
-      ['📝 Main', ['share', 'biz', 'wcat', 'desc', 'date', 'time', 'cat', 'pcatg', 'rm', 'rmType', 'rmFor', 'nw', 'tags']],
+      ['📝 Main', ['share', 'biz', 'wcat', 'desc', 'itemCondition', 'date', 'time', 'cat', 'pcatg', 'rm', 'rmType', 'rmFor', 'nw', 'tags']],
       ['💵 Qty & amount', ['qty', 'unit', 'amt', 'emiPaid', 'gstInclusive', 'gstRate', '__gstPreview', 'with', 'split', 'mine', 'payer', 'pay', 'bank', 'bankContact', 'acct', 'debt', 'merch', 'brand', 'direct']],
       ['🗂️ Other', ['plc', 'room', 'notes', 'att']],
     ],
@@ -862,15 +927,17 @@ export const C: Record<string, Collection> = {
   // 🔗 Link with: an existing one from the twin list (same name = linked: name, emoji, cover photo and sub-categories shared)
   pcat: { f: [f('name', 'Area', '🧭'), LINK_F('fcat', 'pcat', 'a finance category'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), READY_CAT_F()], sort: 'id', asc: true, unique: 'name' },
   // business expense / budget categories (Settings › Business); each category list can have a 🖼️ cover photo per category
-  bcat: { f: [f('name', 'Category', '🏷️'), LINK_F('wcat', 'bcat', 'a business area', true), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' }), READY_CAT_F()], sort: 'id', asc: true, unique: 'name' },
+  bcat: { f: [f('name', 'Category', '🏷️'), f('scope', 'Business or job', '🏢', 'ref', { ref: 'biz', rl: (r) => r.name, none: 'Shared with all businesses', opt: true, search: true, addOnly: true, noCol: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) }), LINK_F('wcat', 'bcat', 'a business area', true), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' }), READY_CAT_F()], sort: 'id', asc: true, unique: 'name', uniqueIn: 'scope' },
   // work categories for Todo, Habits, Schedule and Time Tracker (Settings › Business)
   wcat: { f: [f('name', 'Business area', '🧩'), { ...BIZ_F, l: 'Which business or job', many: true, opt: true, showWhen: undefined, refExtra: (l: any) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) }, f('con', 'Assigned to', '👥', 'ref', { ref: 'con', rl: (r: any) => r.name, rimg: 'photo', none: '—', opt: true, many: true, search: true }), { ...LINK_F('bcat', 'wcat', 'a business finance category', true), hideWhen: ['parent', ['*']] as [string, string[]] }, f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍳' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'wcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true }), READY_CAT_F()], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent', noScope: true },
   rcat: { f: [f('name', 'Relationship category', '🤝'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'rcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true }), f('side', 'Personal or professional?', '🧭', 'select', { o: [...REL_SIDES], showWhen: ['parent', ['']], noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent', noScope: true }, // has its own Personal / Professional tabs
   fcat: { f: [f('name', 'Category', '🏷️'), LINK_F('pcat', 'fcat', 'an area'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' }), READY_CAT_F()], sort: 'id', asc: true, unique: 'name' },
   bud: {
     f: [
-      // 🎨 variations share item details and keep their own photo, colour, material and sizing.
+      // 🎨 variations share item details and keep their own variation, photo, colour, material and sizing.
       f('varOf', 'Variation of', '🎨', 'ref', { ref: 'bud', rl: (r) => r.name, none: '— (an item of its own)', opt: true, noCol: true, noShow: true, search: true, linkIf: (r) => !r.varOf, pull: { fill: [], lock: [], hide: true } }),
+      f('varType', 'What varies?', '🎨', 'select', { o: ['Color', 'Material', 'Size'], none: 'Choose a variation type…', must: true, showWhen: ['varOf', ['*']], noCol: true, noShow: true }),
+      f('varValue', 'Variation value', '🧩', 'text', { ph: 'e.g. Red, Cotton, Large', showWhen: ['varType', ['Color', 'Material', 'Size']], noCol: true, noShow: true }),
       // 👪 a child item of another, its parent (Car washing, Dashcam → Car): the parent's card adds up what's spent on it and its children
       f('relOf', 'Parent item', '👪', 'ref', { ref: 'bud', rl: (r) => r.name, none: '— (no parent item)', opt: true, noCol: true, noShow: true, search: true, filter: true, hideWhen: ['varOf', ['*']] }),
       // asked first: what it's related to (a work one belongs to a business, uses its categories and shows in its tab), then its name
@@ -884,6 +951,7 @@ export const C: Record<string, Collection> = {
         none: 'Search or use the Budget item’s name',
         refExtra: (list) => activities(actLists(list)).map((activity) => [activity.key, activity.name]) }),
       f('name', 'Name', '🎯', 'combo', { from: [['sw', 'name', '💻 Software'], ['bud', 'name', '🎯 Budget item']], logoFrom: ['sw', 'name', 'photo'], ph: 'Search software or budget items, or type a name' }),
+      f('budgetType', 'Budget type', '🧾', 'select', { o: ['Expense', 'Investment', 'Saving', 'Giving (Donations)'], default: 'Expense', filter: true }),
       f('hi', 'Hindi name', '🇮🇳', 'text', { hide: true, noCol: true, noShow: true }),
       f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
       // only for an item tracked separately on each side (one used on both is simply Related to Both):
@@ -911,9 +979,9 @@ export const C: Record<string, Collection> = {
       f('cdir', 'Direct / Indirect', '🧭', 'select', { o: ['Direct cost', 'Indirect cost'], none: '—', opt: true, filter: true, showWhen: ['share', ['Work', 'Both']], hideWhen: ['payType', ['Free']] }),
       f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'], hideWhen: ['share', ['Work']] }), f('important', 'Important?', '📌', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'),
       // related to both: a category for each side, personal here and work below
-      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]), labelWhen: ['share', ['Both'], 'Category for personal'] }),
-      f('catWork', 'Category for work', '💼', 'select', { opts: (l) => catOptions(bizCatList(l)), vic: (l, v) => catIcon(bizCatList(l), v), split: 'Sub-category', opt: true, showWhen: ['share', ['Both']] }),
-      { ...PRODUCT_CAT_F(), keepSuggestionsOpen: true, ph: 'Search and select product categories' },
+      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]), labelWhen: ['share', ['Both'], 'Category for personal'], formOpts: (l, values) => String(values.get('share') || '') === 'Work' ? catOptions(bizCatList(l, selectedBizScopes(values))) : catOptions(l(FIN_CATS_KEY)) }),
+      f('catWork', 'Category for work', '💼', 'select', { opts: (l) => catOptions(bizCatList(l)), vic: (l, v) => catIcon(bizCatList(l), v), formOpts: (l, values) => catOptions(bizCatList(l, selectedBizScopes(values))), split: 'Sub-category', opt: true, showWhen: ['share', ['Both']] }),
+      { ...PRODUCT_CAT_F(true), keepSuggestionsOpen: true, ph: 'Search and select product categories' },
       // the part of life it's for: the same categories as tasks and habits (Settings)
       // not asked for a work budget (it belongs to a business)
       f('area', 'Area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true, hideWhen: ['share', ['Work']] }),
@@ -924,13 +992,13 @@ export const C: Record<string, Collection> = {
       // 🚻 who it's for (clothes, toiletries, a haircut…)
       f('gender', 'For which gender', '🚻', 'select', { o: ['Male', 'Female', 'Unisex', 'N/A', 'Other'], none: '—', default: 'N/A', opt: true, filter: true }),
       // what a product is made of and its colour; suggests what was typed before
-      f('material', 'Material type', '🧵', 'chips', { opt: true, o: ['Cotton', 'Polyester', 'Wool', 'Silk', 'Linen', 'Denim', 'Leather', 'Rubber', 'Plastic', 'Steel', 'Stainless steel', 'Aluminium', 'Iron', 'Copper', 'Brass', 'Glass', 'Wood', 'Bamboo', 'Paper', 'Cardboard', 'Ceramic', 'Silicone', 'Gold', 'Silver'], from: [['bud', 'material']], ph: 'e.g. Cotton, Steel, Plastic, Leather', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
-      f('color', 'Colour', '🎨', 'chips', { opt: true, swatch: true, o: ['Black', 'White', 'Grey', 'Silver', 'Gold', 'Red', 'Maroon', 'Pink', 'Orange', 'Yellow', 'Beige', 'Brown', 'Green', 'Olive', 'Blue', 'Navy blue', 'Sky blue', 'Purple', 'Multicolour', 'Transparent'], from: [['bud', 'color']], ph: 'Pick one or more, e.g. Black, White', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
+      f('material', 'Material type', '🧵', 'chips', { opt: true, o: ['Cotton', 'Polyester', 'Wool', 'Silk', 'Linen', 'Denim', 'Leather', 'Rubber', 'Plastic', 'Steel', 'Stainless steel', 'Aluminium', 'Iron', 'Copper', 'Brass', 'Glass', 'Wood', 'Bamboo', 'Paper', 'Cardboard', 'Ceramic', 'Silicone', 'Gold', 'Silver'], from: [['bud', 'material']], ph: 'e.g. Cotton, Steel, Plastic, Leather', filter: true, showWhen: ['kind', ['Goods', 'Both']], hideWhen: ['varOf', ['*']] }),
+      f('color', 'Colour', '🎨', 'chips', { opt: true, swatch: true, o: ['Black', 'White', 'Grey', 'Silver', 'Gold', 'Red', 'Maroon', 'Pink', 'Orange', 'Yellow', 'Beige', 'Brown', 'Green', 'Olive', 'Blue', 'Navy blue', 'Sky blue', 'Purple', 'Multicolour', 'Transparent'], from: [['bud', 'color']], ph: 'Pick one or more, e.g. Black, White', filter: true, showWhen: ['kind', ['Goods', 'Both']], hideWhen: ['varOf', ['*']] }),
       // its size and weight, for what's bought as goods
-      f('dimL', 'Length', '📏', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 30', hideWhen: ['kind', ['Service']] }),
-      f('dimW', 'Width', '↔️', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 20', hideWhen: ['kind', ['Service']] }),
-      f('dimH', 'Height', '↕️', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 10', hideWhen: ['kind', ['Service']] }),
-      f('dimU', 'Size unit', '📐', 'select', { o: ['cm', 'mm', 'm', 'inch', 'feet'], opt: true, noCol: true, noShow: true, hideWhen: ['kind', ['Service']] }),
+      f('dimL', 'Length', '📏', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 30', hideWhen: [['kind', ['Service']], ['varOf', ['*']]] }),
+      f('dimW', 'Width', '↔️', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 20', hideWhen: [['kind', ['Service']], ['varOf', ['*']]] }),
+      f('dimH', 'Height', '↕️', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 10', hideWhen: [['kind', ['Service']], ['varOf', ['*']]] }),
+      f('dimU', 'Size unit', '📐', 'select', { o: ['cm', 'mm', 'm', 'inch', 'feet'], opt: true, noCol: true, noShow: true, hideWhen: [['kind', ['Service']], ['varOf', ['*']]] }),
       // ⚖️ weights in one unit: gross (with its packing) = tare (the packing) + net weight (what's inside); net fills in from
       // gross − tare. 🧴 volumes in one unit: the capacity (what it can hold) and the net volume (what's inside, e.g. 1 litre).
       f('gross', 'Gross weight', '🏋️', 'number', { opt: true, noCol: true, noShow: true, ph: 'with its packing, e.g. 1.6', hideWhen: ['kind', ['Service']] }),
@@ -1005,7 +1073,7 @@ export const C: Record<string, Collection> = {
     ],
     // the form in three boxes: what it is, what it costs, and the rest
     sections: [
-      ['📝 Main', ['varOf', 'share', 'biz', 'photo', 'name', 'activitySync', 'activityKey', 'relOf', 'important', 'urgent', 'payType', 'due', 'tags',
+      ['📝 Main', ['varOf', 'varType', 'varValue', 'share', 'biz', 'photo', 'name', 'budgetType', 'activitySync', 'activityKey', 'relOf', 'important', 'urgent', 'payType', 'due', 'tags',
         '§ 🏷️ Categories', 'cat', 'catWork', 'pcatg', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
         '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'gross', 'tare', 'wt', 'wtU', 'vol', 'netVol', 'volU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', 'buyPrice', '§ 🥗 Nutrition', 'nPer', 'nCal', 'nPro', 'nCarb', 'nFat', 'nFib']],
@@ -1046,7 +1114,16 @@ export const C: Record<string, Collection> = {
       f('term', 'Due', '📆', 'select', { o: DEBT_TERMS, opt: true, workOnly: true, hide: true, noCol: true, noShow: true }),
     ],
   },
-  inv: { f: [...SIDE_F(), f('name', 'Investment', '💹'), f('type', 'Type', '🧩', 'select', { o: ['Stocks', 'Mutual Fund', 'FD', 'Gold', 'Crypto', 'Real Estate', 'PPF/EPF', 'Other'] }), f('cost', 'Amount invested', '💰', 'number', { m: true }), f('val', 'Current value', '📊', 'number', { m: true })] },
+  inv: { f: [...SIDE_F(), f('name', 'Investment', '💹'), f('type', 'Type', '🧩', 'select', { opts: (list) => {
+    const budgets = list('bud')
+      .filter((b: any) => b.budgetType === 'Investment')
+      .map((b: any) => String(b.name || '').trim())
+      .filter((name: string, i: number, names: string[]) => !!name && names.findIndex((other) => other.toLowerCase() === name.toLowerCase()) === i);
+    return [
+      'Stocks', 'Mutual Fund', 'FD', 'Gold', 'Crypto', 'Real Estate', 'PPF/EPF', 'Other',
+      ...(budgets.length ? [{ g: '🎯 Investment budget items', o: budgets }] : []),
+    ];
+  } }), f('cost', 'Amount invested', '💰', 'number', { m: true }), f('val', 'Current value', '📊', 'number', { m: true })] },
   // the bank is picked from Vendors (Brands), with its logo; a new one is added there
   bank: { f: [
       // personal, a business's (its own tab), or both
@@ -1057,7 +1134,10 @@ export const C: Record<string, Collection> = {
       f('con', 'Account holder', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', search: true, none: '— (not linked to a contact)', opt: true, filter: true }),
       f('atype', 'Account type', '🧩', 'select', { o: ['Savings', 'Salary', 'Current', 'Fixed Deposit', 'Recurring Deposit', 'Other'] }), f('purpose', 'Purpose', '🎯', 'combo', { o: ['Daily spending', 'Emergency fund', 'Salary account', 'Savings', 'Bills and utilities', 'Business', 'Investments', 'Travel', 'Education', 'Family expenses'], from: [['bank', 'purpose']], ph: 'Choose a purpose or type your own', filter: true, create: 'purpose' }), f('acc', 'Account number', '🔢', 'text', { mask: 1, opt: true }), f('cid', 'Customer ID', '🪪', 'text', { opt: true, mask: 1, ph: 'Your net banking user / customer ID' }), f('card', 'Card number', '💳', 'text', { opt: true, mask: 1, p: '[0-9 ]{12,23}', ph: '16 digits' }),
       f('cexp', 'Card expiry', '📆', 'text', { opt: true, p: '(0[1-9]|1[0-2])/[0-9]{2}', ph: 'MM/YY' }), f('cvv', 'CVV', '🔒', 'password', { opt: true, mask: 2, p: '[0-9]{3,4}', ph: '3–4 digits' }),
-      f('ifsc', 'IFSC code', '🔤', 'text', { opt: true, up: true, p: '[A-Za-z]{4}0[A-Za-z0-9]{6}', ph: 'HDFC0001234' }), f('branch', 'Branch', '🏢', 'text', { opt: true }), f('bal', 'Balance', '🧾', 'number', { m: true, opt: true }), f('upi', 'UPI ID', '📲', 'text', { opt: true }),
+      f('ifsc', 'IFSC code', '🔤', 'text', { opt: true, up: true, p: '[A-Za-z]{4}0[A-Za-z0-9]{6}', ph: 'HDFC0001234' }), f('branch', 'Branch', '🏢', 'text', { opt: true }), f('bal', 'Balance', '🧾', 'number', { m: true, opt: true }),
+      f('interestRate', 'Annual interest rate (%)', '📈', 'number', { opt: true, blank: true, ph: 'e.g. 3.5', fmt: v => String(v ?? '') === '' ? '—' : `${v}%` }),
+      f('estimatedInterest', 'Estimated yearly interest', '💰', 'number', { m: true, derive: r => bankInterestEstimate(r.bal, r.interestRate)?.yearly ?? '', fmt: v => v === '' ? '—' : moneyFine(v) }),
+      f('upi', 'UPI ID', '📲', 'text', { opt: true }),
       // 📱 its payment QR code (a photo or screenshot of it), to show when someone pays you; tap it to see it big
       f('qr', 'Payment QR code', '📱', 'file', { img: true, opt: true }),
       // 🔑 where you sign in, like software's and logins' access link
@@ -1145,6 +1225,7 @@ export const C: Record<string, Collection> = {
       f('stake', 'Ownership (%)', '📊', 'number', { opt: true, ph: '0–100' }),
       f('partners', 'Partners / co-founders', '🤝', 'chips', { opt: true, from: [['biz', 'partners'], ['con', 'name']], ph: 'Search contacts or type a name' }),
       f('status', 'Status', '🔖', 'select', { o: ['Idea', 'Active', 'Paused', 'Closed', 'Sold'], filter: true }),
+      f('brief', 'Business brief', '📝', 'text', { para: true, opt: true, ph: 'A short description of the business' }),
       f('start', 'Started on', '🚀', 'date', { blank: true }), f('end', 'Closed / sold on', '🏁', 'date', { blank: true }),
       f('invest', 'Money invested', '💵', 'number', { m: true, opt: true }),
       f('bank', 'Business bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: 'No bank account' }),
@@ -1217,6 +1298,7 @@ export const C: Record<string, Collection> = {
       f('budRec', 'Paid', '🔁', 'select', { o: RECUR, noCol: true, noShow: true, showWhen: ['inBud', ['on']] }),
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('grateful', 'Grateful for', '🙏', 'text', { para: true, opt: true, noCol: true, ph: 'What you’re grateful to them for' }),
+      f('admire', 'Admire?', '⭐', 'checkbox', { opt: true, filter: true }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true, crop: 1 }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
       f('rel', 'Personal relation', '🤝', 'chips', { opts: (l) => relCatValues(l, 'Personal'), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations set up in Settings › Personal', full: true, showWhen: ['side', ['Personal', 'Both']] }),
@@ -1270,10 +1352,10 @@ export const C: Record<string, Collection> = {
       f('notes', 'Notes', '🗒️'),
     ],
     workSections: [
-      ['Main', ['name', 'side', 'biz', 'bizRel', 'teamStatus', 'lstat', 'photo', 'phone', 'phone2', 'email', 'org', 'desig']],
+      ['Main', ['name', 'side', 'biz', 'bizRel', 'teamStatus', 'lstat', 'photo', 'admire', 'phone', 'phone2', 'email', 'org', 'desig']],
       ['Work & follow-up', [ 'inBud', 'budCost', 'budRec', 'skills', 'metOnline', 'met', 'known', 'metAt', 'via', 'meetSource', 'meetOrg', 'last', 'followEvery', 'followOn']],
       ['Other details', ['li', 'tags', 'notes', '__pics']],
-      ['Personal & family (optional)', ['nick', 'gender', 'rel', 'close', 'fatherOf', 'motherOf', 'childOf', 'spouse', 'sibOf', 'grateful', 'bplace', 'bcountry', 'bstate', 'bcity', 'addr', 'lcountry', 'lstate', 'lcity', 'bday', 'anniv', 'died', 'edu', 'langs', 'ig', 'x', 'fb', 'yt']],
+      ['Personal & family (optional)', ['nick', 'gender', 'rel', 'close', 'fatherOf', 'motherOf', 'childOf', 'spouse', 'sibOf', 'grateful', 'admire', 'bplace', 'bcountry', 'bstate', 'bcity', 'addr', 'lcountry', 'lstate', 'lcity', 'bday', 'anniv', 'died', 'edu', 'langs', 'ig', 'x', 'fb', 'yt']],
     ],
     sort: 'name',
     asc: true,
@@ -1307,11 +1389,12 @@ export const C: Record<string, Collection> = {
       f('why', 'Vision / purpose — why it matters', '💭', 'text', { para: true, ph: 'What it gives you, and why you want it' }),
       // (📏 Done when… is no longer asked or shown; what was saved stays)
       f('measure', 'Done when…', '📏', 'text', { opt: true, hide: true, noCol: true, noShow: true }),
-      DELEG_F,
+      GOAL_TODO_DELEG_F,
+      f('tags', 'Tags', '🔖', 'tags', { opt: true, noCol: true, noShow: true, ph: 'e.g. fitness, milestones' }),
       f('steps', 'Sub goals/todo', '🪜', 'checklist', { opt: true, stepSchedule: true }),
       f('important', 'Important?', '📌', 'checkbox'),
       f('urgent', 'Urgent?', '🚨', 'checkbox'),
-      f('status', 'Status', '🔖', 'select', { o: ['Not started', 'In progress', 'Completed'], inline: true, filter: true }),
+      f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true, filter: true }),
       f('notes', 'Notes', '🗒️'),
     ],
     sort: 'by', asc: true,
@@ -1319,12 +1402,12 @@ export const C: Record<string, Collection> = {
     sections: [
       ['📝 Main', ['title', 'photo', 'why', 'kind', 'steps', '§ 🧭 Area', 'share', 'biz', 'area', 'wcat', 'parent', 'plc']],
       ['⏱️ Time & priority', ['status', 'horizon', '§ ▶️ Start', 'start', 'from', '§ 🎯 Deadline', 'by', 'byT', '§ ⚡ Priority', 'important', 'urgent']],
-      ['🗂️ Others', ['deleg', 'measure', 'rel', '__pics', 'notes']],
+      ['🗂️ Others', ['deleg', 'tags', 'measure', 'rel', '__pics', 'notes']],
     ],
   },
 
   /* ---------- Todo / Calendar / Schedule ---------- */
-  todo: { f: [f('text', 'Task', '✅', 'text', { wide: true, ph: 'What do you need to do?' }), f('plc', 'Place at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place', refExtra: PLACE_AT_OPTS }), ROOM_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true, hide: true, noCol: true, noShow: true }), f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('why', 'Vision / purpose — why it matters', '💭', 'text', { ph: 'Why it matters, e.g. to stay healthy' }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. errands, deep work', filter: true }), f('goal', 'Towards goal', '🏔️', 'ref', { ref: 'goal', rl: (r) => `🏔️ ${r.title}`, none: '—', opt: true, filter: true }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true, bare: true }), f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }), RELATED_F, f('parent', 'Sub-task of', '↳', 'ref', { ref: 'todo', rl: (r) => r.text, none: '— (a main task)', opt: true, noCol: true, noShow: true }), DELEG_F, f('cat', 'Life area', '🧭', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', labelWhen: ['share', ['Work'], 'Category'] }), WORK_F, WCAT_F, f('start', 'Start date', '▶️', 'date', { blank: true, opt: true }), f('due', 'Target date / deadline', '🎯', 'date'), f('dueT', 'Deadline time', '⏰', 'time', { opt: true }), TOD_F('dueT'), f('left', 'Time left', '⌛', 'text', { derive: todoLeft }), f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), f('important', 'Important?', '📌', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('horizon', 'Time horizon', '🔭', 'select', { o: TIME_HORIZONS, none: '—', opt: true, filter: true }), f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'due', asc: true,
+  todo: { f: [f('text', 'Task', '✅', 'text', { wide: true, ph: 'What do you need to do?' }), f('plc', 'Place at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place', refExtra: PLACE_AT_OPTS }), ROOM_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true, hide: true, noCol: true, noShow: true }), f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('why', 'Vision / purpose — why it matters', '💭', 'text', { ph: 'Why it matters, e.g. to stay healthy' }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. errands, deep work', filter: true }), f('goal', 'Towards goal', '🏔️', 'ref', { ref: 'goal', rl: (r) => `🏔️ ${r.title}`, none: '—', opt: true, filter: true }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true, bare: true }), f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }), RELATED_F, f('parent', 'Sub-task of', '↳', 'ref', { ref: 'todo', rl: (r) => r.text, none: '— (a main task)', opt: true, noCol: true, noShow: true }), GOAL_TODO_DELEG_F, f('cat', 'Life area', '🧭', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', labelWhen: ['share', ['Work'], 'Category'] }), WORK_F, WCAT_F, f('start', 'Start date', '▶️', 'date', { blank: true, opt: true }), f('due', 'Target date / deadline', '🎯', 'date'), f('dueT', 'Deadline time', '⏰', 'time', { opt: true }), TOD_F('dueT'), f('left', 'Time left', '⌛', 'text', { derive: todoLeft }), f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), f('important', 'Important?', '📌', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('horizon', 'Time horizon', '🔭', 'select', { o: TIME_HORIZONS, none: '—', opt: true, filter: true }), f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'due', asc: true,
     // the add / edit form in three boxes, like a goal's
     sections: [
       ['📝 Main', ['text', 'why', 'goal', '§ 🧭 Area', 'share', 'cat', 'work', 'wcat', 'parent', 'plc', 'room']],
@@ -1381,14 +1464,14 @@ export const C: Record<string, Collection> = {
 
   /* ---------- Docs ---------- */
   // any other document: insurance policy, rent agreement, warranty card, certificates…
-  cdoc: { f: [f('title', 'Document name', '📄'), f('dtype', 'Type', '🗂️', 'combo', { hide: true, opt: true, from: [['cdoc', 'dtype']] }), f('gov', 'Government document? (GST, company PAN, licences…)', '🏛️', 'checkbox', { opt: true, noCol: true, workOnly: true }), f('no', 'Document number', '🔢', 'text', { opt: true, mask: 1 }), f('by', 'Issued by', '🏛️', 'text', { opt: true }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('expd', 'Expiry date', '⌛', 'date', { blank: true }), ...READY_F, ...DOC_FILES(), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. car, home' }), ...SIDE_F().map((x) => (x.n === 'biz' ? { ...x, l: 'Which business / job', refExtra: (l: (k: string) => any[]) => l('wk').map((w: any) => [`wk:${w.id}`, jobLabel(w)] as [string, string]) } : x)), ...BUD_ASK_F(), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
-  adh: { f: [f('no', 'Aadhaar number', '🆔', 'text', { mask: 1, p: '[0-9]{12}', ph: '12 digits' }), ...READY_F, ...DOC_FILES('adh'), ...BUD_ASK_F(), f('notes', 'Notes', '🗒️')], name: 'no' },
-  pan: { f: [f('no', 'PAN number', '💳', 'text', { mask: 1, up: true, p: '[A-Za-z]{5}[0-9]{4}[A-Za-z]', ph: 'ABCDE1234F' }), ...READY_F, ...DOC_FILES('pan'), ...BUD_ASK_F(), f('notes', 'Notes', '🗒️')], name: 'no' },
-  vid: { f: [f('no', 'Voter ID number', '🗳️', 'text', { mask: 1, up: true, p: '[A-Za-z]{3}[0-9]{7}', ph: 'ABC1234567' }), f('place', 'Constituency', '🏛️', 'text', { opt: true, hide: true }), ...READY_F, ...DOC_FILES('vid'), ...BUD_ASK_F(), f('notes', 'Notes', '🗒️')] },
-  bcert: { f: [f('no', 'Registration number', '🔢', 'text', { opt: true }), f('bplace', 'Place of birth', '🏥', 'text', { opt: true }), f('by', 'Issued by', '🏛️', 'text', { opt: true }), ...READY_F, ...DOC_FILES(), ...BUD_ASK_F(), f('notes', 'Notes', '🗒️')], name: 'no' },
-  dlc: { f: [f('kind', 'Licence type', '📑', 'select', { o: ['Driving Licence', 'Learner’s Licence (LL)'] }), f('no', 'Licence number', '🪪', 'text', { mask: 1, up: true, opt: true }), f('cls', 'Vehicle class', '🚗', 'select', { o: ['LMV (Car)', 'MCWG (Motorcycle with gear)', 'MCWOG (Motorcycle without gear)', 'HMV (Heavy)', 'Other'] }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('valid', 'Valid till', '⌛', 'date', { blank: true }), f('rto', 'Issuing RTO', '🏢', 'text', { opt: true }), ...READY_F, ...DOC_FILES('dlc'), ...BUD_ASK_F(), f('notes', 'Notes', '🗒️')] },
-  psp: { f: [f('no', 'Passport number', '🛂', 'text', { mask: 1, up: true, p: '[A-Za-z][0-9]{7}', ph: 'A1234567' }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('expd', 'Expiry date', '⌛', 'date', { blank: true }), f('place', 'Place of issue', '📍', 'text', { opt: true }), ...READY_F, ...DOC_FILES('psp'), ...BUD_ASK_F(), f('notes', 'Notes', '🗒️')], name: 'no' },
-  msh: { f: [f('qual', 'Qualification', '🎓', 'select', { o: ['10th (SSC)', '12th (HSC)', 'Diploma', 'Bachelor’s', 'Master’s', 'Doctorate', 'Other'] }), f('board', 'Board / University', '🏫', 'text', { opt: true }), f('year', 'Year of passing', '📅', 'number', { opt: true }), f('score', 'Score (% / CGPA)', '📊', 'text', { opt: true }), f('roll', 'Roll number', '🔢', 'text', { opt: true }), ...READY_F, ...DOC_FILES(), ...BUD_ASK_F(), f('notes', 'Notes', '🗒️')], sort: 'year' },
+  cdoc: { f: [f('title', 'Document name', '📄'), f('dtype', 'Type', '🗂️', 'combo', { hide: true, opt: true, from: [['cdoc', 'dtype']] }), f('gov', 'Government document? (GST, company PAN, licences…)', '🏛️', 'checkbox', { opt: true, noCol: true, workOnly: true }), f('no', 'Document number', '🔢', 'text', { opt: true, mask: 1 }), f('by', 'Issued by', '🏛️', 'text', { opt: true }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('expd', 'Expiry date', '⌛', 'date', { blank: true }), ...READY_F, ...DOC_FILES(), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. car, home' }), ...SIDE_F().map((x) => (x.n === 'biz' ? { ...x, l: 'Which business / job', refExtra: (l: (k: string) => any[]) => l('wk').map((w: any) => [`wk:${w.id}`, jobLabel(w)] as [string, string]) } : x)), ...BUD_ASK_F(), DOC_WORD_F(), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
+  adh: { f: [f('no', 'Aadhaar number', '🆔', 'text', { mask: 1, p: '[0-9]{12}', ph: '12 digits' }), ...READY_F, ...DOC_FILES('adh'), ...BUD_ASK_F(), DOC_WORD_F(), f('notes', 'Notes', '🗒️')], name: 'no' },
+  pan: { f: [f('no', 'PAN number', '💳', 'text', { mask: 1, up: true, p: '[A-Za-z]{5}[0-9]{4}[A-Za-z]', ph: 'ABCDE1234F' }), ...READY_F, ...DOC_FILES('pan'), ...BUD_ASK_F(), DOC_WORD_F(), f('notes', 'Notes', '🗒️')], name: 'no' },
+  vid: { f: [f('no', 'Voter ID number', '🗳️', 'text', { mask: 1, up: true, p: '[A-Za-z]{3}[0-9]{7}', ph: 'ABC1234567' }), f('place', 'Constituency', '🏛️', 'text', { opt: true, hide: true }), ...READY_F, ...DOC_FILES('vid'), ...BUD_ASK_F(), DOC_WORD_F(), f('notes', 'Notes', '🗒️')] },
+  bcert: { f: [f('no', 'Registration number', '🔢', 'text', { opt: true }), f('bplace', 'Place of birth', '🏥', 'text', { opt: true }), f('by', 'Issued by', '🏛️', 'text', { opt: true }), ...READY_F, ...DOC_FILES(), ...BUD_ASK_F(), DOC_WORD_F(), f('notes', 'Notes', '🗒️')], name: 'no' },
+  dlc: { f: [f('kind', 'Licence type', '📑', 'select', { o: ['Driving Licence', 'Learner’s Licence (LL)'] }), f('no', 'Licence number', '🪪', 'text', { mask: 1, up: true, opt: true }), f('cls', 'Vehicle class', '🚗', 'select', { o: ['LMV (Car)', 'MCWG (Motorcycle with gear)', 'MCWOG (Motorcycle without gear)', 'HMV (Heavy)', 'Other'] }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('valid', 'Valid till', '⌛', 'date', { blank: true }), f('rto', 'Issuing RTO', '🏢', 'text', { opt: true }), ...READY_F, ...DOC_FILES('dlc'), ...BUD_ASK_F(), DOC_WORD_F(), f('notes', 'Notes', '🗒️')] },
+  psp: { f: [f('no', 'Passport number', '🛂', 'text', { mask: 1, up: true, p: '[A-Za-z][0-9]{7}', ph: 'A1234567' }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('expd', 'Expiry date', '⌛', 'date', { blank: true }), f('place', 'Place of issue', '📍', 'text', { opt: true }), ...READY_F, ...DOC_FILES('psp'), ...BUD_ASK_F(), DOC_WORD_F(), f('notes', 'Notes', '🗒️')], name: 'no' },
+  msh: { f: [f('qual', 'Qualification', '🎓', 'select', { o: ['10th (SSC)', '12th (HSC)', 'Diploma', 'Bachelor’s', 'Master’s', 'Doctorate', 'Other'] }), f('board', 'Board / University', '🏫', 'text', { opt: true }), f('year', 'Year of passing', '📅', 'number', { opt: true }), f('score', 'Score (% / CGPA)', '📊', 'text', { opt: true }), f('roll', 'Roll number', '🔢', 'text', { opt: true }), ...READY_F, ...DOC_FILES(), ...BUD_ASK_F(), DOC_WORD_F(), f('notes', 'Notes', '🗒️')], sort: 'year' },
 
   /* ---------- Lists ---------- */
   bk: { f: [f('title', 'Book title', '📖'), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }), f('author', 'Author', '✍️', 'combo', { ...NOT_MET_PICK, ph: 'Search figures or type a name' }), f('pages', 'No. of pages', '📄', 'number', { opt: true, ph: 'e.g. 320' }), f('year', 'Year published', '📅', 'number', { opt: true, ph: 'e.g. 2018' }), LANG_F(), f('genre', 'Genre', '🎭', 'select', { o: BOOK_GENRES, none: 'Select genre' }), f('status', 'Status', '🔖', 'select', { o: ['To read', 'Reading', 'Finished'] }), f('doneOn', 'Completed reading on', '🏁', 'date', { blank: true, hideWhen: ['status', ['To read', 'Reading']] }), f('due', 'Due date', '⏳', 'date', { blank: true }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
@@ -1396,21 +1479,23 @@ export const C: Record<string, Collection> = {
   // Study › Subjects: what words are filed under
   wsub: { f: [
     f('name', 'Subject', '🎓'),
+    f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, crop: 16 / 9 }),
+    f('fav', 'Favourite?', '⭐', 'checkbox', { filter: true }),
     f('parent', 'Parent subject', '↳', 'ref', { ref: 'wsub', rl: (r) => r.name, none: '— Top-level subject', opt: true, search: true, noCol: true, noShow: true }),
     f('notes', 'Notes', '🗒️'),
   ], sort: 'name', asc: true, unique: 'name' },
   // Sanskrit and Hindi are filled in automatically when left empty, and shown after the word: Funding (वित्तं, अनुदान)
-  word: { f: [f('word', 'Word', '🔤'), f('parent', 'Sub-word of', '↳', 'ref', { ref: 'word', rl: (r) => r.word, none: '— (a main word)', opt: true, noCol: true, noShow: true }), f('area', 'Life area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true }), f('prio', 'Priority', '🚩', 'select', { o: ['Must', 'Should', 'Could'], none: '—', opt: true, filter: true, inline: true, ranked: true }),
+  word: { f: [f('word', 'Word', '🔤'), f('inBudget', WORD_BUDGET_LABEL, '🎯', 'checkbox', { noCol: true }), f('parent', 'Sub-word of', '↳', 'ref', { ref: 'word', rl: (r) => r.word, none: '— (a main word)', opt: true, noCol: true, noShow: true }), f('area', 'Life area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true }), f('prio', 'Priority', '🚩', 'select', { o: ['Must', 'Should', 'Could'], none: '—', opt: true, filter: true, inline: true, ranked: true }),
     // 💪 a word that names a weakness of yours (Lists › Weaknesses lists them; a word tagged "weakness" counts too)
-    f('weak', 'Is it a weakness of mine?', '💪', 'checkbox', { filter: true }), f('subj', 'Subjects', '🎓', 'chips', { opt: true, filter: true, from: [['wsub', 'name']], ph: 'Pick or type: Psychology, Marketing…' }),
+    f('weak', 'Is it a weakness of mine?', '💪', 'checkbox', { filter: true }), f('subj', 'Subjects', '🎓', 'chips', { keepSuggestionsOpen: true, opt: true, filter: true, from: [['wsub', 'name']], logoFrom: ['wsub', 'name', 'photo'], ph: 'Pick or type: Psychology, Marketing…' }),
     // which of the Template tab's templates its 📄 Details sheet starts from (blank: the ⭐ default one)
-    f('tpl', 'Template', '📄', 'ref', { ref: 'wtpl', rl: (r) => r.name, none: '— Default template', opt: true, noCol: true }), f('photo', 'Cover photo', '🖼️', 'file', { coverText: true, img: true, opt: true }), f('sa', 'Sanskrit', '🕉️', 'text', { opt: true, noShow: true, ph: 'Filled in for you when left empty' }), f('hi', 'Hindi', '🇮🇳', 'text', { opt: true, noShow: true, ph: 'Filled in for you when left empty' }), f('meaning', 'Meaning', '📖', 'text', { para: true, opt: true, ph: 'What it means — Shift + Enter for a new line' }), f('pos', 'Part of speech', '🧩', 'select', { o: ['Noun', 'Verb', 'Adjective', 'Adverb', 'Phrase / Idiom', 'Other'], none: '—' }), f('ex', 'Example', '✏️', 'text', { opt: true, ph: 'Use it in a sentence' }), LANG_F({ addHide: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. economics, exam', filter: true }), f('found', 'Where I found it', '📍', 'links', { opt: true, ph: 'Search your books, courses, movies, music, videos…', links: LEARNING_RESOURCES }),
+    f('tpl', 'Template', '📄', 'ref', { ref: 'wtpl', rl: (r) => r.name, none: '— Default template', opt: true, noCol: true }), f('photo', 'Cover photo', '🖼️', 'file', { coverText: true, coverBg: wordCoverBg, img: true, opt: true }), f('sa', 'Sanskrit', '🕉️', 'text', { opt: true, noShow: true, ph: 'Filled in for you when left empty' }), f('hi', 'Hindi', '🇮🇳', 'text', { opt: true, noShow: true, ph: 'Filled in for you when left empty' }), f('meaning', 'Meaning', '📖', 'text', { para: true, opt: true, ph: 'What it means — Shift + Enter for a new line' }), f('pos', 'Part of speech', '🧩', 'select', { o: ['Noun', 'Verb', 'Adjective', 'Adverb', 'Phrase / Idiom', 'Other'], none: '—' }), f('ex', 'Example', '✏️', 'text', { opt: true, ph: 'Use it in a sentence' }), LANG_F({ addHide: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. economics, exam', filter: true }), f('found', 'Where I found it', '📍', 'links', { opt: true, ph: 'Search your books, courses, movies, music, videos…', links: LEARNING_RESOURCES }),
     // what was typed there before it linked to Learning resources (kept, not shown)
     f('src', 'Where I found it (old)', '📍', 'text', { hide: true }), f('date', 'Date learned', '📅', 'date', { addHide: true }), f('status', 'Status', '🔖', 'select', { o: ['Not started', 'Learning', 'Mastered'], addHide: true, inline: true }),
     f('why', 'Why', '💭', 'text', { opt: true, noCol: true }), f('notes', 'Notes', '🗒️', 'text', { para: true, opt: true, noCol: true })], sort: 'word', asc: true, unique: 'word', noScope: true,
     // the add / edit form in two boxes: the word itself, and the rest (🖼️ More photos last)
     sections: [
-      ['📝 Main', ['word', 'parent', 'meaning', 'ex', 'photo']],
+      ['📝 Main', ['word', 'inBudget', 'parent', 'meaning', 'ex', 'photo']],
       ['🗂️ Other', ['subj', 'area', 'prio', 'tags', 'found', 'pos', 'weak', 'sa', 'hi', 'lang', 'tpl', 'date', 'status', 'why', 'notes', '__pics']],
     ] },
   // 🎤 Study › Fav Music › Fav singers: the singers you love (each shows the songs of theirs in your list)
@@ -1481,6 +1566,26 @@ export const C: Record<string, Collection> = {
     ],
   },
   dcm: { f: [...SIDE_F(), f('title', 'Documentary title', '📽️'), f('photo', 'Poster', '🖼️', 'file', { img: true, opt: true }), f('topic', 'Topic', '🔎', 'text', { opt: true }), f('dir', 'Director', '🎥', 'combo', { ...NOT_MET_PICK, ph: 'Search figures or type a name' }), LANG_F(), f('status', 'Status', '🔖', 'select', { o: WATCH }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
+  // 📺 Learning resources › Web series: series to watch, keep track of, or revisit
+  wser: {
+    f: [...SIDE_F(), f('title', 'Web series title', '📺'), f('photo', 'Poster', '🖼️', 'file', { img: true, opt: true }),
+      f('url', 'Where to watch', '🔗', 'text', { opt: true, web: true, ph: 'Streaming page or link' }),
+      f('creator', 'Creator / showrunner', '🎬', 'combo', { ...NOT_MET_PICK, ph: 'Search figures or type a name' }),
+      f('plat', 'Streaming platform', '📱', 'combo', { opt: true, o: ['Netflix', 'Prime Video', 'Disney+ Hotstar', 'JioCinema', 'SonyLIV', 'ZEE5', 'Apple TV+', 'YouTube', 'Other'], from: [['wser', 'plat']], filter: true }),
+      f('genre', 'Genre', '🎭', 'select', { o: MOVIE_GENRES, none: 'Select genre', opt: true, filter: true }),
+      f('year', 'First released', '📅', 'number', { opt: true, ph: 'e.g. 2024' }),
+      f('seasons', 'Seasons', '📚', 'number', { opt: true, ph: 'e.g. 3' }),
+      f('episodes', 'Episodes', '🎞️', 'number', { opt: true, ph: 'Total episodes' }),
+      LANG_F({ filter: true }), f('status', 'Status', '🔖', 'select', { o: WATCH, filter: true }),
+      f('tags', 'Tags', '🏷️', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️'),
+    ],
+    sort: 'title', asc: true,
+    sections: [
+      ['📝 Main', ['title', 'photo', 'url']],
+      ['ℹ️ More info', ['share', 'biz', 'creator', 'plat', 'genre', 'lang', 'year', 'seasons', 'episodes', 'status']],
+      ['🗂️ Other', ['__pics', 'tags', 'notes']],
+    ],
+  },
   // 🎙️ Learning resources › Podcasts: shows (or single episodes) to listen to, and what you got from them
   pod: { f: [...SIDE_F(), f('title', 'Podcast', '🎙️', 'text', { ph: 'Show or episode, or paste a link' }), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }),
     f('host', 'Host', '🎤', 'combo', { ...NOT_MET_PICK, ph: 'Search figures or type a name' }),
@@ -1672,7 +1777,8 @@ export const C: Record<string, Collection> = {
     f: [
       f('title', 'Title', '📝', 'text', { ph: 'What did you do or achieve?' }),
       f('date', 'Date', '📅', 'date', { yesterday: true }),
-      f('type', 'Type', '🏷️', 'select', { o: ['Activity', 'Achievement'], filter: true }),
+      f('type', 'Type', '🏷️', 'select', { o: ['Activity', 'Failure', 'Achievement'], filter: true }),
+      f('goalId', 'Completed goal', '🏔️', 'text', { hide: true, noCol: true, noShow: true }),
       ...SIDE_F(),
       f('notes', 'Notes', '🗒️', 'text', { opt: true }),
     ],
@@ -1793,12 +1899,17 @@ export const C: Record<string, Collection> = {
     f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', noScope: true,
     sections: [['📝 Main', ['name', 'photo', 'biz', 'roleGroup', 'wcat', 'level', 'reportsTo', 'need']], ['⏱️ Time', ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'toSame', 'activities']], ['📋 The role', ['does', 'skills', 'salMin', 'salCurrent', 'salMax', 'isBud', 'bud']], ['🗂️ Other', ['notes']]] },
   // 📡 Marketing › Channels: where you reach customers, what each costs and brings in
-  mchan: { f: [f('name', 'Channel', '📡', 'text', { ph: 'e.g. Instagram, Google Ads, Flyers' }),
-    // 🌐 online or 🏪 offline; an online one can be one of your 💻 apps / software (Lists › Software)
+  mchan: { f: [f('name', 'Channel', '📡', 'combo', {
+      ph: 'Search software, organizations, or budget items, or type a channel',
+      from: [['sw', 'name'], ['ven', 'name'], ['bud', 'name']],
+      sl: (_row, source) => source === 'sw' ? '💻 Software' : source === 'ven' ? '🏢 Organization' : '💰 Budget item',
+      suggestionLink: 'channelSource',
+      suggestionPhotos: { sw: 'photo', ven: 'logo', bud: 'photo' },
+    }),
+    marketingCover(row => row.channelSource ?? (row.sw ? `sw:${row.sw}` : '')),
     f('mode', 'Online or offline', '🌐', 'select', { o: ['🌐 Online', '🏪 Offline'], none: '—', opt: true, filter: true }),
-    f('sw', 'Software / app', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, addNew: 'software', showWhen: ['mode', ['🌐 Online']] }),
     { ...BIZ_F, l: 'For which business or job', noCol: false, filter: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
-    f('ctype', 'Type', '🧩', 'select', { o: ['Owned (your own)', 'Paid', 'Earned (word of mouth, press)', 'Partner / referral', 'Offline'], none: '—', opt: true, filter: true }),
+    f('ctype', 'Type', '🧩', 'multi', { o: ['Owned (your own)', 'Paid', 'Earned (word of mouth, press)', 'Partner / referral', 'Offline'], opt: true, filter: true }),
     f('mstatus', 'Status', '🚦', 'select', { o: ['Active', 'Testing', 'Planned', 'Stopped'], none: '—', opt: true, filter: true, inline: true }),
     f('handle', 'Link / handle', '🔗', 'url', { opt: true, ph: 'e.g. https://instagram.com/…' }),
     f('cost', 'Cost a month', '💸', 'number', { m: true, opt: true }), f('leads', 'Leads a month', '🎯', 'number', { opt: true }), f('sales', 'Sales a month', '🛒', 'number', { opt: true }),
@@ -1808,7 +1919,15 @@ export const C: Record<string, Collection> = {
   touch: { f: [f('name', 'Touchpoint', '🧭', 'text', { ph: 'e.g. Shop signboard, WhatsApp reply, Delivery packaging' }),
     { ...BIZ_F, l: 'For which business or job', noCol: false, filter: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
     f('stage', 'Journey stage', '🪜', 'select', { o: ['Awareness', 'Consideration', 'Purchase', 'Experience / delivery', 'Retention', 'Advocacy'], ranked: true, none: '—', opt: true, filter: true }),
-    f('chan', 'Channel', '📡', 'ref', { ref: 'mchan', rl: (r) => r.name, none: '—', opt: true, search: true, addNew: 'channel' }),
+    f('chan', 'Channel', '📡', 'ref', {
+      ref: 'mchan', rl: (r) => r.name, none: '—', opt: true, search: true, addNew: 'channel',
+      refExtra: (list) => ([
+        ['sw', '💻 Software'],
+        ['ven', '🏢 Organization'],
+      ] as const).flatMap(([key, label]) => list(key)
+        .filter(row => !row.arch && row.name?.trim())
+        .map((row): [string, string] => [`${key}:${row.id}`, `${row.name} · ${label}`])),
+    }),
     f('owner', 'Who looks after it', '🙋', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, addNew: 'contact' }),
     f('feel', 'What it should say / feel like', '💬', 'text', { para: true, opt: true }),
     f('rating', 'How good is it now', '⭐', 'select', { o: ['Great', 'OK', 'Needs work', 'Broken'], none: '—', opt: true, filter: true }),
@@ -1830,6 +1949,29 @@ export const C: Record<string, Collection> = {
     f('size', 'How many (estimate)', '👥', 'number', { opt: true }),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'biz' },
+  marketingTool: { f: [
+    f('name', 'Tool', '🛠️', 'combo', {
+      ph: 'Search organizations, software, or budget items, or type a tool',
+      from: [['ven', 'name'], ['sw', 'name'], ['bud', 'name']],
+      sl: (_row, source) => source === 'ven' ? '🏢 Organization' : source === 'sw' ? '💻 Software' : '💰 Budget item',
+      suggestionLink: 'toolSource',
+      suggestionPhotos: { sw: 'photo', ven: 'logo' },
+    }),
+    marketingCover(row => row.toolSource),
+    { ...BIZ_F, l: 'For which business or job', noCol: false, filter: true, none: '—',
+      refExtra: (list) => [[ALL_BIZ, ALL_BIZ_LABEL], ...list('wk').map((job): [string, string] => [`wk:${job.id}`, jobLabel(job)])] },
+    f('url', 'Link', '🔗', 'url', { opt: true }),
+    f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }),
+    f('notes', 'Notes', '🗒️'),
+  ], sort: 'name', asc: true },
+  marketingKeyword: { f: [
+    f('name', 'Keyword or search query', '🔍', 'text', { ph: 'e.g. catering, or catering near me' }),
+    f('kind', 'Type', '🏷️', 'select', { o: ['Keyword', 'Search query'], filter: true, must: true }),
+    { ...BIZ_F, l: 'For which business or job', noCol: false, filter: true, none: '—',
+      refExtra: (list) => [[ALL_BIZ, ALL_BIZ_LABEL], ...list('wk').map((job): [string, string] => [`wk:${job.id}`, jobLabel(job)])] },
+    f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }),
+    f('notes', 'Notes', '🗒️'),
+  ], sort: 'name', asc: true },
   // 😊 Lists › Feelings, mood & urges: how you feel through the day (one tap to log, details if you like)
   mood: { f: [f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕘', 'time', { opt: true }), TOD_F('time'),
     f('mood', 'Mood', '😊', 'select', { o: MOODS, ranked: true, filter: true, pills: true }),
@@ -1978,7 +2120,10 @@ export const C: Record<string, Collection> = {
       f('isCust', 'Customer?', '🛒', 'checkbox', { hide: true, noCol: true, noShow: true }),
       f('name', 'Name', '🏪', 'combo', { from: OWN_WORK, ph: 'Type a name, or pick a business or job of yours' }), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), // a work vendor picks from the business categories and the Work categories (Settings › Business); one for Both, from those and the personal ones too
       f('orgType', 'Organization type', '🏢', 'select', { o: ['Company (for profit)', 'Government', 'NGO', 'Other', 'N/A'], none: 'Select type', must: true, filter: true }),
-      f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: { when: ['share', ['Work', 'Both']], opts: (l, dep) => catOptions(uniqByName([...(dep === 'Both' ? l(FIN_CATS_KEY) : []), ...bizCatList(l), ...l(WORK_CATS_KEY)])), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) || catIcon(bizCatList(l), v) || catIcon(l(WORK_CATS_KEY), v) } }),
+      f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: { when: ['share', ['Work', 'Both']], opts: (l, dep) => catOptions(uniqByName([...(dep === 'Both' ? l(FIN_CATS_KEY) : []), ...bizCatList(l), ...l(WORK_CATS_KEY)])), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) || catIcon(bizCatList(l), v) || catIcon(l(WORK_CATS_KEY), v) }, formOpts: (l, values) => {
+        const share = String(values.get('share') || 'Personal'), scopes = selectedBizScopes(values);
+        return catOptions(uniqByName([...(share === 'Both' ? l(FIN_CATS_KEY) : share === 'Work' ? [] : l(FIN_CATS_KEY)), ...(share === 'Work' || share === 'Both' ? bizCatList(l, scopes) : []), ...(share === 'Work' || share === 'Both' ? l(WORK_CATS_KEY) : [])]));
+      } }),
       // ⭐ a vendor you'd rather buy from: starred on the cards (and first there), and a filter
       // 🏭 what kind of business it is (pick or type your own; past ones suggested)
       // 🤝 where you stand with them: ✅ Active (working with us), 🛟 Backup (can work with), ⛔ Rejected (not working with)
@@ -2050,9 +2195,9 @@ Object.values(C).forEach((c) => c.f.forEach((fld) => {
 
 // 🎨 A variation keeps these fields when its parent item changes.
 export const BUD_VAR_OWN = [
-  'varOf', 'photo', 'color', 'material', 'arch', 'log',
+  'varOf', 'varType', 'varValue', 'photo', 'color', 'material', 'arch', 'log',
   'dimL', 'dimW', 'dimH', 'dimU', 'gross', 'tare', 'wt', 'wtU',
-  'vol', 'netVol', 'volU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', 'buyPrice',
+  'vol', 'netVol', 'volU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', 'buyPrice', 'cur',
 ];
 export const BUD_VAR_LOCK = C.bud.f.map((x) => x.n).filter((n) => !BUD_VAR_OWN.includes(n));
 C.bud.f.find((x) => x.n === 'varOf')!.pull!.lock = BUD_VAR_LOCK;
@@ -2066,6 +2211,7 @@ C.scha = { ...C.schi, f: C.schi.f.map((x) => (x.n === 'stepsOf' ? { ...x, ref: '
 // 💪 Ideal schedule (early morning) (self-dependent): a fourth ideal day, for days you do everything yourself (no help)
 C.schs = { ...C.schi, f: C.schi.f.map((x) => (x.n === 'stepsOf' ? { ...x, ref: 'schs' } : x.n === 'isHab' ? { ...x, hide: true, noCol: true, noShow: true } : x)), sections: C.schi.sections!.map(([t, ns]) => [t, ns.filter((n) => n !== 'isHab')] as [string, string[]]) };
 C.schos = { ...C.schi, f: C.schi.f.map((x) => (x.n === 'stepsOf' ? { ...x, ref: 'schos' } : x.n === 'isHab' ? { ...x, hide: true, noCol: true, noShow: true } : x)), sections: C.schi.sections!.map(([t, ns]) => [t, ns.filter((n) => n !== 'isHab')] as [string, string[]]) };
+C.schsn = { ...C.schi, f: C.schi.f.map((x) => (x.n === 'stepsOf' ? { ...x, ref: 'schsn' } : x.n === 'isHab' ? { ...x, hide: true, noCol: true, noShow: true } : x)), sections: C.schi.sections!.map(([t, ns]) => [t, ns.filter((n) => n !== 'isHab')] as [string, string[]]) };
 C.workScheduleActivity = {
   ...C.schi,
   f: [
@@ -2089,7 +2235,7 @@ C.nm = {
   f: C.con.f.filter((x) => !['followEvery', 'followOn', 'edu', 'side', 'arch', 'rel', 'prel', 'close', 'fatherOf', 'motherOf', 'childOf', 'sibOf', 'spouse', 'metOnline', 'met', 'metAt', 'via', 'meetSource', 'meetOrg', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isLead', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'
       ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true, search: true }),
-          f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title'], ['pod', 'title'], ['blog', 'title']], ph: 'Search your books, movies, songs, podcasts… or type a title' })]
+          f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title'], ['pod', 'title'], ['blog', 'title'], ['wser', 'title']], ph: 'Search your books, movies, songs, podcasts… or type a title' })]
       : [x]
   ),
   sort: 'name',
@@ -2110,7 +2256,7 @@ export const NAV: NavItem[] = [
   { k: 'mkt', t: 'Marketing', i: '📣', scope: 'work', subs: [{ k: 'x', t: 'Marketing' }] },
   // 📊 Overview first; Quotes moved here from Lists
   { k: 'study', t: 'Study', i: '📚', subs: [{ k: 'ov', t: 'Overview' }, { k: 'word', t: 'Words' }, { k: 'subj', t: 'Subjects' }, { k: 'sk', t: 'Skills' }, { k: 'edu', t: 'Educational Institutes' }, { k: 'qt', t: 'Quotes' },
-    { k: 'bk', t: 'Books', g: 'Learning resources' }, { k: 'video', t: 'Videos', g: 'Learning resources' }, { k: 'crs', t: 'Courses', g: 'Learning resources' }, { k: 'mus', t: 'Favourite Music', g: 'Learning resources', hideIn: 'work' }, { k: 'mv', t: 'Movies', g: 'Learning resources' }, { k: 'dcm', t: 'Documentaries', g: 'Learning resources' }, { k: 'pod', t: 'Podcasts', g: 'Learning resources' }, { k: 'blog', t: 'Blogs', g: 'Learning resources' }] },
+    { k: 'bk', t: 'Books', g: 'Learning resources' }, { k: 'video', t: 'Videos', g: 'Learning resources' }, { k: 'crs', t: 'Courses', g: 'Learning resources' }, { k: 'mus', t: 'Favourite Music', g: 'Learning resources', hideIn: 'work' }, { k: 'mv', t: 'Movies', g: 'Learning resources' }, { k: 'wser', t: 'Web series', g: 'Learning resources' }, { k: 'dcm', t: 'Documentaries', g: 'Learning resources' }, { k: 'pod', t: 'Podcasts', g: 'Learning resources' }, { k: 'blog', t: 'Blogs', g: 'Learning resources' }] },
   // (no All Contacts tab: My Contacts, then Figures, people you haven't met: authors, musicians…)
   { k: 'rel', t: 'Relationships', i: '👥', subs: [{ k: 'contacts', t: 'My Contacts' }, { k: 'peopleLog', t: 'People logger' }, { k: 'notmet', t: 'Figures' }, { k: 'team', t: 'Team', scope: 'work' }, { k: 'leads', t: 'Leads', scope: 'work' }, { k: 'customers', t: 'Customers', scope: 'work' }, { k: 'designations', t: 'Designations', scope: 'work' }, { k: 'settings', t: 'Settings' }], hrAfter: true },
   // goals: the long view (what you're aiming for over years), above Todo's day-to-day
@@ -2123,7 +2269,7 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Logger', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Time Logger' }], hrAfter: true }, // (📱 App usage is a tab inside it)
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'decision', t: 'Decisions' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'activityAchievementLog', t: 'Activity , Failures & Achievements Logger' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'dream', t: 'Sleep dream log', hideIn: 'work' }, { k: 'prob', t: 'Problems' }, { k: 'tags', t: 'Custom tags' }, { k: PRODCAT_KEY, t: 'Product Categories' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'feat', t: 'Features', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
+    { k: 'ov', t: 'Overview' }, { k: 'database', t: 'Database list' }, { k: 'lifeLeft', t: 'Life left & coming' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'decision', t: 'Decisions' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'activityAchievementLog', t: 'Activity , Failures & Achievements Logger' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'dream', t: 'Sleep dream log', hideIn: 'work' }, { k: 'prob', t: 'Problems' }, { k: 'tags', t: 'Custom tags' }, { k: PRODCAT_KEY, t: 'Product Categories' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'feat', t: 'Features', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
     { k: 'skin', t: 'Skin care', g: 'Belongings', hideIn: 'work' }, { k: 'cloth', t: 'Grooming', g: 'Belongings', hideIn: 'work' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings', hideIn: 'work' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   // 📍 Places (was Lists › Places) and, at work, 🏢 Organization (also in Lists) have their own place under Archive

@@ -5,7 +5,7 @@ const data: Record<string, any[]> = { plc: [{ id: 1, title: 'Gym' }, { id: 2, ti
 const list = (k: string) => data[k] || [];
 
 it('📍 a schedule activity can be at several places (one saved before stays one)', () => {
-  for (const k of ['sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'hab']) expect(C[k].f.find((f) => f.n === 'plc')).toMatchObject({ t: 'ref', many: true, addNew: 'place' });
+  for (const k of ['sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn', 'hab']) expect(C[k].f.find((f) => f.n === 'plc')).toMatchObject({ t: 'ref', many: true, addNew: 'place' });
   expect(placesOf(['1', 2])).toEqual(['1', '2']);
   expect(placesOf('1')).toEqual(['1']);
   expect(placesOf('')).toEqual([]);

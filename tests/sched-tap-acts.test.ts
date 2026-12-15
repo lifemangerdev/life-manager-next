@@ -25,6 +25,7 @@ it('📱 schedule list view: a row’s ✏️ ⧉ ✕ show only once it’s tapp
   expect(line().classList.contains('acts-on')).toBe(false);
   const css = readFileSync('app/globals.css', 'utf8');
   expect(css).toContain('.lines.tapacts .line:not(.acts-on) .ract{display:none}');
+  expect(css).toMatch(/@media\s*\(max-width:\s*700px\)\s*\{\s*:is\(\.chk-schedule-list,\.dayv-subs\) \.schedule-sub-edit\{display:none\}\s*\}/);
   const src = readFileSync('components/pages/planner.tsx', 'utf8');
   expect(src.match(/\n\s+tapActs\n/g)?.length).toBe(3);
 });

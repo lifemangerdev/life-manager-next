@@ -41,6 +41,9 @@ it('💼 in Work mode, Profile is each business’s profile: tabs, summary, and 
   for (const n of ['city', 'state', 'pin', 'country']) expect(form.elements.namedItem(n), n).toBeTruthy();
   // 🌟 vision and mission come from Vision and Goals (this business's statement) and are saved back there
   expect((form.elements.namedItem('vision') as HTMLTextAreaElement).value).toBe('Every home eats well');
+  expect((form.elements.namedItem('brief') as HTMLTextAreaElement).value).toBe('');
+  expect(el.querySelector('button[aria-label="Copy Business brief"]')).toBeTruthy();
+  (form.elements.namedItem('brief') as HTMLTextAreaElement).value = 'Fresh meals prepared daily for local families.';
   (form.elements.namedItem('mission') as HTMLTextAreaElement).value = 'Fresh, home-style meals every day';
   // 🏠 the full address can be copied (what's typed, saved or not); 🔗 Website is under 🌐 Online
   expect(el.querySelector('button[aria-label="Copy Full address"]')).toBeTruthy();
@@ -55,7 +58,7 @@ it('💼 in Work mode, Profile is each business’s profile: tabs, summary, and 
   (form.elements.namedItem('partners') as HTMLInputElement).value = 'Asha, Ravi';
   patches.length = 0;
   await act(async () => { form.requestSubmit(); });
-  expect(patches.find(([k, id]) => k === 'biz' && id === 'b1')?.[2]).toEqual(expect.objectContaining({ stake: 60, partners: ['Asha', 'Ravi'], role: 'Founder' }));
+  expect(patches.find(([k, id]) => k === 'biz' && id === 'b1')?.[2]).toEqual(expect.objectContaining({ brief: 'Fresh meals prepared daily for local families.', stake: 60, partners: ['Asha', 'Ravi'], role: 'Founder' }));
   expect(keys.at(-1)).toEqual(['missions', { b1: { vision: 'Every home eats well', mission: 'Fresh, home-style meals every day' } }]);
   expect('mission' in patches.find(([k, id]) => k === 'biz' && id === 'b1')![2]).toBe(false);
 });

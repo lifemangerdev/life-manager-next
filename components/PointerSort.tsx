@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from 'react';
  */
 export type SortAt = { group: string; index: number };
 const HOLD_MS = 350, MOVE_PX = 6, EDGE = 70;
+type SortPointerEvent = React.PointerEvent<HTMLElement> | PointerEvent;
+type SortKeyboardEvent = React.KeyboardEvent<HTMLElement> | KeyboardEvent;
 
 /**
  * Several cards can be picked (their ○ button, or Ctrl / ⌘ / Shift-click) and dragged together: onDrop then gets every
@@ -45,7 +47,7 @@ export function usePointerSort(onDrop: (id: string, group: string, index: number
 
   const item = (id: string, group: string, index: number) => ({
     'data-sort-id': id,
-    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+    onKeyDown: (e: SortKeyboardEvent) => {
       if (!e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key) || (e.target as HTMLElement).closest('input, select, textarea, [contenteditable="true"]')) return;
       e.preventDefault(); e.stopPropagation();
       const order = [...document.querySelectorAll<HTMLElement>('[data-sort-id]')].map((el) => el.dataset.sortId || '');
@@ -59,10 +61,10 @@ export function usePointerSort(onDrop: (id: string, group: string, index: number
     // Ctrl / ⌘ / Shift-click picks it (or unpicks it), to drag several at once
     onClickCapture: (e: React.MouseEvent) => { if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); e.stopPropagation(); togglePick(id); } },
     'data-picked': picked.includes(id) ? '1' : undefined,
-    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+    onPointerDown: (e: SortPointerEvent) => {
       // from anywhere on the card, its name too (a click or tap that doesn't move still opens it); not from a box you type or pick in
       if (e.button !== 0 || (e.target as HTMLElement).closest('input, select, textarea, label, [contenteditable="true"]')) return;
-      const el = e.currentTarget, x0 = e.clientX, y0 = e.clientY, touch = e.pointerType !== 'mouse';
+      const el = e.currentTarget as HTMLElement, x0 = e.clientX, y0 = e.clientY, touch = e.pointerType !== 'mouse';
       // with a mouse: no text selection or image drag starting from the press
       if (!touch) e.preventDefault();
       let started = false, ghost: HTMLElement | null = null, dx = 0, dy = 0, timer: ReturnType<typeof setTimeout> | undefined, scroller: ReturnType<typeof setInterval> | undefined, lastY = y0;

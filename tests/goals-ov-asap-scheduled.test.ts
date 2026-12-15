@@ -7,7 +7,7 @@ import { today } from '@/lib/util';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const data: Record<string, any[]> = {
   bud: [
-    { id: 1, name: 'Printer ink', important: true, urgent: true, stock: false },
+    { id: 1, name: 'Printer ink', important: true, urgent: true, stock: false, cur: 150 },
     { id: 2, name: 'Milk', important: true, urgent: true, stock: false, due: today() },
     { id: 3, name: 'Gift', important: true, urgent: true, stock: false, due: '2099-01-01' },
   ],
@@ -24,7 +24,14 @@ it('⚡ Buy ASAP (All tab) leaves out scheduled items: they show on their day, o
   const sec = (re: RegExp) => [...el.querySelectorAll('section.ov-sec')].find((s) => re.test(s.querySelector('h3')?.textContent || '')) as HTMLElement;
   const asap = sec(/Buy ASAP/);
   expect(asap.querySelector('h3')!.textContent).toContain('(1)');
-  expect(asap.textContent).toContain('Printer ink');
+  const line = asap.querySelector('.ov-asap-row > .ov-asap-line')!;
+  expect([...line.children].map(child => child.className)).toEqual([
+    'ov-asap-name', 'mu ov-row-category', 'ov-control', 'ov-buyasap-acts',
+  ]);
+  expect(line.querySelector('.ov-asap-title')?.textContent).toBe('Printer ink');
+  expect(line.querySelector('input[type=date]')?.getAttribute('aria-label')).toBe('Deadline for Printer ink');
+  expect(line.querySelector('[aria-label="Bought"]')).toBeTruthy();
+  expect(line.querySelector('[aria-label="Archive Printer ink"]')).toBeTruthy();
   expect(asap.textContent).not.toContain('Milk');
   expect(asap.textContent).not.toContain('Gift');
   expect(sec(/TODAY/).textContent).toContain('Buy Milk');

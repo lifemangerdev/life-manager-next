@@ -44,3 +44,33 @@ it('opens an existing personal budget with matched fields and syncs an edited li
   expect((form.elements.namedItem('cat') as HTMLInputElement).value).toBe('Sleep');
   await act(async () => root.unmount()); el.remove(); delete rows.bud;
 });
+
+it('shows what blocked Add and keeps the Budget form open', async () => {
+  localStorage.clear();
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(Budget)));
+    const open = [...host.querySelectorAll('button')].find(button => button.textContent?.startsWith('＋ Add'))!;
+    await act(async () => open.click());
+    const dialog = host.querySelector('[role="dialog"]')!;
+    const form = dialog.querySelector('form')!;
+    const add = form.querySelector<HTMLButtonElement>('.modal-act button:not([type])')!;
+    const recurring = form.elements.namedItem('rec') as HTMLSelectElement;
+    recurring.value = '';
+    await act(async () => add.click());
+    const alert = dialog.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('Name');
+    expect(alert?.textContent).toContain('Payment recurring');
+    expect(alert?.textContent).not.toContain('Variation value');
+    expect(alert?.nextElementSibling?.contains(add)).toBe(true);
+    expect(add.disabled).toBe(false);
+    (form.elements.namedItem('name') as HTMLInputElement).value = 'Travel adapter';
+    recurring.value = 'One-time';
+    await act(async () => add.click());
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});

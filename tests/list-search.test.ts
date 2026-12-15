@@ -14,6 +14,8 @@ it('matches a name by contains, starts with and ends with, or the reverse', asyn
   expect(nameMatches('Pricing talk', 'talk', 'start')).toBe(false);
   expect(nameMatches('Pricing talk', ' pric', 'start')).toBe(true);
   expect(nameMatches('Pricing talk', 'talk', 'end')).toBe(true);
+  expect(nameMatches(' Pricing talk ', ' PRICING TALK ', 'is')).toBe(true);
+  expect(nameMatches('Pricing talk', 'talk', 'is')).toBe(false);
   expect(nameMatches('Pricing talk', 'talk', '!')).toBe(false);
   expect(nameMatches('Pricing talk', 'talk', '!start')).toBe(true);
   expect(nameMatches('Pricing talk', 'talk', '!end')).toBe(false);
@@ -46,4 +48,33 @@ it('search is on the list itself; the name match is in Filters', async () => {
   expect(has('Talk on pricing')).toBe(true);
   expect(has('Pricing talk')).toBe(false);
   expect(filter().textContent).toContain('(1)');
+});
+
+it('offers Is on the Word filter and matches the full word only', async () => {
+  const { Crud, setFieldValue } = await import('@/components/Crud');
+  rows.word = [{ id: 1, word: 'Art' }, { id: 2, word: 'Article' }, { id: 3, word: 'Fine art' }];
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(Crud, { k: 'word', empty: '' })));
+    const filters = [...host.querySelectorAll('button')].find(button => button.textContent?.includes('Filter'))!;
+    await act(async () => filters.click());
+    const match = host.querySelector<HTMLSelectElement>('[aria-label="Word: how to match"]')!;
+    const word = host.querySelector<HTMLInputElement>('[aria-label="Filter by Word"]')!;
+    expect([...match.options].slice(0, 2).map(option => option.text)).toEqual(['contains', 'is']);
+    await act(async () => setFieldValue(word, 'ART'));
+    expect(host.textContent).toContain('Article');
+    expect(host.textContent).toContain('Fine art');
+    await act(async () => {
+      match.value = 'is';
+      match.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(host.textContent).toContain('Art');
+    expect(host.textContent).not.toContain('Article');
+    expect(host.textContent).not.toContain('Fine art');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    delete rows.word;
+  }
 });

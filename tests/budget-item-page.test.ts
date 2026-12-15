@@ -30,7 +30,8 @@ const rows: Record<string, any[]> = {
   ],
 };
 const addRow = vi.fn();
-vi.mock('@/lib/store', async (original) => ({ ...(await original<any>()), useStore: () => ({ S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], patch() {}, add: addRow, del() {}, setKey() {}, vault: 'off' }) }));
+const { saveKey } = vi.hoisted(() => ({ saveKey: vi.fn() }));
+vi.mock('@/lib/store', async (original) => ({ ...(await original<any>()), useStore: () => ({ S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], patch() {}, add: addRow, del() {}, setKey: saveKey, vault: 'off' }) }));
 vi.mock('@/lib/scope', async (original) => ({ ...(await original<any>()), useScope: () => 'life' }));
 
 it('matches explicit and legacy budget links and includes the item family without unrelated expenses', () => {
@@ -99,6 +100,25 @@ it('shows spending and transaction details, filters the period and preserves edi
   await act(async () => root.unmount()); el.remove();
 });
 
+it('shows a current price curve and its dated updates on the item page', async () => {
+  const el = document.createElement('div'); document.body.append(el); const root = createRoot(el);
+  const plan = {
+    ...budgets[0],
+    cur: 950,
+    baseUnit: 'piece',
+    priceHistory: [
+      { date: '2026-11-01T10:00:00.000Z', value: 800 },
+      { date: '2026-12-01T10:00:00.000Z', value: 950 },
+    ],
+  };
+  await act(async () => root.render(h(BudgetItemPage, { b: plan, onClose() {} })));
+  expect(el.querySelector('svg[role="img"][aria-label^="Current price history"]')).toBeTruthy();
+  expect(el.querySelector('table[aria-label="Current price updates"]')?.textContent).toContain('800');
+  expect(el.querySelector('table[aria-label="Current price updates"]')?.textContent).toContain('950');
+  expect(el.textContent).toContain('per piece');
+  await act(async () => root.unmount()); el.remove();
+});
+
 it('opens the item page from a grouped budget list', async () => {
   localStorage.clear();
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
@@ -111,6 +131,128 @@ it('opens the item page from a grouped budget list', async () => {
   expect(el.querySelector('[aria-label="Full page view"]')).toBeNull();
   expect((el.querySelector('.modal input[name="name"]') as HTMLInputElement)?.value).toBe('Car');
   await act(async () => root.unmount()); el.remove();
+});
+
+it('shows the configured income allocation as a pie in Budget Settings', async () => {
+  localStorage.clear();
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const originalBudgets = rows.bud;
+  rows.bud = [
+    { id: 11, name: 'Rent', share: 'Personal', budgetType: 'Expense', nw: 'Need', rec: 'Monthly', lim: 1000 },
+    { id: 12, name: 'Dining', share: 'Personal', budgetType: 'Expense', nw: 'Want', rec: 'Monthly', lim: 500 },
+    { id: 13, name: 'Funds', share: 'Personal', budgetType: 'Investment', rec: 'Monthly', lim: 300 },
+    { id: 14, name: 'Emergency fund', share: 'Personal', budgetType: 'Saving', rec: 'Monthly', lim: 200 },
+    { id: 15, name: 'Charity', share: 'Personal', budgetType: 'Giving (Donations)', rec: 'Monthly', lim: 100 },
+  ];
+  const el = document.createElement('div'); document.body.append(el); const root = createRoot(el);
+  await act(async () => root.render(h(Budget)));
+  await act(async () => ([...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Settings')) as HTMLButtonElement).click());
+  expect([...el.querySelectorAll('h3')].some((heading) => heading.textContent === '🥧 Planned income split')).toBe(true);
+  const slices = el.querySelectorAll('.pie-box svg [role="img"]');
+  expect(slices).toHaveLength(5);
+  expect([...slices].map((slice) => slice.getAttribute('aria-label'))).toContain('🏠 Needs: 50%, 50%');
+  expect([...slices].map((slice) => slice.getAttribute('aria-label'))).toContain('🤲 Give: 5%, 5%');
+  await act(async () => ([...el.querySelectorAll('[aria-label="Income split view"] button')].find((button) => button.textContent === 'Current') as HTMLButtonElement).click());
+  const currentSlices = [...el.querySelectorAll('.pie-box svg [role="img"]')].map((slice) => slice.getAttribute('aria-label'));
+  expect(currentSlices).toHaveLength(5);
+  expect(currentSlices).toContain('🏠 Needs: 47.62%, 48%');
+  expect(currentSlices).toContain('📈 Investment: 14.29%, 14%');
+  const needs = el.querySelector<HTMLInputElement>('.bsplit tbody tr:first-child input')!;
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(needs.ownerDocument.defaultView!.HTMLInputElement.prototype, 'value')!.set!;
+    setter.call(needs, '60');
+    needs.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect([...el.querySelectorAll('.pie-box svg [role="img"]')].some((slice) => slice.getAttribute('aria-label')?.startsWith('🏠 Needs: 60%, '))).toBe(true);
+  await act(async () => ([...el.querySelectorAll('[aria-label="Income split view"] button')].find((button) => button.textContent === 'Ideal') as HTMLButtonElement).click());
+  expect((el.querySelector('.bsplit tbody tr:first-child input') as HTMLInputElement).value).toBe('50');
+  await act(async () => ([...el.querySelectorAll('[aria-label="Income split view"] button')].find((button) => button.textContent === 'Current') as HTMLButtonElement).click());
+  saveKey.mockClear();
+  await act(async () => ([...el.querySelectorAll('button')].find((button) => button.textContent === 'Save') as HTMLButtonElement).click());
+  expect(saveKey).toHaveBeenCalledWith('budSplit', expect.objectContaining({
+    needs: 50,
+    current: expect.objectContaining({ needs: 60 }),
+  }));
+  await act(async () => root.unmount()); el.remove();
+  rows.bud = originalBudgets;
+});
+
+it('shows expenses as editable category cards', async () => {
+  localStorage.clear();
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const el = document.createElement('div'); document.body.append(el); const root = createRoot(el);
+  await act(async () => root.render(h(Expenses)));
+  await act(async () => ([...el.querySelectorAll('.vtog button')].find((b) => b.textContent?.includes('By category')) as HTMLButtonElement).click());
+  const legacyExpense = [...el.querySelectorAll('.role-n')].find((b) => b.textContent?.includes('Legacy fuel')) as HTMLButtonElement;
+  expect(legacyExpense).toBeTruthy();
+  expect(legacyExpense.closest('.role-c')?.querySelector('h4')?.textContent).toContain('Transport');
+  await act(async () => legacyExpense.click());
+  expect((el.querySelector('.modal input[name="desc"]') as HTMLInputElement)?.value).toBe('Legacy fuel');
+  await act(async () => root.unmount()); el.remove();
+});
+
+it('opens a separate Expense Logger form with the current personal/work default', async () => {
+  localStorage.clear();
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const el = document.createElement('div'); document.body.append(el); const root = createRoot(el);
+  await act(async () => root.render(h(Expenses)));
+  await act(async () => ([...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Expense Logger')) as HTMLButtonElement).click());
+  expect(el.textContent).toContain('Record an expense without opening the expense list.');
+  expect(el.textContent).toContain('Unlinked expense');
+  expect(el.textContent).toContain('Legacy fuel');
+  await act(async () => ([...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Log an expense')) as HTMLButtonElement).click());
+  expect((el.querySelector('.modal select[name="share"]') as HTMLSelectElement)?.value).toBe('Personal');
+  expect(el.querySelector('.modal input[name="desc"]')).toBeTruthy();
+  const condition = el.querySelector('.modal select[name="itemCondition"]') as HTMLSelectElement;
+  expect([...condition.options].map((option) => option.textContent)).toContain('New');
+  expect([...condition.options].map((option) => option.textContent)).toContain('Second-hand');
+  await act(async () => root.unmount()); el.remove();
+});
+
+it('shows new vs second-hand expense analytics in both Expenses and Expense Logger', async () => {
+  localStorage.clear();
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const originalExpenses = rows.exp;
+  rows.exp = [
+    { id: 21, date: today(), desc: 'New phone', amt: 1000, itemCondition: 'New' },
+    { id: 22, date: today(), desc: 'Second-hand phone', amt: 500, itemCondition: 'Second-hand' },
+  ];
+  const el = document.createElement('div'); document.body.append(el); const root = createRoot(el);
+  const showAnalytics = async () => {
+    const button = [...el.querySelectorAll('.vtog[aria-label="List or analytics"] button')].find((item) => item.textContent?.includes('Analytics')) as HTMLButtonElement;
+    await act(async () => button.click());
+    expect(el.textContent).toContain('🛍️ New vs second-hand');
+    expect(el.textContent).toContain('New');
+    expect(el.textContent).toContain('Second-hand');
+  };
+  try {
+    await act(async () => root.render(h(Expenses)));
+    await showAnalytics();
+    await act(async () => ([...el.querySelectorAll('button')].find((button) => button.textContent?.includes('Expense Logger')) as HTMLButtonElement).click());
+    await showAnalytics();
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    rows.exp = originalExpenses;
+  }
+});
+
+it('lists only Expense-type budget items in Expenses', async () => {
+  localStorage.clear();
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const originalBudgets = rows.bud;
+  rows.bud = [...budgets, { id: 5, name: 'Office rent', budgetType: 'Expense' }, { id: 6, name: 'Index fund', budgetType: 'Investment' }];
+  const el = document.createElement('div'); document.body.append(el); const root = createRoot(el);
+  try {
+    await act(async () => root.render(h(Expenses)));
+    await act(async () => ([...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Budget items')) as HTMLButtonElement).click());
+    expect(el.textContent).toContain('Office rent');
+    expect(el.textContent).not.toContain('Index fund');
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    rows.bud = originalBudgets;
+  }
 });
 
 it('marks purchases from past periods and leaves items without their own transactions unmarked', async () => {

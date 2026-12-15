@@ -18,7 +18,7 @@ const RUN_KEY = 'ttRun'; // the running timer (Time Tracker)
 
 // `up`: the timer's planned duration is over (rather than something starting soon)
 // `tt`: a time entry (added with a start and a duration) whose duration is over, rather than the running timer
-const scheduleReminderSources = new Set(['sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'workScheduleActivity']);
+const scheduleReminderSources = new Set(['sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn', 'workScheduleActivity']);
 
 type Pop = { key: string; name: string; from: string; to?: string; tab: string; sub: string; up?: boolean; tt?: number; sound?: string; work?: boolean; src?: [string, any] }; // work: rings with the 💼 work sound; src: [list, row] it's for, to time it
 // an activity's "Reminder sound" (its label) → the sound's id
@@ -315,7 +315,7 @@ export function Reminders() {
     const [k, x] = p.src || ['', null];
     if (k === 'hab' && x) return startTimerForHabit(x, run, add, setKey);
     if (k === 'todo' && x) return startTimerForTodo(x, run, add, setKey);
-    if ((k === 'sch' || k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs' || k === 'schos' || k === 'workScheduleActivity') && x) return startTimerFor(p.name, x.cat || 'Other', schLink(k, x), run, add, setKey, schPlanMins(x));
+    if ((k === 'sch' || k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs' || k === 'schos' || k === 'schsn' || k === 'workScheduleActivity') && x) return startTimerFor(p.name, x.cat || 'Other', schLink(k, x), run, add, setKey, schPlanMins(x));
     startTimerFor(p.name, x?.cat || 'Other', '', run, add, setKey);
   };
   // a time entry ends where it was planned to (its duration is already logged); extending moves its end and rings again then

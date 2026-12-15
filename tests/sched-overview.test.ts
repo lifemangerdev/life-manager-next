@@ -31,7 +31,7 @@ it('🗺️ Schedule › Overview: a card per schedule tab, each opening its tab
     'Divider',
     ['Assisted', '🤝 Ideal schedule (early morning) (assisted)'],
     'Divider',
-    ['Self-dependent', '💪 Ideal schedule (early morning) (self-dependent)', '🌙 Ideal schedule (night owl) (self-dependent)'],
+    ['Self-dependent', '💪 Ideal schedule (early morning) (self-dependent)', '🌙 Ideal schedule (night owl) (self-dependent)', '🌙 Ideal schedule (night shift) (self-dependent)'],
     'Divider',
     ['⚙️ Settings'],
   ]);
@@ -72,6 +72,6 @@ it('ℹ️ Schedule › Overview has Info on / off: off shows just each card’s
   await act(async () => { tog().click(); });
   expect(tog().textContent).toBe('ℹ️ Info off');
   expect(el.querySelectorAll('.hg .hc .row').length).toBe(0);
-  expect(el.querySelectorAll('.hg .hc h3').length).toBe(9);
+  expect(el.querySelectorAll('.hg .hc h3').length).toBe(10);
   expect(localStorage.getItem('lifemgr-noinfo-schedov')).toBe('1');
 });

@@ -7,7 +7,9 @@ import { PhotoZoom } from './PhotoZoom';
 
 const TAB_LINKS: Record<string, string> = { 'health:log': 'physical-logger' };
 import { setScope, useScope } from '@/lib/scope';
-import { useStore } from '@/lib/store';
+import { StoreCtx, useStore } from '@/lib/store';
+import { useEditLock } from '@/lib/editLock';
+import { EditLock } from './EditLock';
 import { ModalFocus } from './ModalFocus';
 import { searchData } from '@/lib/search';
 import { is12h } from '@/lib/util';
@@ -51,7 +53,7 @@ import { Statements } from './pages/statements';
 import { Diet, Physical } from './pages/health';
 import { Calendar, Habits, Journal, ScheduleIdeal, ScheduleWeek } from './pages/planner';
 import { AppUsage, TimeTracker } from './pages/timer';
-import { Banner, Home } from './pages/home';
+import { Banner, Home, LifeLeftComing } from './pages/home';
 import { RenewalAlert } from './pages/today';
 import { RUN_KEY, stopTimer } from '@/lib/timerCore';
 import { useUsageTracker } from '@/lib/usage';
@@ -79,7 +81,7 @@ const many = (mod: string, names: string[]) => Object.fromEntries(names.map((n) 
 const ShellRuntime = lazy(() => import('./ShellRuntime').then((m) => ({ default: m.ShellRuntime })));
 const ScheduleStrip = lazy(() => import('./ShellRuntime').then((m) => ({ default: m.ScheduleStrip })));
 const { Business, Freelance, Jobs, RelLeads, RelCustomers } = many('work', ['Business', 'Freelance', 'Jobs', 'RelLeads', 'RelCustomers']);
-const { Education, Bags, Dreams, Problems, Features, Books, LifeAreas, Quotes, Clothing, SkinCare, Courses, Videos, Documentaries, Podcasts, Blogs, Ideas, Decisions, ListsOverview, StudyOverview, Movies, Music, Words, Subjects, Passwords, Places, Skills, Software, Organization, Weaknesses, ActivityList, ProductCategories, CustomTags , Competitors , Values , Roles , Moods, BusinessNatures } = many('lists', ['Dreams', 'Problems', 'Features', 'Education', 'Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'SkinCare', 'Courses', 'Videos', 'Documentaries', 'Podcasts', 'Blogs', 'Ideas', 'Decisions', 'ListsOverview', 'StudyOverview', 'Movies', 'Music', 'Words', 'Subjects', 'Passwords', 'Places', 'Skills', 'Software', 'Organization', 'Weaknesses', 'ActivityList', 'ProductCategories', 'CustomTags', 'Competitors', 'Values', 'Roles', 'Moods', 'BusinessNatures']);
+const { Education, Bags, Dreams, Problems, Features, Books, LifeAreas, Quotes, Clothing, SkinCare, Courses, Videos, Documentaries, Podcasts, Blogs, WebSeries, Ideas, Decisions, ListsOverview, StudyOverview, Movies, Music, Words, Subjects, Passwords, Places, Skills, Software, Organization, Weaknesses, ActivityList, DatabaseList, ProductCategories, CustomTags , Competitors , Values , Roles , Moods, BusinessNatures } = many('lists', ['Dreams', 'Problems', 'Features', 'Education', 'Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'SkinCare', 'Courses', 'Videos', 'Documentaries', 'Podcasts', 'Blogs', 'WebSeries', 'Ideas', 'Decisions', 'ListsOverview', 'StudyOverview', 'Movies', 'Music', 'Words', 'Subjects', 'Passwords', 'Places', 'Skills', 'Software', 'Organization', 'Weaknesses', 'ActivityList', 'DatabaseList', 'ProductCategories', 'CustomTags', 'Competitors', 'Values', 'Roles', 'Moods', 'BusinessNatures']);
 const { Goals } = many('goals', ['Goals']);
 const { Marketing } = many('marketing', ['Marketing']);
 const { Contacts, PeopleLogger, Team, Designations, NotMet } = many('people', ['Contacts', 'PeopleLogger', 'Team', 'Designations', 'NotMet']);
@@ -100,7 +102,7 @@ export const PAGES: Record<string, ComponentType> = {
   // (All Contacts is gone: an old link opens My Contacts)
   'rel:all': Contacts, 'rel:contacts': Contacts, 'rel:peopleLog': PeopleLogger, 'rel:team': Team, 'rel:leads': RelLeads, 'rel:customers': RelCustomers, 'rel:designations': Designations, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
   'goals:x': Goals, 'todo:x': Goals, 'habits:x': Habits, 'cal:x': Calendar, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
-  'lists:ov': ListsOverview, 'lists:weak': Weaknesses, 'lists:act': ActivityList, 'lists:activityAchievementLog': onDemand('lists', 'ActivityAchievementsLogger'), 'lists:tags': CustomTags, 'lists:prodcat': ProductCategories, 'lists:comp': Competitors, 'lists:feat': Features, 'lists:val': Values, 'lists:role': Roles, 'lists:bnat': BusinessNatures, 'lists:mood': Moods, 'lists:dream': Dreams, 'lists:prob': Problems, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:skin': SkinCare, 'study:bk': Books, 'study:mv': Movies, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'places:x': Places, 'places:plog': onDemand('placeLogger', 'PlaceLogger'), 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:decision': Decisions, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Organization, 'org:x': Organization,
+  'lists:ov': ListsOverview, 'lists:database': DatabaseList, 'lists:lifeLeft': LifeLeftComing, 'lists:weak': Weaknesses, 'lists:act': ActivityList, 'lists:activityAchievementLog': onDemand('lists', 'ActivityAchievementsLogger'), 'lists:tags': CustomTags, 'lists:prodcat': ProductCategories, 'lists:comp': Competitors, 'lists:feat': Features, 'lists:val': Values, 'lists:role': Roles, 'lists:bnat': BusinessNatures, 'lists:mood': Moods, 'lists:dream': Dreams, 'lists:prob': Problems, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:skin': SkinCare, 'study:bk': Books, 'study:mv': Movies, 'study:wser': WebSeries, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'places:x': Places, 'places:plog': onDemand('placeLogger', 'PlaceLogger'), 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:decision': Decisions, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Organization, 'org:x': Organization,
   'notes:x': Notes,
   'photos:x': Photos, 'mkt:x': Marketing,
   'docs:x': gated(Docs),
@@ -504,7 +506,9 @@ function ScopeSwitch({ mini }: { mini: boolean }) {
 }
 
 function AppShell() {
-  const { S, setKey, saveError, saveStatus, retrySync, syncedAt, readOnly } = useStore();
+  const store = useStore();
+  const { S, setKey, saveError, saveStatus, retrySync, syncedAt, readOnly } = store;
+  const locked = useEditLock();
   // (the sidebar shows every page: no favorites row or All pages switch)
   const scope = useScope();
   const docsNeedUpdate = DOC_LINKS.some(([key]) => (S?.[key] || []).some((doc: any) =>
@@ -675,11 +679,11 @@ function AppShell() {
   return (
     <NavCtx.Provider value={go}>
       {readOnly ? null : <>
-        <Suspense fallback={null}><ShellRuntime go={go} /></Suspense>
+        <Suspense fallback={null}><ShellRuntime go={go} locked={locked} /></Suspense>
         <AutoBackup />
         <MuscleWords />
         {S.prof?.tools?.ask === false ? null : <AskClaude go={go} />}
-        {scope === 'work' ? null : <JournalFab go={go} here={route.tab === 'jr'} />}
+        {locked || scope === 'work' ? null : <JournalFab go={go} here={route.tab === 'jr'} />}
         <MoodCheckIn />
         <Countdown />
         <TimerNudge go={go} />
@@ -774,10 +778,11 @@ function AppShell() {
         {item.k === 'home' ? <Suspense fallback={null}><Banner /></Suspense> : null}
         <div className="hd">
           <h2>{item.i} {t(item.t)}{item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}</h2>
-          {readOnly ? null : <UndoButton />}
+          {!readOnly && <EditLock />}
+          {readOnly || locked ? null : <UndoButton />}
           <ChecklistClicks />
           <button type="button" className="fclear" title="Print this page as it's set up now: its tab, view, filters and sort" onClick={() => { if (pageBody.current) printView(pageBody.current, `${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`); }}>🖨️ Print</button>
-          {readOnly ? null : <ShareView root={pageBody} page={pageKey} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />}
+          {readOnly || locked ? null : <ShareView root={pageBody} page={pageKey} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />}
           {S.prof?.tools?.cast === false ? null : <CastButton />}
           <ExportMenu root={pageBody} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />
           {/* the sidebar's search, one tap away on a phone too */}
@@ -796,7 +801,9 @@ function AppShell() {
         ) : null}
         <div ref={pageBody} className="page-body">
           <Suspense fallback={<p className="mu" role="status">Loading…</p>}>
-            <Page key={pageKey} />
+            <StoreCtx.Provider value={locked ? { ...store, readOnly: true } : store}>
+              <Page key={pageKey} />
+            </StoreCtx.Provider>
           </Suspense>
         </div>
       </main>

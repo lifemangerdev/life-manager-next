@@ -90,7 +90,7 @@ function NoteFolderInput({ folders, initial, name = 'folder', autoFocus }: { fol
 }
 
 /** Add / edit form: related to (personal / work / both, and which businesses), title, folder, tags, pin and a rich-text body. */
-function NoteForm({ note, folders, onDone, which = '*', defaultTag = '', defFolder = '' }: { note?: any; folders: string[]; onDone: () => void; which?: Which; defaultTag?: string; defFolder?: string }) {
+function NoteForm({ note, folders, onDone, which = '*', defaultTag = '', defFolder = '', courseId }: { note?: any; folders: string[]; onDone: () => void; which?: Which; defaultTag?: string; defFolder?: string; courseId?: string }) {
   const { add, patch, list } = useStore();
   const [share, setShare] = useState<string>(note?.share || (isWork(which) ? 'Work' : 'Personal'));
   const [pageLayout, setPageLayout] = useState<NotePageLayout>(() => noteLayout(note?.pageLayout));
@@ -139,7 +139,7 @@ function NoteForm({ note, folders, onDone, which = '*', defaultTag = '', defFold
       setUpdatedAt(now);
     } else {
       const nid = Date.now();
-      add('note', { id: nid, ...v, created: now });
+      add('note', { id: nid, ...v, ...(courseId ? { courseId } : {}), created: now });
       setId(nid);
     }
     savedColor.current = color;
@@ -241,12 +241,16 @@ export function Notes() {
   return <Tabbed label="👤 Personal" before={[['🗂️ All', <NoteList key="all" which="*" />]]} main={<NoteList key="life" which="life" />} more={[['💼 Work', <NoteList key="work" which="work" />], ...works.map(([k, l]) => [l, <NoteList key={`b:${k}`} which={`b:${k}`} />] as [string, ReactNode])]} />;
 }
 
-export function MarketingNotes() {
-  return <NoteList which="work" tagged="marketing" />;
+export function MarketingNotes({ owner = '' }: { owner?: string }) {
+  return <NoteList which={owner ? `b:${owner}` : 'work'} tagged="marketing" />;
+}
+
+export function CourseNotes({ courseId }: { courseId: string }) {
+  return <NoteList which="*" courseId={courseId} />;
 }
 
 /** Free-form notes: pinned first, then most recently changed; search, folder and tag filters. */
-function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }) {
+function NoteList({ which: tabWhich, tagged, courseId }: { which: Which; tagged?: string; courseId?: string }) {
   // 🗂️ All follows the switch at the top: in 💼 Work mode no personal notes, in 👤 Personal no work ones
   const appScope = useScope();
   const which: Which = tabWhich === '*' && appScope !== 'all' ? appScope : tabWhich;
@@ -263,10 +267,11 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
   const [pendingDel, setPendingDel] = useState<any>(null);
   const [viewId, setViewId] = useState<number | null>(null);
   useEffect(() => {
+    if (courseId) return;
     const take = () => { const target = takeFindInList('note'); if (target?.id != null) { setQ(''); setFolder(''); setTag(''); setViewId(target.id); } };
     take(); window.addEventListener('lm-find', take); return () => window.removeEventListener('lm-find', take);
-  }, [tagged]);
-  const [full, fullBtn] = useFullEditor();
+  }, [tagged, courseId]);
+  const [full, fullBtn] = useFullEditor(!!courseId);
   // ✏️ Edit from a note open full page keeps the whole screen, and comes back to the note after
   const [editFull, setEditFull] = useState<number | null>(null);
   const doneEditing = () => { const back = editFull; setEditing(null); setEditFull(null); if (back !== null) setViewId(back); };
@@ -274,8 +279,8 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
   const [mode, setModeState] = useState<'gallery' | 'table'>('gallery');
   useEffect(() => { try { if (localStorage.getItem('lifemgr-notes-view') === 'table') setModeState('table'); } catch {} }, []);
   const setMode = (v: 'gallery' | 'table') => { setModeState(v); try { localStorage.setItem('lifemgr-notes-view', v); } catch {} };
-  const all = list('note').filter((n: any) => tagged
-    ? (n.tags || []).some((tag: string) => tag.trim().replace(/^#/, '').toLowerCase() === tagged)
+  const all = list('note').filter((n: any) => courseId ? String(n.courseId ?? '') === courseId : tagged
+    ? (!tabBiz(which) || inTab(n, which)) && (n.tags || []).some((tag: string) => tag.trim().replace(/^#/, '').toLowerCase() === tagged)
     : inTab(n, which));
   // 📁 folders: the ones your notes are in, and the ones you made (＋ New folder) before putting a note in them
   const madeFolders: string[] = Array.isArray(S.prof?.noteFolders) ? S.prof.noteFolders : [];
@@ -363,6 +368,7 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
   };
   // 🖱️ one click opens a note to read, a double-click opens it to edit (the single click waits a moment to tell them apart)
   const clickTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(clickTimer.current), []);
   const editOrOpenSheet = (n: any) => {
     if (n.kind === 'sheet') setViewId(n.id);
     else { setViewId(null); setEditing(n); }
@@ -388,11 +394,11 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
   return (
     <>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <AddPopup label="Add note" expandable>{(done) => <NoteForm folders={folders} onDone={done} which={which} defaultTag={tagged} defFolder={folder ?? ''} />}</AddPopup>
+        <AddPopup label="Add note" expandable initiallyFull={!!courseId}>{(done) => <NoteForm folders={folders} onDone={done} which={which} defaultTag={tagged} defFolder={folder ?? ''} courseId={courseId} />}</AddPopup>
         {/* 📊 a note that's a spreadsheet: opens straight away to fill in */}
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => {
           const id = Date.now();
-          add('note', { id, kind: 'sheet', title: 'Untitled sheet', sheet: blankSheet(), html: '', share: isWork(which) ? 'Work' : 'Personal', ...(tabBiz(which) ? { biz: [tabBiz(which)] } : {}), folder: folder || '', tags: tagged ? [tagged] : [], created: new Date().toISOString() });
+          add('note', { id, ...(courseId ? { courseId } : {}), kind: 'sheet', title: 'Untitled sheet', sheet: blankSheet(), html: '', share: isWork(which) ? 'Work' : 'Personal', ...(tabBiz(which) ? { biz: [tabBiz(which)] } : {}), folder: folder || '', tags: tagged ? [tagged] : [], created: new Date().toISOString() });
           setViewId(id);
         }}>📊 New sheet</button>
       </div>

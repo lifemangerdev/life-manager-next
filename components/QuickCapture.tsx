@@ -2,7 +2,7 @@
 import { FormEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
-import { BIZ_CATS_KEY, C, fmtWater } from '@/lib/config';
+import { bizCatList, bizIds, C, fmtWater } from '@/lib/config';
 import { findInList, linkName } from './Crud';
 import { linkDetails } from './pages/lists';
 import { FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
@@ -14,9 +14,9 @@ import { Capture, CaptureKind, parseCapture, timeEntry, waterMl } from '@/lib/ca
 import { fmtDate, fmtMins, money, today } from '@/lib/util';
 import { RUN_KEY, startTimerFor } from './pages/timer';
 
-const KINDS: [CaptureKind, string][] = [['todo', '✅ Task'], ['exp', '💸 Expense'], ['inc', '💰 Money in'], ['note', '📝 Note'], ['idea', '💡 Idea'], ['con', '👤 Contact'], ['tt', '⏱️ Time'], ['bk', '📖 Book'], ['mv', '🎬 Movie'], ['mus', '🎵 Music'], ['dcm', '📽️ Documentary'], ['crs', '🎓 Course'], ['video', '▶️ Video'], ['word', '🔤 Word'], ['ven', '🏪 Vendor'], ['water', '💧 Water'], ['pod', '🎙️ Podcast'], ['blog', '📰 Blog']];
-const OPEN: Record<CaptureKind, [string, string, string]> = { todo: ['Todo', 'todo', 'x'], exp: ['Expenses', 'fin', 'exp'], inc: ['Money In', 'fin', 'inc'], note: ['Notes', 'notes', 'x'], idea: ['Ideas', 'lists', 'idea'], con: ['Contacts', 'rel', 'contacts'], tt: ['Time Logger', 'timer', 'x'], bk: ['Books', 'study', 'bk'], mv: ['Movies', 'study', 'mv'], mus: ['Music', 'study', 'mus'], dcm: ['Documentaries', 'study', 'dcm'], crs: ['Courses', 'study', 'crs'], video: ['Videos', 'study', 'video'], word: ['Words', 'study', 'word'], ven: ['Vendors', 'lists', 'ven'], water: ['Water', 'diet', 'x'], pod: ['Podcasts', 'study', 'pod'], blog: ['Blogs', 'study', 'blog'] };
-const RESOURCE = (k: CaptureKind) => ['bk', 'mv', 'mus', 'dcm', 'crs', 'video', 'pod', 'blog'].includes(k);
+const KINDS: [CaptureKind, string][] = [['todo', '✅ Task'], ['exp', '💸 Expense'], ['inc', '💰 Money in'], ['note', '📝 Note'], ['idea', '💡 Idea'], ['con', '👤 Contact'], ['tt', '⏱️ Time'], ['bk', '📖 Book'], ['mv', '🎬 Movie'], ['wser', '📺 Web series'], ['mus', '🎵 Music'], ['dcm', '📽️ Documentary'], ['crs', '🎓 Course'], ['video', '▶️ Video'], ['word', '🔤 Word'], ['ven', '🏪 Vendor'], ['water', '💧 Water'], ['pod', '🎙️ Podcast'], ['blog', '📰 Blog']];
+const OPEN: Record<CaptureKind, [string, string, string]> = { todo: ['Todo', 'todo', 'x'], exp: ['Expenses', 'fin', 'exp'], inc: ['Money In', 'fin', 'inc'], note: ['Notes', 'notes', 'x'], idea: ['Ideas', 'lists', 'idea'], con: ['Contacts', 'rel', 'contacts'], tt: ['Time Logger', 'timer', 'x'], bk: ['Books', 'study', 'bk'], mv: ['Movies', 'study', 'mv'], wser: ['Web series', 'study', 'wser'], mus: ['Music', 'study', 'mus'], dcm: ['Documentaries', 'study', 'dcm'], crs: ['Courses', 'study', 'crs'], video: ['Videos', 'study', 'video'], word: ['Words', 'study', 'word'], ven: ['Vendors', 'lists', 'ven'], water: ['Water', 'diet', 'x'], pod: ['Podcasts', 'study', 'pod'], blog: ['Blogs', 'study', 'blog'] };
+const RESOURCE = (k: CaptureKind) => ['bk', 'mv', 'wser', 'mus', 'dcm', 'crs', 'video', 'pod', 'blog'].includes(k);
 /** A title and a link from what was typed; "https://…" alone has no title yet. */
 const titleAndLink = (raw: string) => { const url = raw.match(/https?:\/\/\S+/i)?.[0] || ''; return { title: raw.replace(url, ' ').replace(/\s+/g, ' ').trim(), url }; };
 const NONE: any[] = [];
@@ -41,6 +41,12 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
     was.current = { el: a && a !== document.body ? a : null, range: a?.isContentEditable && sel?.rangeCount ? sel.getRangeAt(0).cloneRange() : null };
     setOpen(true);
   };
+  const openTime = () => {
+    setText('');
+    setKind('tt');
+    setSaved(null);
+    openUp();
+  };
   const closed = useRef(false);
   useEffect(() => {
     if (open) { closed.current = true; return; }
@@ -53,7 +59,10 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
     const onKey = (e: KeyboardEvent) => {
       const a = document.activeElement as HTMLElement | null;
       const typing = a?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(a?.tagName || '');
-      if (e.key.toLowerCase() === 'q' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !document.querySelector('.modal-bg')) { e.preventDefault(); openUp(); }
+      if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && !document.querySelector('.modal-bg')) {
+        if (e.key.toLowerCase() === 'q') { e.preventDefault(); openUp(); }
+        else if (e.key.toLowerCase() === 't') { e.preventDefault(); openTime(); }
+      }
       // Esc closes this only, not the sheet or form it was opened over
       else if (e.key === 'Escape' && openNow.current) { e.stopImmediatePropagation(); setOpen(false); }
     };
@@ -108,8 +117,9 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
     const id = Date.now(), created = new Date().toISOString();
     const share = work ? 'Work' : 'Personal';
     if (k === 'exp') {
-      const cats = work ? list(BIZ_CATS_KEY) : list(FIN_CATS_KEY);
-      add('exp', { id, created, share, desc: p.text, date: p.date, time: '', cat: guessCategory(p.text, cats, list('exp')), qty: '1', unit: p.amt, amt: p.amt, pay: p.pay, merch: p.merch });
+      const cats = work ? bizCatList(list, []) : list(FIN_CATS_KEY);
+      const past = list('exp').filter((expense: any) => (expense.share === 'Work') === work && !bizIds(expense).length);
+      add('exp', { id, created, share, desc: p.text, date: p.date, time: '', cat: guessCategory(p.text, cats, past), qty: '1', unit: p.amt, amt: p.amt, pay: p.pay, merch: p.merch });
     } else if (k === 'inc') add('inc', { id, created, share, date: p.date, type: p.text || '', amt: p.amt, pay: p.pay, notes: p.merch ? `From ${p.merch}` : '' });
     else if (k === 'todo') add('todo', { id, created, text: p.text, status: 'Not started', ...(p.dated ? { due: p.date } : {}), ...(p.time ? { dueT: p.time } : {}), ...(work ? { cat: 'Work' } : {}) });
     else if (k === 'note') add('note', { id, created, title: p.text.length <= 60 ? p.text : '', html: p.text.length <= 60 ? '' : `<p>${esc(p.text)}</p>`, folder: '', tags: [], pin: false, share, biz: [] });
@@ -151,7 +161,7 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
 
   return (
     <>
-      <button type="button" className="qc-fab" title="Quick capture (Q)" aria-label="Quick capture" onMouseDown={(e) => e.preventDefault()} onClick={openUp}>⚡</button>
+      <button type="button" className="qc-fab" title="Quick capture (Q) · Time Logger (T)" aria-label="Quick capture" aria-keyshortcuts="Q T" onMouseDown={(e) => e.preventDefault()} onClick={openUp}>⚡</button>
       {open ? (
         <div className="modal-bg qc-bg" onClick={() => setOpen(false)}>
           <div className="modal" role="dialog" aria-modal="true" aria-label="Quick capture" onClick={(e) => e.stopPropagation()}>
@@ -171,7 +181,8 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
                     </div>
                   ) : null}
                 </>
-              ) : <p className="mu qc-sum">Type anything, then press Enter. Start with note:, idea:, book:, movie:, music:, documentary:, course:, video:, blog:, word:, vendor: or track: to choose where it goes. track: gym starts the timer.</p>}
+              ) : k === 'tt' ? <p className="mu qc-sum">Type what you’re doing. Add a duration to log time already spent; without one, Save starts the timer.</p>
+                : <p className="mu qc-sum">Type anything, then press Enter. Start with note:, idea:, book:, movie:, web series:, music:, documentary:, course:, video:, blog:, word:, vendor: or track: to choose where it goes. track: gym starts the timer.</p>}
               <div className="modal-act">
                 <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { setOpen(false); if (popup.current) window.close(); }}>Close</button>
                 <button className="btn" disabled={!text.trim() || !!problem}>Save</button>

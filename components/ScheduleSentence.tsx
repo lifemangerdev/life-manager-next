@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { validActivityColor } from '@/lib/activityList';
 import { placesOf, placeTitle } from '@/lib/config';
 import { fmtTime } from '@/lib/util';
 
@@ -51,4 +52,9 @@ export function ScheduleSentence({ name, from, to, location, minutes, place, usi
       {assignedTo ? <> Assigned to <b>{assignedTo}</b></> : null}
     </>
   );
+}
+
+export function ActivityColorDot({ value }: { value?: string }) {
+  const color = validActivityColor(value);
+  return color ? <span className="activity-color-dot" style={{ backgroundColor: color }} aria-hidden="true" /> : null;
 }

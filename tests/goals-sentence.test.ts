@@ -7,8 +7,8 @@ import { today } from '@/lib/util';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const T = today();
 const data: Record<string, any[]> = {
-  goal: [{ id: 1, title: 'Run a marathon', share: 'Both', biz: ['5', 'wk:6'], area: 'Health', by: T, byT: '18:00', horizon: '1 year', plc: '7', why: 'stay fit', deleg: '', status: 'In progress', photo: { id: 'p1', url: 'https://x.test/run.jpg' } }],
-  todo: [{ id: 2, text: 'Call the bank', share: 'Both', work: 'biz:5', due: T, dueT: '11:00', horizon: '1 day', why: 'to fix my card', deleg: '9', status: 'Not started' }],
+  goal: [{ id: 1, title: 'Run a marathon', share: 'Both', biz: ['5', 'wk:6'], area: 'Health', tags: ['fitness', 'training'], by: T, byT: '18:00', horizon: '1 year', plc: '7', why: 'stay fit', deleg: '', status: 'In progress', photo: { id: 'p1', url: 'https://x.test/run.jpg' } }],
+  todo: [{ id: 2, text: 'Call the bank', share: 'Both', work: 'biz:5', tags: ['admin'], due: T, dueT: '11:00', horizon: '1 day', why: 'to fix my card', deleg: '9', status: 'Not started' }],
   biz: [{ id: 5, name: 'Studio' }],
   wk: [{ id: 6, company: 'Acme', role: 'Designer' }],
   con: [{ id: 9, name: 'Ravi' }],
@@ -23,9 +23,9 @@ it('🗣️ Vision and Goals › All: goals read "Complete …", to-dos "Do …"
   await act(async () => { createRoot(el).render(h(GoalsOverview, { open: () => {} })); });
   const txt = (el.textContent || '').replace(/\s+/g, ' ');
   // "Run a marathon" starts with an action: no "Complete" in front
-  expect(txt).toMatch(/Run a marathon of .*Health.* at Central Park before the end of .+ at 6:00 pm \(Evening\) to stay fit\. Assigned to me\. For Studio, Acme · Designer\./i);
+  expect(txt).toMatch(/Run a marathon of .*Health.* at Central Park before the end of .+ at 6:00 pm \(Evening\) to stay fit\. Assigned to me\. For Studio, Acme · Designer\. · #fitness #training/i);
   expect(txt).not.toMatch(/Do Call the bank/); expect(txt).not.toMatch(/Complete Run a marathon/);
-  expect(txt).toMatch(/Call the bank .*before the end of .+ at 11:00 am \(Morning\) to fix my card\. Assigned to Ravi\. For Studio\./i);
+  expect(txt).toMatch(/Call the bank .*before the end of .+ at 11:00 am \(Morning\) to fix my card\. Assigned to Ravi\. For Studio\. · #admin/i);
   expect(txt).not.toMatch(/within/);
   expect(el.querySelector('u.ov-place')?.textContent).toBe('Central Park');
   const owner = el.querySelector<HTMLSelectElement>('select[aria-label="Whose statement"]')!;
@@ -73,16 +73,16 @@ it('uses summary text as the heading in standard and grouped galleries', async (
   try {
     await act(async () => root.render(h(Goals)));
     await click('.goals-main-level button', 'Goals');
-    expect(el.querySelector('.ccard h4')?.textContent).toContain('Assigned to me. For Studio, Acme · Designer.');
+    expect(el.querySelector('.ccard h4')?.textContent).toMatch(/Assigned to me\. For Studio, Acme · Designer\. · #fitness #training$/);
     await click('[aria-label="Goals view"] button', 'By status');
-    expect(el.querySelector('.goal-group-card h4')?.textContent).toContain('Assigned to me. For Studio, Acme · Designer.');
+    expect(el.querySelector('.goal-group-card h4')?.textContent).toMatch(/Assigned to me\. For Studio, Acme · Designer\. · #fitness #training$/);
 
     await click('.goals-main-level button', 'Todo');
     const todo = el.querySelector('.ccard h4')?.textContent;
-    expect(todo).toContain('by Ravi to fix my card for Studio');
+    expect(todo).toMatch(/by Ravi to fix my card for Studio · #admin$/);
     expect(todo?.match(/Call the bank/g)).toHaveLength(1);
     await click('[aria-label="Todo view"] button', 'By status');
-    expect(el.querySelector('.tcat-t .todo-line')?.textContent).toContain('by Ravi to fix my card for Studio');
+    expect(el.querySelector('.tcat-t .todo-line')?.textContent).toMatch(/by Ravi to fix my card for Studio · #admin$/);
   } finally {
     await act(async () => root.unmount());
     el.remove();
