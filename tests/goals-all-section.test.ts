@@ -326,3 +326,41 @@ it('wraps move and star buttons for budget items in All like todo and goal rows'
     localStorage.clear();
   }
 });
+
+it('shows marked stars and status pickers on all Next Moves points even when only the last item holds todayStar', async () => {
+  const { GoalsOverview } = await import('@/components/pages/goals');
+  window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as any;
+  localStorage.clear();
+  state.goalsNextMovelife1 = { text: 'Launch the portfolio', status: 'Not started', done: false };
+  state.goalsNextMovelife2 = { text: 'Send proposal', status: 'Not started', done: false };
+  state.goalsNextMovelife3 = { text: 'Paper', status: 'In progress', done: false };
+  state.todayStar = { date: today(), key: 'b:1' };
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(GoalsOverview, { open() {} })));
+    const movesSection = host.querySelector('section[aria-label^="Next "][aria-label$=" Moves"]')!;
+    const stars = [...movesSection.querySelectorAll<HTMLButtonElement>('.ov-move-star')];
+    expect(stars).toHaveLength(3);
+    expect(stars.map(button => button.textContent)).toEqual(['⭐', '⭐', '⭐']);
+    expect(stars.every(button => button.classList.contains('on') && button.getAttribute('aria-pressed') === 'true')).toBe(true);
+    expect(movesSection.querySelectorAll('select[aria-label^="Status for move "]')).toHaveLength(3);
+
+    await act(async () => stars[0].click());
+    expect(state.goalsNextMovelife1).toEqual({ text: '', status: 'Not started', done: false });
+    expect((state.goalsNextMovelife2 as any).text).toBe('Send proposal');
+    expect((state.goalsNextMovelife3 as any).text).toBe('Paper');
+    await act(async () => root.render(h(GoalsOverview, { open() {}, key: 'unstarred-first' } as any)));
+    const remainingStars = [...host.querySelectorAll<HTMLButtonElement>('section[aria-label^="Next "][aria-label$=" Moves"] .ov-move-star')];
+    expect(remainingStars.map(button => button.textContent)).toEqual(['⭐', '⭐']);
+  } finally {
+    await act(async () => root.unmount());
+    delete state.todayStar;
+    for (const n of [1, 2, 3]) {
+      delete state[`goalsNextMove${n}`];
+      delete state[`goalsNextMovelife${n}`];
+    }
+    host.remove();
+    localStorage.clear();
+  }
+});

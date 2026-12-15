@@ -911,21 +911,31 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
             {orderedMoveIds.map((moveId, index) => {
               const owner = moveId.replace(/[1-6]$/, '') as 'life' | 'work' | 'all';
               const number = Number(moveId.slice(owner.length));
-              const moveText = String(S[moveKey(owner, number)]?.text || '').trim();
-              const source = moveText ? [...list('goal'), ...list('todo')].find(item => String(item.title || item.text || '').trim() === moveText) : undefined;
-              const sourceKey = source ? `${source.title ? 'g' : 't'}:${source.id}` : '';
+              const slotKey = moveKey(owner, number);
+              const moveText = String(S[slotKey]?.text || '').trim();
+              const findMoveSource = (value: string) => {
+                const target = value.trim();
+                if (!target) return undefined;
+                const taskOrGoal = [...list('goal'), ...list('todo')].find(item => String(item.title || item.text || '').trim() === target);
+                if (taskOrGoal) return taskOrGoal;
+                return list('bud').find(item => {
+                  const raw = safeText(item.name);
+                  const bought = `Buy ${raw.replace(/^buy\s+/i, '')}`;
+                  return moveTextKey(raw) === moveTextKey(target) || moveTextKey(bought) === moveTextKey(target);
+                });
+              };
+              const source = findMoveSource(moveText);
+              const sourceKey = source ? `${source.title ? 'g' : source.text !== undefined ? 't' : 'b'}:${source.id}` : '';
               const todayStarred = !!sourceKey && starKey === sourceKey;
               const overdueStarred = !!sourceKey && ovStar === sourceKey;
+              const isMoveStarred = Boolean(sourceKey);
               const toggleMoveStar = sourceKey ? () => {
-                if (todayStarred) { setKey(TODAY_STAR_KEY, null); removeMoveForSource(source, moveText); }
-                else if (overdueStarred) { setKey(OVERDUE_STAR_KEY, { one: '' }); removeMoveForSource(source, moveText); }
-                else {
-                  const date = source[source.title ? 'by' : 'due'];
-                  if (date && date < t0) setKey(OVERDUE_STAR_KEY, { one: sourceKey });
-                  else setKey(TODAY_STAR_KEY, { date: t0, key: sourceKey });
-                }
+                if (todayStarred) setKey(TODAY_STAR_KEY, null);
+                if (overdueStarred) setKey(OVERDUE_STAR_KEY, { one: '' });
+                setKey(slotKey, { ...S[slotKey], text: '', done: false });
+                removeMoveForSource(source, moveText);
               } : undefined;
-              return <li key={moveId} className="ov-row ov-drag" {...moveSort.item(`move:${moveId}`, 'next-moves', index)}><span className="draghd" title="Drag to reorder moves" aria-hidden="true">⠿</span><NextMove key={`${owner}:${number}`} number={number} owner={owner} showOwner={side === '*'} starred={todayStarred || overdueStarred} onStar={toggleMoveStar} enabled={canMoveDates} highlight={highlightedSlot === number} onStatus={(value, status) => { const row = [...list('goal'), ...list('todo')].find(item => String(item.title || item.text || '').trim() === value.trim()); if (row) patch(row.title ? 'goal' : 'todo', row.id, { status, ...(row.text ? { done: status === 'Completed' } : {}), edited: new Date().toISOString() }); }} summary={value => { const row = [...list('goal'), ...list('todo')].find(item => String(item.title || item.text || '').trim() === value.trim()); return row ? goalTodoSummary(list, row.title ? 'goal' : 'todo', row) : value; }} />;</li>;
+              return <li key={moveId} className="ov-row ov-drag" {...moveSort.item(`move:${moveId}`, 'next-moves', index)}><span className="draghd" title="Drag to reorder moves" aria-hidden="true">⠿</span><NextMove key={`${owner}:${number}`} number={number} owner={owner} showOwner={side === '*'} starred={isMoveStarred} onStar={toggleMoveStar} enabled={canMoveDates} highlight={highlightedSlot === number} onStatus={(value, status) => { const row = findMoveSource(value); if (row && (row.title || row.text !== undefined)) patch(row.title ? 'goal' : 'todo', row.id, { status, ...(row.text ? { done: status === 'Completed' } : {}), edited: new Date().toISOString() }); }} summary={value => { const row = findMoveSource(value); return row && (row.title || row.text !== undefined) ? goalTodoSummary(list, row.title ? 'goal' : 'todo', row) : value; }} /></li>;
             })}
           </ol>
           {moveNotice && !openSlot('next-move-auto') && <p role="status" className="mu">{moveNotice}</p>}
