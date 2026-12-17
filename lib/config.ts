@@ -2126,6 +2126,7 @@ export const C: Record<string, Collection> = {
       f('notIntReason', 'Why not interested?', '🤔', 'combo', { o: ['High price', 'Not useful', 'Other (custom)'], opt: true, filter: true, showWhen: ['lstat', ['Not interested']], ph: 'Pick a reason or type your own' }),
       f('orgType', 'Organization type', '🏢', 'select', { o: ['Company (for profit)', 'Government', 'NGO', 'Other', 'N/A'], none: 'Select type', must: true, filter: true }),
       f('orgSize', 'Organization size', '📏', 'select', { o: ['Micro (1-9 people)', 'Small (10-49)', 'Medium (50-249)', 'Large (250-999+)', 'MNC / Conglomerate (1,000-100,000+)'], none: '—', opt: true, filter: true }),
+      IS_IT_F(),
       f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: { when: ['share', ['Work', 'Both']], opts: (l, dep) => catOptions(uniqByName([...(dep === 'Both' ? l(FIN_CATS_KEY) : []), ...bizCatList(l), ...l(WORK_CATS_KEY)])), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) || catIcon(bizCatList(l), v) || catIcon(l(WORK_CATS_KEY), v) }, formOpts: (l, values) => {
         const share = String(values.get('share') || 'Personal'), scopes = selectedBizScopes(values);
         return catOptions(uniqByName([...(share === 'Both' ? l(FIN_CATS_KEY) : share === 'Work' ? [] : l(FIN_CATS_KEY)), ...(share === 'Work' || share === 'Both' ? bizCatList(l, scopes) : []), ...(share === 'Work' || share === 'Both' ? l(WORK_CATS_KEY) : [])]));
@@ -2162,7 +2163,7 @@ export const C: Record<string, Collection> = {
     asc: true,
     // the add / edit form in two boxes: who they are, and the rest
     sections: [
-      ['📝 Main', ['name', 'orgType', 'orgSize', 'logo', 'share', 'biz', 'wcat', 'vstatus', 'lstat', 'notIntReason', 'vcat', 'bnature', 'pref', 'offVis', 'offVisOn']],
+      ['📝 Main', ['name', 'orgType', 'orgSize', 'isit', 'logo', 'share', 'biz', 'wcat', 'vstatus', 'lstat', 'notIntReason', 'vcat', 'bnature', 'pref', 'offVis', 'offVisOn']],
       ['🌐 Social media', ['ig', 'xl', 'li']],
       ['🗂️ Other', ['addr', 'sect', 'bldg', 'web', 'phone', 'refName', 'phone2', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
     ],
