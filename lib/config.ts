@@ -737,7 +737,7 @@ const REGION = (n: 'city' | 'state' | 'country') => f(n, n === 'city' ? 'City' :
 const PIN_F = () => f('pin', 'PIN code', '📮', 'text', { opt: true, filter: true, ph: 'e.g. 122002' });
 
 /** ❓ Is this place a lead, customer, or vendor (for you)? */
-const IS_IT_F = () => f('isit', 'Is it?', '❓', 'multi', { o: ['Lead', 'Customer', 'Vendor'], opt: true, filter: true });
+const IS_IT_F = () => f('isit', 'Is it?', '❓', 'multi', { o: ['Lead', 'Customer', 'Vendor', 'Competitor'], opt: true, filter: true });
 /** 💹 The economic class of a place's people / area */
 export const ECON_CLASSES = ['Upper class', 'Upper-middle class', 'Middle class', 'Lower-middle class', 'Lower class'];
 // several can apply (a sector with both upper and middle class homes)
@@ -2055,6 +2055,7 @@ export const C: Record<string, Collection> = {
   comp: { f: [f('name', 'Competitor', '⚔️', 'text', { ph: 'e.g. Zomato, a rival studio down the road' }),
     f('logo', 'Logo', '🖼️', 'file', { img: true, opt: true }),
     f('biz', 'Competes with', '🏢', 'ref', { ref: 'biz', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true }),
+    f('source', 'Source', '🔗', 'text', { hide: true, noCol: true, noShow: true }),
     f('ctype', 'Type', '🎯', 'select', { o: ['Direct', 'Indirect', 'Substitute', 'Potential / new entrant'], none: '—', opt: true, filter: true }),
     f('threat', 'Threat level', '🚨', 'select', { o: ['High', 'Medium', 'Low'], ranked: true, none: '—', opt: true, filter: true }),
     f('web', 'Website', '🔗', 'url', { opt: true }),

@@ -2986,7 +2986,7 @@ function AllPlaces({ rows, kinds, dist, onOpen, onPage, onEdited }: { rows: any[
 }
 
 export function Places() {
-  const { list, patch, add } = useStore();
+  const { list, patch, add, del } = useStore();
   // 🏷️ co-working brands typed before they were linked: matched to an organization by name (or added as one), once
   useEffect(() => {
     const vens = list('ven'), made = new Map<string, string>();
@@ -2999,11 +2999,31 @@ export function Places() {
       patch('cowork', r.id, { brand: String(id) });
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // ⚔️ "Is it?" → Competitor keeps a matching competitor row in Lists › Competitors (and removes it when unchecked).
+  const syncPlaceCompetitor = async (k: string, r: any, before?: any) => {
+    const isComp = ([] as string[]).concat(r.isit || []).includes('Competitor');
+    const source = `${k}:${r.id}`;
+    const comps = list('comp');
+    const existing = comps.find((c: any) => String(c.source || '') === source) || (!before && comps.find((c: any) => !c.source && String(c.name || '').trim().toLowerCase() === String((r.title || r.name || '')).trim().toLowerCase()));
+    if (!isComp) {
+      if (existing && String(existing.source || '') === source) del('comp', existing.id);
+      return;
+    }
+    const name = r.title || r.name || 'Competitor';
+    const base: any = { name, web: r.web || '', side: 'Professional' };
+    const photo = r.photo || r.logo;
+    if (photo) base.logo = await copyAtt(photo, `comp-${existing?.id || Date.now()}-logo`, existing?.logo);
+    else if (!existing) base.logo = null;
+    if (existing) patch('comp', existing.id, { ...base, source, edited: new Date().toISOString() });
+    else add('comp', { id: Date.now() + 3, created: new Date().toISOString(), ...base, source });
+  };
+
   // city / state / country (for the filters) are worked out from the location after saving
   const locate = async (r: any, before?: any) => {
     // 📦 the budget items picked in What's here take this place (and ones taken out lose it)
     fromPlace(before, r, list('bud')).forEach(([id, plc]) => patch('bud', id, { plc }));
     fillRegion('plc', r, before);
+    void syncPlaceCompetitor('plc', r, before);
   };
   // expenses linked to a place (Finance › Expenses › Place)
   const spent = (p: any) => list('exp').filter((e: any) => String(e.plc) === String(p.id));
@@ -3215,13 +3235,13 @@ export function Places() {
       ownView={[byDir((r) => sectLabel(r)), byMap((r) => sectLabel(r)), anView]} hideCols={['borders']} bulk={(rows, clear) => <BulkSet k={'sect'} rows={rows} onDone={clear} />}
       titleSuffix={(x) => (x.city ? <span className="mu" style={{ fontWeight: 400 }}> ({x.city})</span> : null)} customSorts={distSorts} tableHide={['notes', 'photo', 'pin']}
       fieldPatch={{ parent: { opt: false, noCol: false, l: 'Part of', none: '— Pick the locality it’s part of' } }}
-      onChange={parentCity} prepEdit={withKids} onAdded={(r) => { cityFromParent(r); syncKids(r); fillRegion('sect', r); void autoSectLoc(r); }} onEdited={(before, r) => { cityFromParent(r); syncKids(r); fillRegion('sect', r, before); void autoSectLoc(r); }}
+      onChange={parentCity} prepEdit={withKids} onAdded={(r) => { cityFromParent(r); syncKids(r); fillRegion('sect', r); void autoSectLoc(r); void syncPlaceCompetitor('sect', r); }} onEdited={(before, r) => { cityFromParent(r); syncKids(r); fillRegion('sect', r, before); void autoSectLoc(r); void syncPlaceCompetitor('sect', r, before); }}
       parentField="parent" childLabel="sub-sub-locality" inheritFromParent={['city']} editable confirmDelete="sub-locality" addLabel="Add sub-locality" empty="No sub-localities yet: add one and pick the sector / locality it’s part of."
       extra={[commentCol, { l: 'Level', ic: '🪜', after: 'name', cell: (x) => { const d = sectDepth(x); return <span className="tag">{LEVELS[d] || `${'↳'.repeat(d)} Level ${d}`}</span>; } }, { l: 'Inside', ic: '🏘️', after: 'name', cell: (x) => <span className="mu">{sectPath(x)}</span> }, distCol, dirCol]} />
   </>);
   if (tab === 'sect') return (<>{tabs}
     <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><AddManySectors /></div>
-    <Crud k="sect" freeze pinnable filtersExtra={nearFilters} filter={nearOk} editInName noSubBox copyNames openInTable="Open its page" onOpen={(x) => setSectPage(x)} controller={(api) => { sectApi.current = api; }} ownView={[byDir((r) => sectLabel(r)), byMap((r) => sectLabel(r)), anView]} hideCols={['borders']} bulk={(rows, clear) => <BulkSet k={'sect'} rows={rows} onDone={clear} />} titleSuffix={(x) => (x.city ? <span className="mu" style={{ fontWeight: 400 }}> ({x.city})</span> : null)} customSorts={distSorts} tableHide={['notes', 'photo', 'pin']} onChange={parentCity} prepEdit={withKids} onAdded={(r) => { cityFromParent(r); syncKids(r); fillRegion('sect', r); void autoSectLoc(r); }} onEdited={(before, r) => { cityFromParent(r); syncKids(r); fillRegion('sect', r, before); void autoSectLoc(r); }} parentField="parent" childLabel="sub-locality" inheritFromParent={['city']} editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
+    <Crud k="sect" freeze pinnable filtersExtra={nearFilters} filter={nearOk} editInName noSubBox copyNames openInTable="Open its page" onOpen={(x) => setSectPage(x)} controller={(api) => { sectApi.current = api; }} ownView={[byDir((r) => sectLabel(r)), byMap((r) => sectLabel(r)), anView]} hideCols={['borders']} bulk={(rows, clear) => <BulkSet k={'sect'} rows={rows} onDone={clear} />} titleSuffix={(x) => (x.city ? <span className="mu" style={{ fontWeight: 400 }}> ({x.city})</span> : null)} customSorts={distSorts} tableHide={['notes', 'photo', 'pin']} onChange={parentCity} prepEdit={withKids} onAdded={(r) => { cityFromParent(r); syncKids(r); fillRegion('sect', r); void autoSectLoc(r); void syncPlaceCompetitor('sect', r); }} onEdited={(before, r) => { cityFromParent(r); syncKids(r); fillRegion('sect', r, before); void autoSectLoc(r); void syncPlaceCompetitor('sect', r, before); }} parentField="parent" childLabel="sub-locality" inheritFromParent={['city']} editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
       extra={[distCol, dirCol, commentCol, bordersCol, { l: 'Residential Societies', ic: '🏡', cell: (s) => { const xs = socsIn(s); return xs.length ? <span title={xs.map((x: any) => x.name).join(', ')}>🏡 {xs.length} · <span className="mu">{xs.slice(0, 3).map((x: any) => x.name).join(', ')}{xs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Roads', ic: '🛣️', cell: (s) => { const rs = roadsIn(s); return rs.length ? <span title={rs.map((x: any) => x.name).join(', ')}>🛣️ {rs.length} · <span className="mu">{rs.slice(0, 3).map((x: any) => x.name).join(', ')}{rs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Office buildings', ic: '🏢', cell: (s) => { const b = inSect(s); return b.length ? <span title={b.map((x: any) => x.name).join(', ')}>🏢 {b.length} · <span className="mu">{b.slice(0, 3).map((x: any) => x.name).join(', ')}{b.length > 3 ? '…' : ''}</span></span> : <span className="mu">—</span>; } }]}
       onDeleted={(s) => { list('sect').filter((x: any) => ([] as any[]).concat(x.borders || []).map(String).includes(String(s.id))).forEach((x: any) => patch('sect', x.id, { borders: ([] as any[]).concat(x.borders || []).map(String).filter((b) => b !== String(s.id)) })); inSect(s).forEach((b: any) => patch('bldg', b.id, { sect: sectsOf(b).filter((x) => x !== String(s.id)) })); socsIn(s).forEach((x: any) => patch('soc', x.id, { sect: '' })); (['hotel', 'pg', 'school', 'mall', 'metro', 'chowk', 'cowork'] as const).forEach((k) => list(k).filter((x: any) => String(x.sect) === String(s.id)).forEach((x: any) => patch(k, x.id, { sect: '' }))); roadsIn(s).forEach((r: any) => patch('road', r.id, { sects: ([] as any[]).concat(r.sects || []).filter((x: any) => String(x) !== String(s.id)) })); }} />
   </>);
@@ -3244,22 +3264,23 @@ export function Places() {
     {openRoom != null ? <RoomPage id={openRoom} onClose={() => setOpenRoom(null)} /> : null}
     <Crud k="room" freeze pinnable onOpen={(x) => setOpenRoom(x.id)} editInName copyNames editable confirmDelete="room" addLabel="Add room" empty="No rooms yet: add the rooms of your places, e.g. Home office or Kitchen, and the place each is in." tableHide={['photo', 'notes']} photoInTitle
       bulk={(rows, clear) => <BulkSet k="room" rows={rows} onDone={clear} />}
+      onAdded={(r) => { void syncPlaceCompetitor('room', r); }} onEdited={(b, r) => { void syncPlaceCompetitor('room', r, b); }} onDeleted={(r) => { const c = list('comp').find((x: any) => String(x.source || '') === `room:${r.id}`); if (c) del('comp', c.id); }}
       ownView={[{ label: 'By place', ic: '📍', render: (rows, act) => <GroupedCards k="room" rows={rows} none="No place" groupOf={(x) => list('plc').find((p: any) => String(p.id) === String(x.plc))?.title || ''} groupLabel={(g) => <>📍 {g}</>} onOpen={(x) => setOpenRoom(x.id)} img={(x) => (x.photo ? <AttImg att={x.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🛏️</span>)} /> }, anView]} />
   </>);
   if (placeKind[tab]) { const [noun, addLabel, empty, ic] = placeKind[tab]; return (<>{tabs}
-    <Crud key={tab} k={tab} freeze pinnable titleSuffix={tab === 'cowork' ? coworkWhere : undefined} filtersExtra={nearFilters} controller={(api) => { curApi.current = { k: tab, edit: api.edit }; }} filter={nearOk} editInName copyNames bulk={(rows, clear) => <BulkSet k={tab} rows={rows} onDone={clear} />} customSorts={distSorts} extra={[distCol, dirCol, commentCol]} onAdded={(r) => { autoSect(tab, r); fillRegion(tab, r); }} onEdited={(before, r) => { autoSect(tab, r); fillRegion(tab, r, before); }} editable confirmDelete={noun} addLabel={addLabel} empty={empty} tableHide={['notes', 'photo']}
+    <Crud key={tab} k={tab} freeze pinnable titleSuffix={tab === 'cowork' ? coworkWhere : undefined} filtersExtra={nearFilters} controller={(api) => { curApi.current = { k: tab, edit: api.edit }; }} filter={nearOk} editInName copyNames bulk={(rows, clear) => <BulkSet k={tab} rows={rows} onDone={clear} />} customSorts={distSorts} extra={[distCol, dirCol, commentCol]} onAdded={(r) => { autoSect(tab, r); fillRegion(tab, r); void syncPlaceCompetitor(tab, r); }} onEdited={(before, r) => { autoSect(tab, r); fillRegion(tab, r, before); void syncPlaceCompetitor(tab, r, before); }} onDeleted={(r) => { const c = list('comp').find((x: any) => String(x.source || '') === `${tab}:${r.id}`); if (c) del('comp', c.id); }} editable confirmDelete={noun} addLabel={addLabel} empty={empty} tableHide={['notes', 'photo']}
       ownView={[byDir((r) => r.name || ''), byMap((r) => r.name || ''), { label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k={tab} rows={rows} none="No sector" groupOf={(x) => { const s = list('sect').find((y: any) => String(y.id) === String(x.sect)); return s ? sectLabel(s) : ''; }} img={(x) => (x.photo ? <AttImg att={x.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">{ic}</span>)} onOpen={act.edit} /> }, anView]} />
   </>); }
   if (tab === 'soc') return (<>{tabs}
-    <Crud k="soc" freeze pinnable filtersExtra={nearFilters} controller={(api) => { curApi.current = { k: 'soc', edit: api.edit }; }} filter={nearOk} editInName copyNames tableHide={['notes']} bulk={(rows, clear) => <BulkSet k={'soc'} rows={rows} onDone={clear} />} onAdded={(r) => fillRegion('soc', r)} onEdited={(before, r) => fillRegion('soc', r, before)} customSorts={distSorts} extra={[distCol, dirCol, commentCol]} editable confirmDelete="residential society" addLabel="Add residential society" empty="No residential societies yet. Add one and pick its sector or locality."
+    <Crud k="soc" freeze pinnable filtersExtra={nearFilters} controller={(api) => { curApi.current = { k: 'soc', edit: api.edit }; }} filter={nearOk} editInName copyNames tableHide={['notes']} bulk={(rows, clear) => <BulkSet k={'soc'} rows={rows} onDone={clear} />} onAdded={(r) => { fillRegion('soc', r); void syncPlaceCompetitor('soc', r); }} onEdited={(before, r) => { fillRegion('soc', r, before); void syncPlaceCompetitor('soc', r, before); }} onDeleted={(r) => { const c = list('comp').find((x: any) => String(x.source || '') === `soc:${r.id}`); if (c) del('comp', c.id); }} customSorts={distSorts} extra={[distCol, dirCol, commentCol]} editable confirmDelete="residential society" addLabel="Add residential society" empty="No residential societies yet. Add one and pick its sector or locality."
       ownView={[byDir((r) => r.name || ''), byMap((r) => r.name || ''), { label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="soc" rows={rows} none="No sector" groupOf={(x) => { const s = list('sect').find((y: any) => String(y.id) === String(x.sect)); return s ? sectLabel(s) : ''; }} img={(x) => (x.photo ? <AttImg att={x.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏡</span>)} onOpen={act.edit} /> }, anView]} />
   </>);
   if (tab === 'road') return (<>{tabs}
-    <Crud k="road" freeze pinnable filtersExtra={nearFilters} controller={(api) => { curApi.current = { k: 'road', edit: api.edit }; }} filter={nearOk} editInName copyNames bulk={(rows, clear) => <BulkSet k={'road'} rows={rows} onDone={clear} />} onAdded={(r) => fillRegion('road', r)} onEdited={(before, r) => fillRegion('road', r, before)} customSorts={distSorts} extra={[distCol, dirCol, commentCol]} editable confirmDelete="road" addLabel="Add road" tableHide={['notes', 'photo']} onDeleted={(r) => { (['soc', 'bldg', 'hotel', 'pg', 'school', 'mall', 'metro', 'chowk', 'cowork'] as const).forEach((k) => list(k).filter((x: any) => String(x.road) === String(r.id)).forEach((x: any) => patch(k, x.id, { road: '' }))); list('chowk').filter((x: any) => ([] as any[]).concat(x.roads || []).map(String).includes(String(r.id))).forEach((x: any) => patch('chowk', x.id, { roads: ([] as any[]).concat(x.roads).filter((id: any) => String(id) !== String(r.id)) })); }} empty="No roads yet: add one, e.g. Golf Course Road, and pick the sectors / localities it passes through."
+    <Crud k="road" freeze pinnable filtersExtra={nearFilters} controller={(api) => { curApi.current = { k: 'road', edit: api.edit }; }} filter={nearOk} editInName copyNames bulk={(rows, clear) => <BulkSet k={'road'} rows={rows} onDone={clear} />} onAdded={(r) => { fillRegion('road', r); void syncPlaceCompetitor('road', r); }} onEdited={(before, r) => { fillRegion('road', r, before); void syncPlaceCompetitor('road', r, before); }} customSorts={distSorts} extra={[distCol, dirCol, commentCol]} editable confirmDelete="road" addLabel="Add road" tableHide={['notes', 'photo']} onDeleted={(r) => { const c = list('comp').find((x: any) => String(x.source || '') === `road:${r.id}`); if (c) del('comp', c.id); (['soc', 'bldg', 'hotel', 'pg', 'school', 'mall', 'metro', 'chowk', 'cowork'] as const).forEach((k) => list(k).filter((x: any) => String(x.road) === String(r.id)).forEach((x: any) => patch(k, x.id, { road: '' }))); list('chowk').filter((x: any) => ([] as any[]).concat(x.roads || []).map(String).includes(String(r.id))).forEach((x: any) => patch('chowk', x.id, { roads: ([] as any[]).concat(x.roads).filter((id: any) => String(id) !== String(r.id)) })); }} empty="No roads yet: add one, e.g. Golf Course Road, and pick the sectors / localities it passes through."
       ownView={[byDir((r) => r.name || ''), byMap((r) => r.name || ''), { label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="road" rows={rows} none="No sector" groupOf={(r) => ([] as any[]).concat(r.sects || []).map((sid: any) => { const s = list('sect').find((x: any) => String(x.id) === String(sid)); return s ? sectLabel(s) : ''; }).filter(Boolean)} img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🛣️</span>)} onOpen={act.edit} /> }, anView]} />
   </>);
   if (tab === 'bldg') return (<>{tabs}
-    <Crud k="bldg" freeze pinnable titleSuffix={(r) => (r.city ? <span className="mu name-city" style={{ fontWeight: 400 }}> ({r.city})</span> : null)} filtersExtra={nearFilters} controller={(api) => { curApi.current = { k: 'bldg', edit: api.edit }; }} filter={nearOk} editInName copyNames bulk={(rows, clear) => <BulkSet k={'bldg'} rows={rows} onDone={clear} />} customSorts={distSorts} editable confirmDelete="office building" prepEdit={orgsIn} onAdded={(b) => { syncOrgs(b); autoSect('bldg', b); fillRegion('bldg', b); }} onEdited={(before, b) => { syncOrgs(b, before); autoSect('bldg', b); fillRegion('bldg', b, before); }} onDeleted={(b) => list('ven').filter((v: any) => String(v.bldg) === String(b.id)).forEach((v: any) => patch('ven', v.id, { bldg: '' }))}
+    <Crud k="bldg" freeze pinnable titleSuffix={(r) => (r.city ? <span className="mu name-city" style={{ fontWeight: 400 }}> ({r.city})</span> : null)} filtersExtra={nearFilters} controller={(api) => { curApi.current = { k: 'bldg', edit: api.edit }; }} filter={nearOk} editInName copyNames bulk={(rows, clear) => <BulkSet k={'bldg'} rows={rows} onDone={clear} />} customSorts={distSorts} editable confirmDelete="office building" prepEdit={orgsIn} onAdded={(b) => { syncOrgs(b); autoSect('bldg', b); fillRegion('bldg', b); void syncPlaceCompetitor('bldg', b); }} onEdited={(before, b) => { syncOrgs(b, before); autoSect('bldg', b); fillRegion('bldg', b, before); void syncPlaceCompetitor('bldg', b, before); }} onDeleted={(b) => { const c = list('comp').find((x: any) => String(x.source || '') === `bldg:${b.id}`); if (c) del('comp', c.id); list('ven').filter((v: any) => String(v.bldg) === String(b.id)).forEach((v: any) => patch('ven', v.id, { bldg: '' })); }}
       extra={[distCol, dirCol, commentCol, { l: 'Companies / organizations', ic: '🏛️', cell: (b) => { const vs = orgsIn(b).orgs.map((id: string) => list('ven').find((v: any) => String(v.id) === id)).filter(Boolean); return vs.length ? <span>{vs.map((v: any) => <span key={v.id} className="tag">🏛️ {v.name}</span>)}</span> : null; } }]}
       tableHide={['notes', 'orgs']} galleryHide={['orgs']} tableOrder={['name', 'photo', 'addr', 'Distance', 'Direction', '*']} addLabel="Add office building" empty="No office buildings yet: add one and pick the sector / locality it's in."
       ownView={[byDir((r) => r.name || ''), byMap((r) => r.name || ''), { label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="bldg" rows={rows} none="No sector" groupOf={(b) => sectsOf(b).map((id) => { const x = list('sect').find((y: any) => String(y.id) === id); return x ? sectLabel(x) : ''; }).filter(Boolean)} groupLabel={(g) => <>🏘️ {g}</>} onOpen={act.edit} img={(b) => (b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏢</span>)} /> }, anView]} />
@@ -3897,6 +3918,24 @@ export function VendorDirectory({ role, business, government = false, chooseType
     if (sw) patch('sw', sw.id, { ...row, isVen: true });
     else add('sw', { id, created: new Date().toISOString(), venMade: true, isVen: true, ...row });
   };
+
+  // ⚔️ "Is it?" → Competitor keeps a matching competitor row in Lists › Competitors (and removes it when unchecked).
+  const syncCompetitor = async (v: any, before?: any) => {
+    const isComp = ([] as string[]).concat(v.isit || []).includes('Competitor');
+    const wasComp = ([] as string[]).concat(before?.isit || []).includes('Competitor');
+    const source = `ven:${v.id}`;
+    const comps = list('comp');
+    const existing = comps.find((c: any) => String(c.source || '') === source) || (!before && comps.find((c: any) => !c.source && String(c.name || '').trim().toLowerCase() === String(v.name || '').trim().toLowerCase()));
+    if (!isComp) {
+      if (existing && String(existing.source || '') === source) del('comp', existing.id);
+      return;
+    }
+    const base: any = { name: v.name || 'Competitor', web: v.web || '', side: 'Professional' };
+    if (v.logo) base.logo = await copyAtt(v.logo, `comp-${existing?.id || Date.now()}-logo`, existing?.logo);
+    else if (!existing) base.logo = null;
+    if (existing) patch('comp', existing.id, { ...base, source, edited: new Date().toISOString() });
+    else add('comp', { id: Date.now() + 3, created: new Date().toISOString(), ...base, source });
+  };
   const [ledger, setLedger] = useState<any>(null);
   const open = (v: any) => setLedger({ id: v.id, name: v.name, photo: v.logo });
   // ⚡ what was spent at each shop / brand, added up once for all vendors (not searched again for each one)
@@ -3966,8 +4005,9 @@ export function VendorDirectory({ role, business, government = false, chooseType
             confirmDelete="vendor"
             // how many vendors are listed (filters included): under the Name heading, and above the list
             fieldTotals={{ name: (rows) => `${rows.length} vendor${rows.length === 1 ? '' : 's'}` }}
-            onAdded={(v) => { swVendor(v); if (v.bldg) sectFromBldg(v); else autoSect('ven', v); }}
-            onEdited={(_, v) => { swVendor(v); if (v.bldg) sectFromBldg(v); else autoSect('ven', v); }}
+            onAdded={(v) => { void swVendor(v); void syncCompetitor(v); if (v.bldg) sectFromBldg(v); else autoSect('ven', v); }}
+            onEdited={(b, v) => { void swVendor(v); void syncCompetitor(v, b); if (v.bldg) sectFromBldg(v); else autoSect('ven', v); }}
+            onDeleted={(v) => { const c = list('comp').find((x: any) => String(x.source || '') === `ven:${v.id}`); if (c) del('comp', c.id); }}
             onOpen={open}
             // 🎯 Leads: the lead status as a coloured chip at the top of each card (not a line among the details)
             cardTop={role === 'Lead' ? (v) => <LeadChip v={v} /> : undefined}
