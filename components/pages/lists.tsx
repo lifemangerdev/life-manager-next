@@ -4007,36 +4007,36 @@ export function VendorDirectory({ role, business, government = false, chooseType
     // 💼 a job with vendors filed under it has its own tab too
     ...list('wk').filter((j: any) => list('ven').some((v: any) => !v.arch && v.share !== 'Personal' && inBiz(v, `wk:${j.id}`))).map((j: any) => ({ id: `wk:${j.id}`, name: j.company || jobLabel(j), job: true })),
   ];
-  const rows = scopedList('ven').filter((v: any) => !v.arch).map((v: any) => ({ v, ...spent(v.name) })).sort((a: any, b: any) => b.total - a.total);
+  const rowsFor = (biz?: string) => scopedList('ven').filter((v: any) => !v.arch && venIn(v, biz) && matchesGovernment(v)).map((v: any) => ({ v, ...spent(v.name) })).sort((a: any, b: any) => b.total - a.total);
+  const spendAnalytics = (biz?: string) => {
+    const rows = rowsFor(biz);
+    return rows.length ? (
+      <Card title="Spend by vendor">
+        {rows.map(({ v, total, month, n }: any) => (
+          <div className="row" key={v.id}>
+            <span>{v.name} <span className="mu">· {n} expense{n === 1 ? '' : 's'}</span></span>
+            <span><b>{money(total)}</b> <span className="mu">({money(month)} this month)</span></span>
+          </div>
+        ))}
+      </Card>
+    ) : <Card>No vendors yet.</Card>;
+  };
   if (government) return venList('*');
-  if (business) return venList(business);
+  if (business) return <Tabbed label="List" main={venList(business)} analytics={spendAnalytics(business)} />;
   if (role) {
     const work = [...list('biz').map((b: any) => ({ id: String(b.id), name: b.name || 'Business' })), ...list('wk').map((j: any) => ({ id: `wk:${j.id}`, name: j.company || 'Job' }))];
     if (!work.length) return <Empty>Add a business or job first to file organization leads or customers under it.</Empty>;
     const [first, ...rest] = work;
-    return <Tabbed label={`🏢 ${first.name}`} main={venList(first.id)} more={rest.map((item) => [`🏢 ${item.name}`, venList(item.id)] as [string, ReactNode])} />;
+    return <Tabbed label={`🏢 ${first.name}`} main={<Tabbed label="List" main={venList(first.id)} analytics={spendAnalytics(first.id)} />} more={rest.map((item) => [`🏢 ${item.name}`, <Tabbed key={item.id} label="List" main={venList(item.id)} analytics={spendAnalytics(item.id)} />] as [string, ReactNode])} />;
   }
   return (
     <Tabbed
       label={venBiz.length ? '👤 Personal' : 'Vendors'}
-      analytics={
-        rows.length ? (
-          <Card title="Spend by vendor">
-            {rows.map(({ v, total, month, n }: any) => (
-              <div className="row" key={v.id}>
-                <span>{v.name} <span className="mu">· {n} expense{n === 1 ? '' : 's'}</span></span>
-                <span><b>{money(total)}</b> <span className="mu">({money(month)} this month)</span></span>
-              </div>
-            ))}
-          </Card>
-        ) : (
-          <Card>No vendors yet.</Card>
-        )
-      }
+      analytics={spendAnalytics(chooseType && scope === 'work' && !venBiz.length ? '*' : undefined)}
       // always: 🗂️ All, then 👤 Personal, then each business (a vendor for Both shows in Personal and its business)
-      before={venBiz.length ? [['🗂️ All', venList('*')]] : undefined}
-      more={venBiz.map((b: any) => [`🏢 ${b.job ? '💼 ' : ''}${b.name}`, venList(String(b.id))] as [string, ReactNode])}
-      main={venList(chooseType && scope === 'work' && !venBiz.length ? '*' : undefined)}
+      before={venBiz.length ? [['🗂️ All', <Tabbed key="all" label="List" main={venList('*')} analytics={spendAnalytics('*')} />]] : undefined}
+      more={venBiz.map((b: any) => [`🏢 ${b.job ? '💼 ' : ''}${b.name}`, <Tabbed key={String(b.id)} label="List" main={venList(String(b.id))} analytics={spendAnalytics(String(b.id))} />] as [string, ReactNode])}
+      main={venBiz.length ? <Tabbed key="personal" label="List" main={venList(undefined)} analytics={spendAnalytics(undefined)} /> : venList(chooseType && scope === 'work' && !venBiz.length ? '*' : undefined)}
     />
   );
 }
