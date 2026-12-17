@@ -2145,7 +2145,7 @@ export const C: Record<string, Collection> = {
       f('offVisOn', 'Visited on', '📅', 'date', { blank: true, opt: true, showWhen: ['offVis', ['on']] }),
       // your own labels (wholesale, online, near home…): typed freely, past ones suggested, and a filter
       f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. wholesale, online' }),
-      f('web', 'Website', '🔗', 'url', { opt: true }), f('phone', 'Contact', '📞', 'text', { opt: true }), f('phone2', 'Secondary contact', '☎️', 'text', { opt: true, ph: 'Another phone number' }), f('email', 'Email', '✉️', 'email', { opt: true }),
+      f('web', 'Website', '🔗', 'url', { opt: true }), f('phone', 'Contact', '📞', 'text', { opt: true }), f('refName', 'Reference name', '👤', 'text', { opt: true, ph: 'Who referred or contact person name' }), f('phone2', 'Secondary contact', '☎️', 'text', { opt: true, ph: 'Another phone number' }), f('email', 'Email', '✉️', 'email', { opt: true }),
       f('addr', 'Address', '📍', 'text', { opt: true, ph: 'Search an address or place', maps: true }),
       // 🏘️ the sector / locality it's in, from Lists › Places › Sector / locality (a new name adds it there)
       f('sect', 'Sector / locality', '🏘️', 'ref', { ref: 'sect', rl: sectLabel, rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'sector' }),
@@ -2164,7 +2164,7 @@ export const C: Record<string, Collection> = {
     sections: [
       ['📝 Main', ['name', 'orgType', 'orgSize', 'logo', 'share', 'biz', 'wcat', 'vstatus', 'lstat', 'notIntReason', 'vcat', 'bnature', 'pref', 'offVis', 'offVisOn']],
       ['🌐 Social media', ['ig', 'xl', 'li']],
-      ['🗂️ Other', ['addr', 'sect', 'bldg', 'web', 'phone', 'phone2', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
+      ['🗂️ Other', ['addr', 'sect', 'bldg', 'web', 'phone', 'refName', 'phone2', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
     ],
   },
 
