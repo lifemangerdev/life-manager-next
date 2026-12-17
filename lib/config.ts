@@ -2118,6 +2118,7 @@ export const C: Record<string, Collection> = {
       { ...WCAT_F, showWhen: ['share', ['Work', 'Both']] as [string, string[]] },
       // 🎯 where it stands as a lead (Lists › Organization › Leads / Customers); replaces the Lead? and Customer? ticks
       f('lstat', 'Lead status', '🎯', 'select', { o: LEAD_STATUS, none: '—', opt: true, filter: true, showWhen: ['share', ['Work', 'Both']], vic: (_l, v) => leadIc(v) }),
+      f('notIntReason', 'Why not interested?', '🤔', 'combo', { o: ['High price', 'Not useful', 'Other (custom)'], opt: true, filter: true, showWhen: ['lstat', ['Not interested']], ph: 'Pick a reason or type your own' }),
       // (no longer asked: what was ticked still counts, see leadStatus)
       f('isLead', 'Lead?', '🎯', 'checkbox', { hide: true, noCol: true, noShow: true }),
       f('isCust', 'Customer?', '🛒', 'checkbox', { hide: true, noCol: true, noShow: true }),
@@ -2159,7 +2160,7 @@ export const C: Record<string, Collection> = {
     asc: true,
     // the add / edit form in two boxes: who they are, and the rest
     sections: [
-      ['📝 Main', ['name', 'orgType', 'logo', 'share', 'biz', 'wcat', 'vstatus', 'lstat', 'vcat', 'bnature', 'pref', 'offVis', 'offVisOn']],
+      ['📝 Main', ['name', 'orgType', 'logo', 'share', 'biz', 'wcat', 'vstatus', 'lstat', 'notIntReason', 'vcat', 'bnature', 'pref', 'offVis', 'offVisOn']],
       ['🌐 Social media', ['ig', 'xl', 'li']],
       ['🗂️ Other', ['addr', 'sect', 'bldg', 'web', 'phone', 'phone2', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
     ],
