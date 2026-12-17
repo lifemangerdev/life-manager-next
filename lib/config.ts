@@ -737,7 +737,7 @@ const REGION = (n: 'city' | 'state' | 'country') => f(n, n === 'city' ? 'City' :
 const PIN_F = () => f('pin', 'PIN code', '📮', 'text', { opt: true, filter: true, ph: 'e.g. 122002' });
 
 /** ❓ Is this place a lead, customer, or vendor (for you)? */
-const IS_IT_F = () => f('isit', 'Is it?', '❓', 'select', { o: ['Lead', 'Customer', 'Vendor'], none: '—', opt: true, filter: true });
+const IS_IT_F = () => f('isit', 'Is it?', '❓', 'multi', { o: ['Lead', 'Customer', 'Vendor'], opt: true, filter: true });
 /** 💹 The economic class of a place's people / area */
 export const ECON_CLASSES = ['Upper class', 'Upper-middle class', 'Middle class', 'Lower-middle class', 'Lower class'];
 // several can apply (a sector with both upper and middle class homes)
