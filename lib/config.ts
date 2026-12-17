@@ -2110,6 +2110,7 @@ export const C: Record<string, Collection> = {
   ], sort: 'name', asc: true, unique: 'name', uniqueIn: 'owner' },
 
   ven: {
+    name: 'name',
     f: [
       // asked first: personal, a business's (Which business: its own tab), or both
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
@@ -2118,12 +2119,13 @@ export const C: Record<string, Collection> = {
       { ...WCAT_F, showWhen: ['share', ['Work', 'Both']] as [string, string[]] },
       // 🎯 where it stands as a lead (Lists › Organization › Leads / Customers); replaces the Lead? and Customer? ticks
       f('lstat', 'Lead status', '🎯', 'select', { o: LEAD_STATUS, none: '—', opt: true, filter: true, showWhen: ['share', ['Work', 'Both']], vic: (_l, v) => leadIc(v) }),
-      f('notIntReason', 'Why not interested?', '🤔', 'combo', { o: ['High price', 'Not useful', 'Other (custom)'], opt: true, filter: true, showWhen: ['lstat', ['Not interested']], ph: 'Pick a reason or type your own' }),
       // (no longer asked: what was ticked still counts, see leadStatus)
       f('isLead', 'Lead?', '🎯', 'checkbox', { hide: true, noCol: true, noShow: true }),
       f('isCust', 'Customer?', '🛒', 'checkbox', { hide: true, noCol: true, noShow: true }),
       f('name', 'Name', '🏪', 'combo', { from: OWN_WORK, ph: 'Type a name, or pick a business or job of yours' }), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), // a work vendor picks from the business categories and the Work categories (Settings › Business); one for Both, from those and the personal ones too
+      f('notIntReason', 'Why not interested?', '🤔', 'combo', { o: ['High price', 'Not useful', 'Other (custom)'], opt: true, filter: true, showWhen: ['lstat', ['Not interested']], ph: 'Pick a reason or type your own' }),
       f('orgType', 'Organization type', '🏢', 'select', { o: ['Company (for profit)', 'Government', 'NGO', 'Other', 'N/A'], none: 'Select type', must: true, filter: true }),
+      f('orgSize', 'Organization size', '📏', 'select', { o: ['Micro (1-9 people)', 'Small (10-49)', 'Medium (50-249)', 'Large (250-999+)', 'MNC / Conglomerate (1,000-100,000+)'], none: '—', opt: true, filter: true }),
       f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: { when: ['share', ['Work', 'Both']], opts: (l, dep) => catOptions(uniqByName([...(dep === 'Both' ? l(FIN_CATS_KEY) : []), ...bizCatList(l), ...l(WORK_CATS_KEY)])), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) || catIcon(bizCatList(l), v) || catIcon(l(WORK_CATS_KEY), v) }, formOpts: (l, values) => {
         const share = String(values.get('share') || 'Personal'), scopes = selectedBizScopes(values);
         return catOptions(uniqByName([...(share === 'Both' ? l(FIN_CATS_KEY) : share === 'Work' ? [] : l(FIN_CATS_KEY)), ...(share === 'Work' || share === 'Both' ? bizCatList(l, scopes) : []), ...(share === 'Work' || share === 'Both' ? l(WORK_CATS_KEY) : [])]));
@@ -2160,7 +2162,7 @@ export const C: Record<string, Collection> = {
     asc: true,
     // the add / edit form in two boxes: who they are, and the rest
     sections: [
-      ['📝 Main', ['name', 'orgType', 'logo', 'share', 'biz', 'wcat', 'vstatus', 'lstat', 'notIntReason', 'vcat', 'bnature', 'pref', 'offVis', 'offVisOn']],
+      ['📝 Main', ['name', 'orgType', 'orgSize', 'logo', 'share', 'biz', 'wcat', 'vstatus', 'lstat', 'notIntReason', 'vcat', 'bnature', 'pref', 'offVis', 'offVisOn']],
       ['🌐 Social media', ['ig', 'xl', 'li']],
       ['🗂️ Other', ['addr', 'sect', 'bldg', 'web', 'phone', 'phone2', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
     ],
