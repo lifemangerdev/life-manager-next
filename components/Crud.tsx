@@ -30,7 +30,7 @@ import { nameKey, PROD_CATS_KEY, prodCatNames, prodIcon, prodLabel, uniqByName }
 import { Cropper } from './Cropper';
 import { appLang, t } from '@/lib/i18n';
 import { registerSheet, Sheet } from '@/lib/export';
-import { ActivityDetailView, Card, CopyBtn, Empty, LinkOut, MaskCell, Popup, SelAll, SelBar, useSelection, YNToggle } from './ui';
+import { ActivityDetailView, Card, CopyBtn, Empty, LinkOut, MaskCell, Popup, SelAll, SelBar, UploadOverlay, useSelection, YNToggle } from './ui';
 import { GroupByView, groupsBy } from './crud/GroupedCards';
 import { activities, activityNamed, activityRepeat, activityRepeatTargets, ACTIVITY_SCHEDULE_KEYS, actLists, budgetActivityDetails, norm as actKey, REMOVED_ACTIVITY_KEYS, SCHED_KEYS, subActivitySources, type Activity } from '@/lib/activityList';
 import { matchingSoftware, softwareNameKey, softwareVendorName } from '@/lib/software';
@@ -3041,6 +3041,8 @@ export function Crud({
   const [formN, setFormN] = useState(0);
   // new entries are added in a pop-up opened by the "+ Add" button, like edits
   const [adding, setAdding] = useState(false);
+  // photos are read and uploaded before the row is saved: freeze the form until then
+  const [uploading, setUploading] = useState(false);
   // opening (or leaving without saving) the add / edit pop-up changes nothing in the list, so the rows already drawn
   // are reused instead of drawn again: a long list (budget, words…) made ＋ Add slow to open
   const formOnly = useRef(false);
@@ -3052,7 +3054,7 @@ export function Crud({
   const [addDefs, setAddDefs] = useState<Record<string, any> | null>(null);
   // leaving the add / edit pop-up without saving (Cancel, Escape, clicking outside) always asks first
   const [askExit, setAskExit] = useState(false);
-  const requestClose = () => { formOnly.current = true; setAskExit(true); };
+  const requestClose = () => { if (saving.current) return; formOnly.current = true; setAskExit(true); };
   const noun = confirmDelete || NOUNS[k] || 'entry';
   useEffect(() => {
     if (!pendingDel && !pendingDup && !edit && !adding) return;
@@ -3845,6 +3847,9 @@ export function Crud({
       if (controls && [...controls].some((control) => !control.reportValidity())) return;
     }
     saving.current = true;
+    // only photos need the screen-wide wait: other saves stay as quick as before
+    const hasPhoto = [...e.currentTarget.querySelectorAll<HTMLInputElement>('input[type=file]')].some((input) => input.files?.length);
+    if (hasPhoto) setUploading(true);
     const btn = e.currentTarget.querySelector<HTMLButtonElement>('.modal-act button:not([type="button"])');
     if (btn) btn.disabled = true;
     try {
@@ -3856,6 +3861,7 @@ export function Crud({
       setErr(`Could not save the ${item} because of an unexpected error. Your form is still open. Try saving again.`);
     } finally {
       saving.current = false;
+      if (hasPhoto) setUploading(false);
       if (btn) btn.disabled = false;
     }
   };
@@ -4724,6 +4730,7 @@ export function Crud({
           </div>
         </div>
       ) : null}
+      {uploading ? <UploadOverlay /> : null}
     </LockTicksCtx.Provider></ListCtx.Provider>
   );
 }

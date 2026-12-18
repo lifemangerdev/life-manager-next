@@ -2,7 +2,7 @@
 import { FormEvent, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fullPhoto, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, ld, today } from '@/lib/util';
-import { AddPopup, Card, CopyBtn, Empty, Popup, SelBar, useSelection } from '../ui';
+import { AddPopup, Card, CopyBtn, Empty, Popup, SelBar, UploadOverlay, useSelection } from '../ui';
 import { Chips, Combo, isUrl, LinkText, PickField, SearchPick, workPickOptions } from '../Crud';
 import { NavCtx } from '@/lib/navigation';
 import { captureAccount } from '@/lib/accountSession';
@@ -415,6 +415,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
   };
   const [show, setShow] = useState<number | null>(null); // ▶ the slideshow, from this photo (index in the list shown)
   const [msg, setMsg] = useState('');
+  const [uploading, setUploading] = useState(false);
   const [askDel, setAskDel] = useState(false);
   const replacementInput = useRef<HTMLInputElement>(null);
   const [replacement, setReplacement] = useState<{ id: number; status: 'saving' | 'saved' | 'error' } | null>(null);
@@ -467,6 +468,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
   const pick = useSelection((photos || []).map((x) => x.id));
   const pastePhotos = useCallback(async (files: File[]) => {
     setMsg('Uploading…');
+    setUploading(true);
     try {
       const albumName = fixedAlbum || album || 'General';
       let i = 0;
@@ -478,6 +480,8 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
       await reload();
     } catch {
       setMsg('Upload failed — the file may not be a supported image, or browser storage is full.');
+    } finally {
+      setUploading(false);
     }
   }, [album, fixedAlbum, reload]);
 
@@ -594,6 +598,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
       ...(social ? { pstatus: String(fd.get('pstatus') || 'Idea'), platforms: fd.getAll('platforms').map(String), ...(String(fd.get('postOn') || '') ? { postOn: String(fd.get('postOn')) } : {}) } : {}),
     });
     setMsg('Uploading…');
+    setUploading(true);
     try {
       let i = 0;
       // linked photos are shown straight from their URL, nothing is downloaded
@@ -612,6 +617,8 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
       done();
     } catch (err: any) {
       setMsg(`Upload failed: ${err?.message || 'check your internet connection and try again.'}`);
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -637,8 +644,9 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
 
   return (
     <>
+      {uploading ? <UploadOverlay /> : null}
       {msg ? <Card style={{ color: msg.endsWith('✓') ? 'var(--ac)' : msg === 'Uploading…' ? 'var(--mu)' : 'var(--rd)' }}>{msg}</Card> : null}
-      <AddPopup label={social ? 'Add content' : fixedAlbum ? 'Add passport photo' : 'Add photos'}>
+      <AddPopup label={social ? 'Add content' : fixedAlbum ? 'Add passport photo' : 'Add photos'} busy={uploading}>
         {(done) => (
         <>
         <form onSubmit={(e) => upload(e, done)}>

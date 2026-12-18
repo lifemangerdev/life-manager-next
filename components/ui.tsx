@@ -1,6 +1,7 @@
 'use client';
 import { shortUrl } from '@/lib/links';
 import { createContext, ReactNode, useContext, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { setTabInUrl, slugify, tabInUrl } from '@/lib/slug';
 import { useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
@@ -580,28 +581,38 @@ export function useFullEditor(initiallyFull = false): [boolean, ReactNode] {
   return [full, <button key="full" type="button" className="fclear" onClick={toggle} title={full ? 'Back to a pop-up' : 'Use the whole screen'}>{full ? '🗗 Exit full page' : '⛶ Full page'}</button>];
 }
 
-export function AddPopup({ label, title, children, expandable, initiallyFull }: { label: string; title?: string; children: (done: () => void) => ReactNode; expandable?: boolean; initiallyFull?: boolean }) {
+/** A screen-wide, non-dismissible wait state for photo uploads: nothing behind it can be clicked, typed in or closed. */
+export function UploadOverlay({ label = 'Uploading…' }: { label?: string }) {
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div className="upload-lock" role="alertdialog" aria-modal="true" aria-live="assertive">
+      <div className="upload-lock-box"><span className="upload-lock-spin" aria-hidden="true" /><b>{label}</b></div>
+    </div>, document.body);
+}
+
+export function AddPopup({ label, title, children, expandable, initiallyFull, busy }: { label: string; title?: string; children: (done: () => void) => ReactNode; expandable?: boolean; initiallyFull?: boolean; busy?: boolean }) {
   const [full, fullBtn] = useFullEditor(initiallyFull);
   const [open, setOpen] = useState(false);
   const [ask, setAsk] = useState(false);
   const [n, setN] = useState(0);
   useEffect(() => {
-    if (!open) return;
+    if (!open || busy) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') (ask ? setAsk(false) : setAsk(true)); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, ask]);
+  }, [open, ask, busy]);
+  const requestClose = () => { if (!busy) setAsk(true); };
   const close = () => { setOpen(false); setAsk(false); setN(n + 1); };
   return (
     <>
       <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => setOpen(true)}>＋ {label}</button></div>
       {open ? (
-        <div className={'modal-bg' + (expandable && full ? ' full' : '')} onClick={() => setAsk(true)}>
-          <div className="modal wide" role="dialog" aria-modal="true" aria-label={title || label} onClick={(e) => e.stopPropagation()}>
+        <div className={'modal-bg' + (expandable && full ? ' full' : '')} onClick={requestClose}>
+          <div className="modal wide" role="dialog" aria-modal="true" aria-label={title || label} inert={busy} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <h3 style={{ marginRight: 'auto' }}>＋ {title || label}</h3>
               {expandable ? fullBtn : null}
-              <button type="button" className="x" aria-label="Close" onClick={() => setAsk(true)}>✕</button>
+              <button type="button" className="x" aria-label="Close" disabled={busy} onClick={requestClose}>✕</button>
             </div>
             <div key={n}>{children(close)}</div>
           </div>
