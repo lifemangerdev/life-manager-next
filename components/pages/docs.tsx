@@ -2,11 +2,11 @@
 import { DOC_WORD_LABEL } from '@/lib/docWord';
 import { ComponentType, ReactNode, useEffect, useRef, useState } from 'react';
 import { DOC_LINKS, inBiz, onSide, Side, sideDefaults, tabBiz } from '@/lib/config';
-import { Card, Empty, FullView, MaskCell, Popup, Tabbed } from '../ui';
+import { Card, Empty, FullView, LinkOut, MaskCell, Popup, Tabbed } from '../ui';
 import { useScope } from '@/lib/scope';
 import { attDB, useStore } from '@/lib/store';
 import { fmtDate, maskLast4 } from '@/lib/util';
-import { AttImg, AttQuickActs, copyAtt, Crud, RichText } from '../Crud';
+import { AttImg, AttQuickActs, copyAtt, Crud, isUrl, RichText } from '../Crud';
 import { PassportPhotos } from './photos';
 import { BUSINESS_PLAN, businessPlanOwner, businessPlanOwners, withBusinessPlans } from '@/lib/businessPlans';
 import { BizPlan } from '../WorkPage';
@@ -83,6 +83,9 @@ const docFiles = (row: any) => {
   return { image, pdf };
 };
 
+/** 🔗 a safe http(s) link saved on a document, if any. */
+const docUrl = (row: any) => isUrl(String(row?.url || '')) ? String(row.url).trim() : '';
+
 async function pdfPreview(pdf: any) {
   if (!pdf?.id || pdf.url) return null;
   const stored = await attDB.get(pdf.id);
@@ -153,6 +156,7 @@ function DocCards({ k, rows, act, inBudget }: { k: string; rows: any[]; act: { e
         const { image, pdf } = docFiles(r);
         const documentFile = pdf || (String(r.att?.type || '').startsWith('image/') ? null : r.att);
         const exp = expiryOf(r), name = docTitle(k, r);
+        const url = docUrl(r);
         const sub = [r.qual, r.board, r.year, r.kind, r.cls].filter(Boolean).join(' · ');
         return (
           <article key={r.id} className="doc-cardx">
@@ -161,8 +165,8 @@ function DocCards({ k, rows, act, inBudget }: { k: string; rows: any[]; act: { e
                 <button type="button" className="doc-thumb" onClick={() => act.edit(r)} aria-label={`Edit document for ${name}`}>
                   <small className="doc-thumb-name">Document</small>
                   {pdf ? <DocPdfPreview key={pdf.id} pdf={pdf} revision={r.edited} />
-                    : <span className="doc-thumb-ic" aria-hidden="true">{documentFile ? (documentFile.url ? '🔗' : '📎') : '📄'}</span>}
-                  <small className="doc-thumb-name">{documentFile ? documentFile.name || 'Attachment' : 'No document'}</small>
+                    : <span className="doc-thumb-ic" aria-hidden="true">{documentFile ? (documentFile.url ? '🔗' : '📎') : url ? '🔗' : '📄'}</span>}
+                  <small className="doc-thumb-name">{documentFile ? documentFile.name || 'Attachment' : url ? 'Online link' : 'No document'}</small>
                 </button>
                 <div className="doc-file-acts"><AttQuickActs att={documentFile} name={`${name} document`} labeled /></div>
               </section>
@@ -182,6 +186,7 @@ function DocCards({ k, rows, act, inBudget }: { k: string; rows: any[]; act: { e
               {r.no && name !== String(r.no) ? <span className="doc-no"><MaskCell value={String(r.no)} hidden={maskLast4(r.no)} /></span> : null}
               {sub ? <span className="mu doc-sub">{sub}</span> : null}
               {r.by ? <span className="mu doc-sub">🏛️ {String(r.by)}</span> : null}
+              {url ? <span className="doc-url"><LinkOut url={url}>🔗 Open document link</LinkOut></span> : null}
               <span className="doc-tags">
                 {!r.updated ? <span className="tag warn">⚠️ Needs update</span> : null}
                 {exp ? <span className={exp.cls}>{exp.t}</span> : null}
@@ -268,6 +273,7 @@ function BusinessPlanDocs({ plans, readOnly, save, toggleWord }: { plans: any[];
           </div>
         </form> : <>
           {plan.notes ? <RichText text={plan.notes} /> : null}
+          {docUrl(plan) ? <LinkOut url={docUrl(plan)}>🔗 Open document link</LinkOut> : null}
           {pdf || plan.att ? <AttQuickActs att={pdf || plan.att} name={plan.title} labeled /> : null}
           {image && image !== plan.att ? <AttQuickActs att={image} name={`${plan.title} photo`} labeled /> : null}
           {!readOnly && (plan.notes || !owner) ? <button type="button" className="fclear" onClick={() => setEditId(plan.id)}>✏️ Edit document notes</button> : null}
@@ -299,7 +305,7 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
   const folderName = (d: DocSection) => folderStyle(d)?.name || d.t;
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const matches = (d: DocSection, r?: any) => {
-    const text = [folderName(d), d.t, r?.title, r?.no, r?.qual, r?.board, r?.year, r?.by, r?.notes, ...(r?.tags || []), r?.docImage?.name, r?.docPdf?.name, r?.att?.name].filter(Boolean).join(' ').toLocaleLowerCase();
+    const text = [folderName(d), d.t, r?.title, r?.no, r?.qual, r?.board, r?.year, r?.by, r?.url, r?.notes, ...(r?.tags || []), r?.docImage?.name, r?.docPdf?.name, r?.att?.name].filter(Boolean).join(' ').toLocaleLowerCase();
     return words.every((word) => text.includes(word));
   };
   const personalOnly = !workOnly && (side === 'life' || scope === 'life');
