@@ -10,6 +10,7 @@ vi.mock('@/lib/store', async (original) => ({
 }));
 it('limits rendered words while searching the full list', async () => {
   const { Words } = await import('@/components/pages/lists');
+  localStorage.setItem('lifemgr-viewreset-word', 'gallery-1');
   localStorage.setItem('lifemgr-view-word', 'table');
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);

@@ -8,7 +8,7 @@ import { ListExport } from '../ListExport';
 import { InlineTableCell } from '../crud/InlineTableCell';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, BIZ_NATURES, C, Field, naturesOf, FEAT_STATUS, PROB_STATUS, isCustOrg, isEmailAccount, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, onSide, PRODCAT_KEY, placeTitle, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY, workOptionLogo } from '@/lib/config';
+import { ALL_BIZ, ALL_BIZ_LABEL, bizIds, BIZ_NATURES, C, Field, naturesOf, FEAT_STATUS, PROB_STATUS, isCustOrg, isEmailAccount, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, onSide, PRODCAT_KEY, placeTitle, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, tabBiz, WATCH, WORK_CATS_KEY, workOptionLogo } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { activities, actLists, norm, REMOVED_ACTIVITY_KEYS, roleActivityNames } from '@/lib/activityList';
 import { buildDatabaseRows, databaseRoute, DATABASE_PLACE_KINDS, DATABASE_SOURCES, filterDatabaseRows } from '@/lib/databaseList';
@@ -394,6 +394,7 @@ export function ListsOverview() {
         <HomeCard cover bare={noInfo} go="lists:area" icon="🧭" title="Areas" rows={[['Life areas', n('pcat')], ['With a cover photo', list('pcat').filter((a: any) => a.photo).length]]} />
         <HomeCard bare={noInfo} go="lists:prodcat" icon="🛍️" title="Product Categories" rows={[['Categories', n(PRODCAT_KEY)]]} />
         <HomeCard cover bare={noInfo} go="lists:val" icon="💎" title="Values" rows={[['Values', scoped('val').length], ['With a cover photo', scoped('val').filter((v: any) => v.photo).length]]} />
+        <HomeCard cover bare={noInfo} go="lists:uval" icon="🚫" title="Un-values" rows={[['Un-values', scoped('uval').length], ['With a cover photo', scoped('uval').filter((v: any) => v.photo).length]]} />
                 <HomeCard cover bare={noInfo} go="places:x" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
         <HomeCard cover bare={noInfo} go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
         <HomeCard cover bare={noInfo} go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
@@ -1290,24 +1291,59 @@ export function Words() {
       <button type="button" className="x" title="Move to Organizations / Vendors" aria-label={`Move ${r.word} to Organizations / Vendors`} onClick={() => setMoving({ id: r.id, destination: 'ven' })}>🏪</button>
     </>
   );
-  // words with no part of speech get one (a best guess, on this device); one you've picked is never changed
+  // ⚡ The word list can be very large: never guess parts of speech or fetch cover photos on page open.
+  // Both jobs are opt-in from the buttons below, so opening Words stays instant.
   const words = St.word || list('word');
-  const noPos = useMemo(() => words.filter((w: any) => !w.pos && !w.arch && String(w.word || '').trim()), [words]);
-  useEffect(() => {
-    if (readOnly || !noPos.length) return;
-    let stop = false;
-    (async () => {
+  const noPosCount = useMemo(() => {
+    let n = 0;
+    for (const w of words) { if (!w.pos && !w.arch && String(w.word || '').trim()) n++; }
+    return n;
+  }, [words]);
+  const photoTodoCount = useMemo(() => {
+    let n = 0;
+    for (const w of words) { if (!w.arch && !w.photo && !w.picTried && String(w.word || '').trim()) { n++; if (n >= 8) break; } }
+    return n;
+  }, [words]);
+  const [busyWordJob, setBusyWordJob] = useState<'' | 'pos' | 'photos'>('');
+  const stopWordJob = useRef(false);
+  useEffect(() => () => { stopWordJob.current = true; }, []);
+  const fillPos = async () => {
+    if (readOnly || busyWordJob) return;
+    setBusyWordJob('pos'); stopWordJob.current = false;
+    try {
+      const todo = (list('word') || []).filter((w: any) => !w.pos && !w.arch && String(w.word || '').trim());
+      if (!todo.length) return;
       const { posFor } = await import('@/lib/wordpos');
-      const found = await posFor(noPos, () => stop);
-      if (stop || !found.size) return;
-      const guessedWords = new Map(noPos.map((word: any) => [word.id, word.word]));
+      const found = await posFor(todo, () => stopWordJob.current);
+      if (stopWordJob.current || !found.size) return;
+      const guessedWords = new Map(todo.map((word: any) => [word.id, word.word]));
       setKey('word', (current: any[]) => current.map((w: any) => (
         !w.pos && !w.arch && found.has(w.id) && guessedWords.get(w.id) === w.word ? { ...w, pos: found.get(w.id) } : w
       )));
-    })().catch(() => {});
-    return () => { stop = true; };
-  // Photo and other unrelated updates must not restart an in-progress batch.
-  }, [noPos.length, readOnly, setKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    } finally { setBusyWordJob(''); }
+  };
+  const fillPhotos = async () => {
+    if (readOnly || busyWordJob) return;
+    setBusyWordJob('photos'); stopWordJob.current = false;
+    try {
+      const todo = (list('word') || []).filter((w: any) => !w.arch && !w.photo && !w.picTried && String(w.word || '').trim()).slice(0, 8);
+      if (!todo.length) return;
+      const { findImage } = await import('@/lib/autoimage');
+      const updates = new Map<any, any>();
+      for (const w of todo) {
+        if (stopWordJob.current) return;
+        const hint = String(w.meaning || '').split('\n')[0].replace(/[^\p{L}\p{N} ]+/gu, ' ').split(/\s+/).filter((x: string) => x.length > 2).slice(0, 4).join(' ');
+        const url = await findImage(w.word, hint, true).catch(() => '');
+        if (stopWordJob.current) return;
+        updates.set(w.id, url ? { photo: { id: `word-${w.id}-photo`, name: `${w.word} (auto)`, type: 'link', url, auto: true }, picTried: true } : { picTried: true });
+      }
+      if (stopWordJob.current || !updates.size) return;
+      setKey('word', (current: any[]) => (current || []).map((w: any) => {
+        const u = updates.get(w.id);
+        return u && !w.arch && !w.photo && !w.picTried ? { ...w, ...u, edited: w.edited } : w;
+      }));
+    } finally { setBusyWordJob(''); }
+  };
   // 🧩🎓 typing a word suggests its life area and subjects; whichever you pick or clear yourself is left alone
   const suggestFromWord = (form: HTMLFormElement, name: string) => {
     if (name !== 'word') return;
@@ -1344,23 +1380,6 @@ export function Words() {
   useEffect(() => {
     if (!list('wtpl').length) addRow('wtpl', { id: Date.now(), name: 'Default', html: St.wordTemplate || DEFAULT_WORD_TEMPLATE, def: true, created: new Date().toISOString() });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // words saved before automatic cover photos (or that came out empty) get one, a few at a time while Words is open;
-  // each is tried once (picTried), so a word with no good match isn't searched again on every visit
-  useEffect(() => {
-    let stop = false;
-    (async () => {
-      const { findImage } = await import('@/lib/autoimage');
-      const todo = list('word').filter((w: any) => !w.arch && !w.photo && !w.picTried && String(w.word || '').trim()).slice(0, 25);
-      for (const w of todo) {
-        if (stop) return;
-        const hint = String(w.meaning || '').split('\n')[0].replace(/[^\p{L}\p{N} ]+/gu, ' ').split(/\s+/).filter((x: string) => x.length > 2).slice(0, 4).join(' ');
-        const url = await findImage(w.word, hint, true);
-        if (stop) return;
-        patch('word', w.id, url ? { photo: { id: `word-${w.id}-photo`, name: `${w.word} (auto)`, type: 'link', url, auto: true }, picTried: true } : { picTried: true });
-      }
-    })().catch(() => {});
-    return () => { stop = true; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <div className="sub">
@@ -1368,6 +1387,8 @@ export function Words() {
         <button className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button>
         <button onClick={() => setImporting(true)}>📥 Import</button>
         <button onClick={() => setMany(true)}>＋ Add many</button>
+        {!readOnly && noPosCount ? <button type="button" disabled={!!busyWordJob} onClick={fillPos} title="Best guess on this device; words you’ve set are left alone">{busyWordJob === 'pos' ? '⏳ Filling parts of speech…' : '🧠 Fill parts of speech'}</button> : null}
+        {!readOnly && photoTodoCount ? <button type="button" disabled={!!busyWordJob} onClick={fillPhotos} title="Look for cover photos for the next 8 words without one">{busyWordJob === 'photos' ? '⏳ Finding cover photos…' : '🖼️ Find cover photos'}</button> : null}
       </div>
       {moved ? <p role="status">Moved “{moved.name}” to {moved.destination === 'ven' ? 'Organizations / Vendors' : 'Figures'}.{' '}
         {moved.destination === 'ven'
@@ -3037,7 +3058,7 @@ export function Places() {
     cell: (p) => { const t = timeAtPlace(list, p.id); return t.length ? <button type="button" className="fclear" onClick={() => setOpen(p)}>⏱️ {fmtDur(totalMins(t))}</button> : null; },
   }];
   // 📍 Places, 🏘️ Sector / Locality, 🏢 Office buildings (each in a sector)
-  const [tab, setTab] = useState<'ov' | 'plc' | 'sect' | 'bldg' | 'road' | 'soc' | 'hotel' | 'banq' | 'pg' | 'school' | 'mall' | 'metro' | 'chowk' | 'cowork' | 'room' | 'sport' | 'costudy' | 'houses'>('plc');
+  const [tab, setTab] = useState<'ov' | 'plc' | 'city' | 'sect' | 'bldg' | 'road' | 'soc' | 'hotel' | 'banq' | 'pg' | 'school' | 'mall' | 'metro' | 'chowk' | 'cowork' | 'room' | 'sport' | 'costudy' | 'houses'>('plc');
   const [pendingDatabasePlace, setPendingDatabasePlace] = useState<ReturnType<typeof takeFindInList>>(null);
   const categoryTabs: Partial<Record<typeof tab, { type: string; label: string; empty: string }>> = {
     sport: { type: SPORTS_AREA, label: 'Sports areas', empty: 'No sports areas yet: add one, e.g. a cricket ground, turf or swimming pool.' },
@@ -3046,7 +3067,7 @@ export function Places() {
   };
   const categoryTab = categoryTabs[tab];
   const placeType = categoryTab?.type;
-  const tk = placeType ? 'plc' : tab;
+  const tk = placeType || tab === 'city' ? 'plc' : tab;
   const [openRoom, setOpenRoom] = useState<any>(null);
   const socsIn = (s: any) => list('soc').filter((x: any) => String(x.sect) === String(s.id));
   const roadsIn = (s: any) => list('road').filter((r: any) => ([] as any[]).concat(r.sects || []).map(String).includes(String(s.id)));
@@ -3127,7 +3148,7 @@ export function Places() {
     return () => window.clearTimeout(timer);
   }, [pendingDatabasePlace, tab, plcView]);
   // 📄 a place opened from a sector's page (another tab's) is worked out too, so its page can say how far it is
-  const dist = usePlaceDistances([...(tab === 'plc' && plcView === 'all' ? allRows : list(tk)), ...(placePage ? [placePage.r] : [])], String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim(), S.weatherLoc, S.prof?.defLoc);
+  const dist = usePlaceDistances([...((tab === 'plc' && plcView === 'all') || tab === 'city' ? allRows : list(tk)), ...(placePage ? [placePage.r] : [])], String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim(), S.weatherLoc, S.prof?.defLoc);
   const distCol: Extra = { l: 'Distance', ic: '📏', after: tk === 'plc' ? 'title' : tab === 'bldg' ? 'addr' : 'name', cell: (r) => {
     if (!dist.on) return null;
     if (!dist.has(r)) return <span className="mu" title="Add its Google Maps location (or address) to see how far it is">—</span>;
@@ -3147,7 +3168,7 @@ export function Places() {
   const toComments = () => setTimeout(() => document.querySelector('.con-comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
   const commentCol: Extra = { l: 'Comments', ic: '💬', cell: (r) => { const n = ([] as any[]).concat(r.comments || []).length; return <button type="button" className="fclear" title="Comments about it" onClick={(e) => { e.stopPropagation(); if (tab === 'sect') setSectPage(r); else setPlacePage({ k: tk, r }); toComments(); }}>💬 {n || 'Add'}</button>; } };
   // 🧭 the compass view, for any Places list
-  const TAB_IC: Record<string, string> = { sport: '🏟️', costudy: '📚', plc: '📍', sect: '🏘️', bldg: '🏢', road: '🛣️', soc: '🏡', hotel: '🏨', banq: '🎉', pg: '🛏️', school: '🏫', mall: '🛍️', metro: '🚇', chowk: '🚦', cowork: '💻', room: '🛏️' };
+  const TAB_IC: Record<string, string> = { sport: '🏟️', costudy: '📚', plc: '📍', city: '🏙️', sect: '🏘️', bldg: '🏢', road: '🛣️', soc: '🏡', hotel: '🏨', banq: '🎉', pg: '🛏️', school: '🏫', mall: '🛍️', metro: '🚇', chowk: '🚦', cowork: '💻', room: '🛏️' };
   // a dot opens the place's page (a sector's own page), not the edit form
   const byDir = (nameOf: (r: any) => string) => ({ label: 'By direction', ic: '🧭', render: (rows: any[]) => <DirectionMap rows={rows} dist={dist} nameOf={nameOf} iconOf={() => TAB_IC[tab] || '📍'} onOpen={(r) => (tab === 'sect' ? setSectPage(r) : setPlacePage({ k: tk, r }))} /> });
   // 🗺️ the map view, for any Places list
@@ -3175,17 +3196,17 @@ export function Places() {
     {placePage ? (() => { const cur = list(placePage.k).find((x: any) => x.id === placePage.r.id) || placePage.r; return <PlacePage k={placePage.k} r={cur} dist={dist} onClose={() => setPlacePage(null)} onOpenSect={(x) => { setPlacePage(null); setSectPage(x); }} onEdit={() => { setPlacePage(null); if (curApi.current?.k === placePage.k && placePage.k === tab) curApi.current.edit(cur); else { findInList(placePage.k, String(cur.title || cur.name || '')); if (placePage.k === 'plc') setPlcView('plc'); setTab(placePage.k as any); } }} />; })() : null}
   </>);
   // 📥 Import into the open tab (not Everything, which is every tab at once)
-  const TAB_NAMES: Record<string, string> = { plc: 'places', sport: 'sports areas', costudy: 'co-study places', houses: 'residential houses', sect: 'sectors / localities', bldg: 'office buildings', road: 'roads', soc: 'residential societies', hotel: 'hotels', banq: 'banquet halls / resorts', pg: 'co-living spaces / PGs', school: 'schools', mall: 'malls', metro: 'metro stations', chowk: 'chowks', cowork: 'co-working spaces', room: 'rooms' };
+  const TAB_NAMES: Record<string, string> = { plc: 'places', city: 'places', sport: 'sports areas', costudy: 'co-study places', houses: 'residential houses', sect: 'sectors / localities', bldg: 'office buildings', road: 'roads', soc: 'residential societies', hotel: 'hotels', banq: 'banquet halls / resorts', pg: 'co-living spaces / PGs', school: 'schools', mall: 'malls', metro: 'metro stations', chowk: 'chowks', cowork: 'co-working spaces', room: 'rooms' };
   // 📊 each tab's analytics, of the rows its filters show
   const anView = { label: 'Analytics', ic: '📊', render: (rows: any[]) => <PlacesAnalytics k={tk} rows={rows} dist={tab === 'room' ? undefined : dist} noun={TAB_NAMES[tab] || 'places'} /> };
   // ⬇️ Export each tab (Excel, PDF, CSV, Google Sheets): Overview gives every place of every kind
-  const TAB_TITLES: Record<string, string> = { ov: 'Overview', sport: 'Sports', costudy: 'Co-study (Library)', houses: 'Residential Houses', plc: plcView === 'all' ? 'Everything' : 'Places', sect: sectSub ? 'Sub-localities' : 'Sector - Locality', bldg: 'Office buildings', road: 'Roads', soc: 'Residential Society', hotel: 'Hotels', banq: 'Banquet halls - Resorts', pg: 'Co-living - PG', school: 'Schools', mall: 'Malls', metro: 'Metro stations', chowk: 'Chowks', cowork: 'Co-working', room: 'Rooms' };
+  const TAB_TITLES: Record<string, string> = { ov: 'Overview', sport: 'Sports', costudy: 'Co-study (Library)', houses: 'Residential Houses', plc: plcView === 'all' ? 'Everything' : 'Places', city: 'City', sect: sectSub ? 'Sub-localities' : 'Sector - Locality', bldg: 'Office buildings', road: 'Roads', soc: 'Residential Society', hotel: 'Hotels', banq: 'Banquet halls - Resorts', pg: 'Co-living - PG', school: 'Schools', mall: 'Malls', metro: 'Metro stations', chowk: 'Chowks', cowork: 'Co-working', room: 'Rooms' };
   const exportBtn = <ListExport key={`x-${tab}-${plcView}-${sectSub}`} title={`Places - ${TAB_TITLES[tab] || 'Places'}`} sheet={tab === 'ov' ? () => placesSheet(allRows, list, dist) : undefined} />;
-  const importBar = <div className="lbar" style={{ justifyContent: 'flex-end', gap: 6, margin: '0 0 6px' }}>{tab === 'ov' || placeType || (tab === 'plc' && plcView === 'all') ? null : <PlacesImport key={tab} k={tab} label={TAB_NAMES[tab] || 'places'} />}{exportBtn}</div>;
+  const importBar = <div className="lbar" style={{ justifyContent: 'flex-end', gap: 6, margin: '0 0 6px' }}>{tab === 'ov' || tab === 'city' || placeType || (tab === 'plc' && plcView === 'all') ? null : <PlacesImport key={tab} k={tab} label={TAB_NAMES[tab] || 'places'} />}{exportBtn}</div>;
   const tabOn = (k: string) => (k === 'subsect' ? tab === 'sect' && sectSub : k === 'sect' ? tab === 'sect' && !sectSub : tab === k);
   const tabs = (<>{pages}{distBar}
     <div className="sub" role="tablist" aria-label="Place categories">
-      {([['ov', '🗺️ Overview'], ['plc', `📍 Places (${list('plc').length})`], ['costudy', `📚 Co-study (Library) (${list('plc').filter(isCoStudyPlace).length})`], ['sport', `🏟️ Sports (${list('plc').filter(isSportsArea).length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['subsect', `↳ Sub-localities (${list('sect').filter((x: any) => x.parent).length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residential Society (${list('soc').length})`], ['houses', `🏠 Residential Houses (${list('plc').filter((r: any) => !r.arch && r.ptype === categoryTabs.houses?.type).length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['banq', `🎉 Banquet halls / resorts (${list('banq').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['chowk', `🚦 Chowks (${list('chowk').length})`], ['cowork', `💻 Co-working (${list('cowork').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
+      {([['ov', '🗺️ Overview'], ['plc', `📍 Places (${list('plc').length})`], ['city', `🏙️ City (${new Set(allRows.map((r: any) => String(r.city || '').trim()).filter(Boolean)).size})`], ['costudy', `📚 Co-study (Library) (${list('plc').filter(isCoStudyPlace).length})`], ['sport', `🏟️ Sports (${list('plc').filter(isSportsArea).length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['subsect', `↳ Sub-localities (${list('sect').filter((x: any) => x.parent).length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residential Society (${list('soc').length})`], ['houses', `🏠 Residential Houses (${list('plc').filter((r: any) => !r.arch && r.ptype === categoryTabs.houses?.type).length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['banq', `🎉 Banquet halls / resorts (${list('banq').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['chowk', `🚦 Chowks (${list('chowk').length})`], ['cowork', `💻 Co-working (${list('cowork').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
         <button key={k} role="tab" aria-selected={tabOn(k)} className={tabOn(k) ? 'on' : ''} onClick={() => { setSectSub(k === 'subsect'); setTab(k === 'subsect' ? 'sect' : k); }}>{l}</button>
       ))}
     </div>
@@ -3302,6 +3323,40 @@ export function Places() {
       </Popup>
     ) : null}
   </>);
+  // 🏙️ one City tab: every place of every kind, with Table / Gallery / List, By city, By direction and Map views
+  if (tab === 'city') {
+    const extraRows = allRows.filter((r: any) => r.__k !== 'plc').map((r: any) => ({ ...r, id: `${r.__k}:${r.id}`, __id: r.id, title: r.__name }));
+    const cityNames = [...new Set(allRows.map((r: any) => String(r.city || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const openCityRow = (r: any) => {
+      const kind = String(r.__k || 'plc');
+      const row = r.__id != null ? list(kind).find((x: any) => String(x.id) === String(r.__id)) || r : r;
+      setPlacePage({ k: kind, r: row });
+    };
+    const cityNameOf = (r: any) => String(r.title || r.name || '');
+    const cityIcon = (r: any) => String(r.__ic || '📍');
+    return (<>{tabs}
+      <Hint>Every place of every kind. ＋ Add city creates a city you can then set as the City on your places. Views: ☰ Table, ▦ Gallery, ¶ List, 🏙️ By city, 🧭 By direction, 🗺️ Map.</Hint>
+      <Crud key="city" k="plc" prefsKey="city" additionalRows={extraRows} filter={nearOk}
+        addLabel="Add city" defaults={{ ptype: 'City' }}
+        fieldPatch={{ title: { l: 'City name', ph: 'e.g. Gurugram' } }}
+        sections={[['Main', ['title', 'ptype', 'photo', 'loc', 'city', 'state', 'country', 'pin']], ['Other', ['__pics', 'notes']]]}
+        onAdded={(r: any) => { if (r.ptype === 'City' && !String(r.city || '').trim()) patch('plc', r.id, { city: r.title }); void locate(r); }}
+        onEdited={(before: any, r: any) => { void locate(r, before); }}
+        editable copyNames editInName onOpen={openCityRow}
+        titleSuffix={(r: any) => r.__k && r.__k !== 'plc' ? <span className="mu" style={{ fontWeight: 400 }}>{r.__ic} {r.__kind}</span> : null}
+        extra={[{ l: 'City', ic: '🏙️', after: 'title', cell: (r: any) => { const c = String(r.city || '').trim(); return c ? <span className="mu">{c}</span> : null; } }]}
+        tableHide={['notes', 'eclass']}
+        ownView={[
+          { label: 'By city', ic: '🏙️', first: true, render: (rows: any[]) => <GroupedCards k="plc" rows={rows} none="🚫 No city" extraGroups={cityNames}
+            groupOf={(r: any) => String(r.city || '').trim()} groupLabel={(g) => <>🏙️ {g}</>}
+            nameOf={cityNameOf} onOpen={openCityRow}
+            img={(r: any) => <span className="logo-ic" aria-hidden="true">{cityIcon(r)}</span>} /> },
+          { label: 'By direction', ic: '🧭', render: (rows: any[]) => <DirectionMap rows={rows} dist={dist} nameOf={cityNameOf} iconOf={cityIcon} onOpen={openCityRow} /> },
+          { label: 'Map', ic: '🗺️', render: (rows: any[]) => <PlacesMap rows={rows} dist={dist} nameOf={cityNameOf} iconOf={cityIcon} onOpen={openCityRow} /> },
+          anView,
+        ]} />
+    </>);
+  }
   if (plcView === 'all') return (<>{tabs}{viewPick}<ListOrAnalytics list={<AllPlaces rows={allRows.filter(nearOk)} kinds={KINDS} dist={dist} onOpen={openIn} onPage={(r) => setPlacePage({ k: r.__k, r })}
     onEdited={(kind, before, after) => {
       if (kind === 'sect') { cityFromParent(after); syncKids(after); void autoSectLoc(after); }
@@ -3937,6 +3992,7 @@ export function VendorDirectory({ role, business, government = false, chooseType
     else add('comp', { id: Date.now() + 3, created: new Date().toISOString(), ...base, source });
   };
   const [ledger, setLedger] = useState<any>(null);
+  const [noteOrg, setNoteOrg] = useState<any>(null);
   const open = (v: any) => setLedger({ id: v.id, name: v.name, photo: v.logo });
   // ⚡ what was spent at each shop / brand, added up once for all vendors (not searched again for each one)
   const exps = list('exp');
@@ -4020,9 +4076,12 @@ export function VendorDirectory({ role, business, government = false, chooseType
               { label: 'By finance category', ic: '🏷️', render: (rows, act) => <VendorGroups rows={rows} onOpen={act.edit} by="cat" work={workView} /> },
               { label: 'By item', ic: '🎯', render: (rows, act) => <VendorGroups rows={rows} onOpen={act.edit} by="item" /> },
             ]}
-            extra={[{ l: 'Ledger', ic: '📒', cell: (v) => { const n = spent(v.name).n; return <button type="button" className="fclear" onClick={() => open(v)}>📒 {n ? `${n} expense${n === 1 ? '' : 's'}` : 'Ledger'}</button>; } },
+            extra={[
+              { l: 'Notes', ic: '📄', cell: (v) => <button type="button" className="fclear" onClick={(e) => { e.stopPropagation(); setNoteOrg(v); }}>📄 {v.notesHtml ? 'Open' : 'Add'}</button> },
+              { l: 'Ledger', ic: '📒', cell: (v) => { const n = spent(v.name).n; return <button type="button" className="fclear" onClick={() => open(v)}>📒 {n ? `${n} expense${n === 1 ? '' : 's'}` : 'Ledger'}</button>; } },
               // 💬 its comments: the count, and straight to them on its page
-              { l: 'Comments', ic: '💬', cell: (v) => { const n = ([] as any[]).concat(v.comments || []).length; return <button type="button" className="fclear" title="Comments about this organization" onClick={(e) => { e.stopPropagation(); open(v); setTimeout(() => document.querySelector('.con-comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }}>💬 {n || 'Add'}</button>; } }]}
+              { l: 'Comments', ic: '💬', cell: (v) => { const n = ([] as any[]).concat(v.comments || []).length; return <button type="button" className="fclear" title="Comments about this organization" onClick={(e) => { e.stopPropagation(); open(v); setTimeout(() => document.querySelector('.con-comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }}>💬 {n || 'Add'}</button>; } }
+            ]}
           />
           {archived ? null : <ArchivedFold n={list('ven').filter((v: any) => v.arch && venIn(v, biz) && matchesGovernment(v) && (!role || (role === 'Lead' ? isLeadOrg(v) : isCustOrg(v)))).length} id="ven">{venList(biz, true)}</ArchivedFold>}
           {chooseType && !archived && openOrganizationForm ? (
@@ -4038,6 +4097,7 @@ export function VendorDirectory({ role, business, government = false, chooseType
             </Popup>
           ) : null}
           {ledger && !archived ? <Ledger contact={ledger} vendor onClose={() => setLedger(null)} /> : null}
+          {noteOrg && !archived ? <OrganizationNotes org={list('ven').find((x: any) => x.id === noteOrg.id) || noteOrg} onClose={() => setNoteOrg(null)} /> : null}
         </>
     );
   };
@@ -4154,23 +4214,134 @@ function OrganizationPurposePage({ purpose, owner, onClose }: { purpose: any; ow
 }
 
 /** Organizations, with leads and customers filed under a business or job. */
-export function Organization() {
+const ORG_NOTE_TEMPLATES = 'orgNoteTemplates';
+const DEFAULT_ORG_NOTE_TEMPLATE = '<h3>Name</h3><p><br></p><h3>About</h3><p><br></p><h3>Contacts / people</h3><p><br></p><h3>Notes</h3><p><br></p>';
+
+function OrganizationNotes({ org, onClose }: { org: any; onClose: () => void }) {
+  const { list, patch, readOnly } = useStore();
+  const templates = list(ORG_NOTE_TEMPLATES);
+  const defaultTemplate = templates.find((template: any) => template.def) || templates[0];
+  const defaultId = String(defaultTemplate?.id ?? '');
+  const [selected, setSelected] = useState(() => {
+    const cur = String(org.notesTemplate || '');
+    return templates.some((template: any) => String(template.id) === cur) ? cur : defaultId;
+  });
+  const applied = useRef(selected);
+  const editor = useRef<HTMLDivElement | null>(null);
+  const fromTemplate = (id: string) => {
+    const template = templates.find((item: any) => String(item.id) === String(id)) || (id ? undefined : defaultTemplate);
+    return cleanHtml(notesFromTemplate({ name: org.name || 'Organization' }, template?.html || DEFAULT_ORG_NOTE_TEMPLATE));
+  };
+  const start = (id = selected) => fromTemplate(id);
+  const opened = useRef(start());
+  const [html, setHtml] = useState(opened.current);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const saveTo = useRef((value: string) => {});
+  saveTo.current = (value: string) => patch('ven', org.id, { notesHtml: cleanHtml(value), notesTemplate: applied.current, edited: new Date().toISOString() });
+  const save = useRef(autoSaver<string>((value) => saveTo.current(value), 800, setSaving)).current;
+  useEffect(() => save.flush, [save]);
+  useEffect(() => {
+    const nextSelected = templates.some((template: any) => String(template.id) === String(org.notesTemplate))
+      ? String(org.notesTemplate)
+      : defaultId;
+    const next = String(org.notesHtml || fromTemplate(nextSelected));
+    opened.current = next;
+    applied.current = nextSelected;
+    setSelected(nextSelected);
+    setHtml(next);
+    setDirty(false);
+    if (editor.current) editor.current.innerHTML = next;
+  }, [org.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (applied.current === selected || !editor.current) return;
+    // If notes are empty, auto-fill from the newly selected template. Otherwise just remember the selection.
+    if (!editor.current.innerText.trim() && !editor.current.querySelector('img')) {
+      const next = start(selected);
+      editor.current.innerHTML = next;
+      setHtml(next);
+      setDirty(true);
+      save.change(next);
+    }
+    applied.current = selected;
+    if (String(org.notesTemplate || '') !== selected) patch('ven', org.id, { notesTemplate: selected });
+  }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  const change = () => {
+    if (!editor.current) return;
+    const next = editor.current.innerHTML;
+    setHtml(next);
+    setDirty(true);
+    save.change(next);
+  };
+  const applyTemplate = (id: string) => {
+    if (!editor.current) return;
+    if (editor.current.innerHTML !== start(applied.current) && !window.confirm('Replace these notes with the selected template?')) return;
+    const next = start(id);
+    editor.current.innerHTML = next;
+    setHtml(next);
+    applied.current = id;
+    setDirty(true);
+    save.change(next);
+    if (String(org.notesTemplate || '') !== id) patch('ven', org.id, { notesTemplate: id });
+  };
+  const saved = !dirty && !saving && !!String(org.notesHtml || '').trim();
   return (
-    <Tabbed
-      label="🗺️ Overview"
-      main={(open) => <OrganizationOverview open={open} />}
-      more={[
-        ['🗂️ All', <>
-          <Hint>Organizations: your vendors, and the companies that are your leads and customers. Use the tabs for vendors, leads and customers (people are in Relationships › Contacts).</Hint>
-          <VendorDirectory chooseType />
-        </>],
-        ['🏪 Vendors', <VendorDirectory key="vendors" />],
-        ['🎯 For', <OrganizationPurposes />],
-        ['🎯 Leads', <OrganizationRoleView key="leads" role="Lead" />],
-        ['🛒 Customers', <OrganizationRoleView key="customers" role="Customer" />],
-        ['🏛️ Gov', <VendorDirectory key="gov" government />],
-      ]}
-    />
+    <FullView title={<>{org.logo ? <AttImg att={org.logo} alt="" className="logo" style={{ width: 28, height: 28, objectFit: 'cover', borderRadius: 8, verticalAlign: 'middle', marginRight: 8 }} /> : null}{org.name || 'Organization'} notes</>} onClose={onClose}>
+      <div className="card" style={{ marginBottom: 12 }}>
+        <div className="lbar" style={{ justifyContent: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+          <label style={{ minWidth: 220 }}>Template
+            <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+              <option value="">Default</option>
+              {templates.map((t: any) => <option key={t.id} value={String(t.id)}>{t.def ? '⭐ ' : ''}{t.name || 'Template'}</option>)}
+            </select>
+          </label>
+          <button type="button" className="fclear" onClick={() => applyTemplate(selected)}>↺ Start from template</button>
+          {saving ? <span className="mu" role="status">Saving…</span> : saved ? <span className="mu" role="status">✓ Saved</span> : null}
+          {!readOnly ? <button type="button" className="btn" onClick={() => { save.flush(); saveTo.current(editor.current?.innerHTML || html); setDirty(false); }}>Save notes</button> : null}
+        </div>
+      </div>
+      <div className="card">
+        <div className="tb" style={{ marginBottom: 8 }}>
+          {TOOLBAR.map(([cmd, label, title, arg]) => (
+            <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); runTool(cmd, arg); }}>{label}</button>
+          ))}
+        </div>
+        <div ref={editor} className="ed rt" contentEditable={!readOnly} suppressContentEditableWarning data-ph="Write notes about this organization…" onInput={change}
+          onBlur={() => save.flush()} onKeyDown={(e) => { if (editor.current) stampOnAt(e, editor.current); }} />
+      </div>
+    </FullView>
+  );
+}
+
+export function Organization() {
+  const { list: allList, add, patch } = useStore();
+  // ⚔️ a competitor added from Lists › Competitors is an organization too: show it here even if that page wasn't reopened
+  useEffect(() => backfillCompOrgs(allList, add, patch), [allList, add, patch]);
+  const [tab, setTab] = useState<'ov' | 'all' | 'vendors' | 'for' | 'leads' | 'customers' | 'gov' | 'templates'>('ov');
+  return (
+    <>
+      <div className="sub" role="tablist" aria-label="Organization sections" style={{ flexWrap: 'wrap' }}>
+        <button type="button" role="tab" aria-selected={tab === 'ov'} className={tab === 'ov' ? 'on' : ''} onClick={() => setTab('ov')}>🗺️ Overview</button>
+        <button type="button" role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>🗂️ All</button>
+        <button type="button" role="tab" aria-selected={tab === 'vendors'} className={tab === 'vendors' ? 'on' : ''} onClick={() => setTab('vendors')}>🏪 Vendors</button>
+        <button type="button" role="tab" aria-selected={tab === 'for'} className={tab === 'for' ? 'on' : ''} onClick={() => setTab('for')}>🎯 For</button>
+        <button type="button" role="tab" aria-selected={tab === 'leads'} className={tab === 'leads' ? 'on' : ''} onClick={() => setTab('leads')}>🎯 Leads</button>
+        <button type="button" role="tab" aria-selected={tab === 'customers'} className={tab === 'customers' ? 'on' : ''} onClick={() => setTab('customers')}>🛒 Customers</button>
+        <button type="button" role="tab" aria-selected={tab === 'gov'} className={tab === 'gov' ? 'on' : ''} onClick={() => setTab('gov')}>🏛️ Gov</button>
+        <button type="button" role="tab" aria-selected={tab === 'templates'} className={tab === 'templates' ? 'on' : ''} onClick={() => setTab('templates')}>📄 Notes templates</button>
+      </div>
+      {tab === 'ov' ? <OrganizationOverview open={(k) => {
+        const map: Record<string, 'ov' | 'all' | 'vendors' | 'for' | 'leads' | 'customers' | 'gov' | 'templates'> = { all: 'all', vendors: 'vendors', leads: 'leads', customers: 'customers', gov: 'gov' };
+        setTab(map[k] || 'all');
+      }} /> : null}
+      {tab === 'all' ? <><Hint>Organizations: your vendors, and the companies that are your leads and customers. Use the tabs for vendors, leads and customers (people are in Relationships › Contacts).</Hint><VendorDirectory chooseType /></> : null}
+      {tab === 'vendors' ? <VendorDirectory key="vendors" /> : null}
+      {tab === 'for' ? <OrganizationPurposes /> : null}
+      {tab === 'leads' ? <OrganizationRoleView key="leads" role="Lead" /> : null}
+      {tab === 'customers' ? <OrganizationRoleView key="customers" role="Customer" /> : null}
+      {tab === 'gov' ? <VendorDirectory key="gov" government /> : null}
+      {tab === 'templates' ? <NotesTemplates collection="ven" templateCollection={ORG_NOTE_TEMPLATES} templateField="notesTemplate" title="📄 Organization notes templates" description="Create templates for organization notes. The Name section can be filled from the organization." builtIn={DEFAULT_ORG_NOTE_TEMPLATE} /> : null}
+    </>
   );
 }
 export const Vendors = Organization;
@@ -4551,46 +4722,109 @@ function WearPlan({ colours = false }: { colours?: boolean }) {
   );
 }
 
+/** ⚔️↔🏢 a competitor is also an organization: keep a matching Organization row so it shows up in Lists › Organization. */
+const syncCompOrgRow = async (
+  list: (k: string) => any[],
+  add: (k: string, r: any) => any,
+  patch: (k: string, id: any, ch: any) => void,
+  r: any,
+) => {
+  const name = String(r.name || '').trim();
+  if (!name) return;
+  const organizations = list('ven');
+  const linked = organizations.find((v: any) => String(v.compOf || '') === String(r.id));
+  const same = organizations.find((v: any) => String(v.name || '').trim().toLowerCase() === name.toLowerCase());
+  const org = linked || same;
+  const changes: any = {
+    name, compOf: r.id,
+    isit: [...new Set([...([] as string[]).concat(org?.isit || []), 'Competitor'])],
+    ...(r.web ? { web: r.web } : {}), ...(r.biz ? { biz: r.biz } : {}),
+  };
+  if (r.logo && !org?.logo) changes.logo = await copyAtt(r.logo, `ven-${org?.id || r.id}-logo`);
+  let orgId = org?.id;
+  if (org) patch('ven', org.id, changes);
+  else {
+    orgId = Date.now() + 17 + organizations.length;
+    add('ven', { id: orgId, orgType: 'Company (for profit)', share: 'Work', compMade: true, created: new Date().toISOString(), ...changes });
+  }
+  // link the two, so later edits to the organization keep the competitor in step
+  if (!r.source && orgId != null) patch('comp', r.id, { source: `ven:${orgId}` });
+};
+/** ⚔️ competitors added before this link existed get their Organization row whenever either list opens. */
+const backfillCompOrgs = (list: (k: string) => any[], add: (k: string, r: any) => any, patch: (k: string, id: any, ch: any) => void) => {
+  list('comp').forEach((r: any) => {
+    const name = String(r.name || '').trim().toLowerCase();
+    const has = !!name && list('ven').some((v: any) => String(v.compOf || '') === String(r.id)
+      || String(v.name || '').trim().toLowerCase() === name);
+    if (!has) void syncCompOrgRow(list, add, patch, r);
+  });
+};
+
 /**
  * ⚔️ Lists › Competitors (Work mode): each competitor's info, which of your businesses it competes with, its offer and
- * prices, and how you compare; Analytics shows the field (threat, type, price position, channels…) and who to watch.
+ * prices; Analytics shows the field (threat, type, price position, channels…) and who to watch.
  */
 export function Competitors() {
+  const { list: allList, add, patch, del } = useStore();
   const list = useScopedList();
   const rows = list('comp');
-  const bizName = (id: any) => list('biz').find((b: any) => String(b.id) === String(id))?.name || '';
+  const syncCompOrg = (r: any) => syncCompOrgRow(allList, add, patch, r);
+  useEffect(() => backfillCompOrgs(allList, add, patch), [allList, add, patch]);
   const THREAT_IC: Record<string, string> = { High: '🔴', Medium: '🟠', Low: '🟢' };
   // 🔍 not looked at in 90 days (or never): worth a fresh look
   const stale = (r: any) => !r.seen || (Date.now() - new Date(r.seen + 'T12:00').getTime()) / 86400000 > 90;
-  const analytics = (
+  // like Budget's business tabs: one tab per business (and job), plus all of them together
+  const workTabs: { id: string; label: string }[] = [
+    ...tabBiz(allList).map((b: any) => ({ id: String(b.id), label: `🏢 ${b.name || 'Business'}` })),
+    ...allList('wk').filter((j: any) => !j.end || j.end >= today()).map((j: any) => ({ id: `wk:${j.id}`, label: jobLabel(j) })),
+  ];
+  const inCompTab = (r: any, biz?: string) => !biz || biz === ALL_BIZ || inBiz(r, biz);
+  const ownerName = (id: any) => {
+    const key = String(id);
+    if (key === ALL_BIZ) return ALL_BIZ_LABEL;
+    if (key.startsWith('wk:')) return jobLabel(allList('wk').find((j: any) => String(j.id) === key.slice(3)) || { company: 'Job' });
+    return allList('biz').find((b: any) => String(b.id) === key)?.name || '';
+  };
+  const compAnalytics = (biz?: string) => {
+    const shown = rows.filter((r: any) => inCompTab(r, biz));
+    return (
+      <>
+        <PlacesAnalytics k="comp" rows={shown} noun="competitors" />
+        {shown.length ? (
+          <Card title="🚨 Who to watch: by threat">
+            {(['High', 'Medium', 'Low'] as const).map((t) => {
+              const xs = shown.filter((r: any) => r.threat === t);
+              return xs.length ? <p key={t} style={{ margin: '4px 0' }}><b>{THREAT_IC[t]} {t}</b> <span className="mu">({xs.length})</span>: {xs.map((r: any) => r.name).join(', ')}</p> : null;
+            })}
+            {shown.some(stale) ? <p className="mu" style={{ margin: '8px 0 0', fontSize: 13 }}>🔍 Not reviewed in 90 days: {shown.filter(stale).map((r: any) => r.name).join(', ')}</p> : null}
+          </Card>
+        ) : null}
+      </>
+    );
+  };
+  const compList = (biz?: string) => (
     <>
-      <PlacesAnalytics k="comp" rows={rows} noun="competitors" />
-      {rows.length ? (
-        <Card title="🚨 Who to watch: by threat">
-          {(['High', 'Medium', 'Low'] as const).map((t) => {
-            const xs = rows.filter((r: any) => r.threat === t);
-            return xs.length ? <p key={t} style={{ margin: '4px 0' }}><b>{THREAT_IC[t]} {t}</b> <span className="mu">({xs.length})</span>: {xs.map((r: any) => r.name).join(', ')}</p> : null;
-          })}
-          {rows.some(stale) ? <p className="mu" style={{ margin: '8px 0 0', fontSize: 13 }}>🔍 Not reviewed in 90 days: {rows.filter(stale).map((r: any) => r.name).join(', ')}</p> : null}
-        </Card>
-      ) : null}
+      <Hint>The businesses you compete with, for competitive analysis: what they offer and charge, and how big they are. Each one is also in Lists › Organization (as a competitor). Link each to the business or job of yours it competes with; each business and job has its own tab. Only in 💼 Work (and All).</Hint>
+      <Crud k="comp" freeze editable pinnable editInName copyNames photoInTitle confirmDelete="competitor" addLabel="Add competitor"
+        filter={(r) => inCompTab(r, biz)}
+        defaults={{ side: 'Professional', ...(biz && biz !== ALL_BIZ ? { biz: [biz] } : {}) }}
+        empty="No competitors yet: add one, e.g. the business your customers would pick if not yours."
+        onAdded={(r) => { void syncCompOrg(r); }}
+        onEdited={(before, r) => { void syncCompOrg(r); }}
+        onDeleted={(r) => { const v = allList('ven').find((x: any) => String(x.compOf || '') === String(r.id) && x.compMade); if (v) del('ven', v.id); }}
+        sortFields={['ctype']}
+        tableHide={['social', 'notes', 'pricing', 'cust']}
+        titleSuffix={(r) => (r.threat ? <span className="mu" style={{ fontWeight: 400 }} title={`${r.threat} threat`}> {THREAT_IC[r.threat]}</span> : null)}
+        ownView={{ label: 'By business / job', ic: '🏢', render: (rs, act) => <GroupedCards k="comp" rows={rs} none="Not linked to a business or job" groupOf={(x) => ([] as any[]).concat(x.biz ?? []).map(ownerName).filter(Boolean)} groupLabel={(g) => <>🏢 {g}</>} onOpen={act.edit} img={(x) => (x.logo ? <AttImg att={x.logo} alt="" className="logo" /> : <span className="logo-i">⚔️</span>)} /> }} />
     </>
   );
+  const tab = (biz?: string) => <ListOrAnalytics key={biz || 'all'} list={compList(biz)} analytics={compAnalytics(biz)} />;
+  if (!workTabs.length) return tab();
   return (
     <Tabbed
       label="Competitors"
-      main={
-        <>
-          <Hint>The businesses you compete with, for competitive analysis: what they offer and charge, how big and how strong they are, and how you compare. Link each to the business of yours it competes with. Only in 💼 Work (and All).</Hint>
-          <Crud k="comp" freeze editable pinnable editInName copyNames photoInTitle confirmDelete="competitor" addLabel="Add competitor"
-            defaults={{ side: 'Professional' }}
-            empty="No competitors yet: add one, e.g. the business your customers would pick if not yours."
-            tableHide={['social', 'strength', 'weak', 'edge', 'watch', 'notes', 'pricing', 'cust']}
-            titleSuffix={(r) => (r.threat ? <span className="mu" style={{ fontWeight: 400 }} title={`${r.threat} threat`}> {THREAT_IC[r.threat]}</span> : null)}
-            ownView={{ label: 'By business', ic: '🏢', render: (rs, act) => <GroupedCards k="comp" rows={rs} none="Not linked to a business" groupOf={(x) => ([] as any[]).concat(x.biz ?? []).map(bizName).filter(Boolean)} groupLabel={(g) => <>🏢 {g}</>} onOpen={act.edit} img={(x) => (x.logo ? <AttImg att={x.logo} alt="" className="logo" /> : <span className="logo-i">⚔️</span>)} /> }} />
-        </>
-      }
-      analytics={analytics}
+      main={tab()}
+      more={workTabs.map(({ id, label }) => [label, tab(id)] as [string, ReactNode])}
     />
   );
 }
@@ -4660,9 +4894,37 @@ export function Dreams() {
   );
 }
 
-export function Values() {
-  const { list } = useStore();
+function ValuesList({ kind }: { kind: 'val' | 'uval' }) {
+  const { list, patch } = useStore();
   const scope = useScope();
+  const other = kind === 'val' ? 'uval' : 'val';
+  const syncOpposite = (after: any, before?: any) => {
+    const beforeId = before?.opposite != null && String(before.opposite) !== '' ? String(before.opposite) : '';
+    const afterId = after?.opposite != null && String(after.opposite) !== '' ? String(after.opposite) : '';
+    if (beforeId === afterId && before) return;
+    const me = String(after.id);
+    if (beforeId && beforeId !== afterId) {
+      const prev = list(other).find((x: any) => String(x.id) === beforeId);
+      if (prev && String(prev.opposite ?? '') === me) patch(other, prev.id, { opposite: '' });
+    }
+    if (afterId) {
+      const next = list(other).find((x: any) => String(x.id) === afterId);
+      if (next && String(next.opposite ?? '') !== me) {
+        const displaced = next.opposite != null && String(next.opposite) !== '' ? String(next.opposite) : '';
+        if (displaced && displaced !== me) {
+          const old = list(kind).find((x: any) => String(x.id) === displaced);
+          if (old && String(old.opposite ?? '') === afterId) patch(kind, old.id, { opposite: '' });
+        }
+        patch(other, next.id, { opposite: me });
+      }
+    }
+  };
+  const clearOpposite = (row: any) => {
+    const linked = row?.opposite != null && String(row.opposite) !== '' ? String(row.opposite) : '';
+    if (!linked) return;
+    const otherRow = list(other).find((x: any) => String(x.id) === linked);
+    if (otherRow && String(otherRow.opposite ?? '') === String(row.id)) patch(other, otherRow.id, { opposite: '' });
+  };
   const owners: [string, string][] = [
     ...(scope === 'work' ? [] : [['', '👤 Personal'] as [string, string]]),
     ...(scope === 'life' ? [] : [
@@ -4674,25 +4936,60 @@ export function Values() {
   const [pick, setPick] = useState<string>('');
   const cur = tabs.find(([k]) => k === pick)?.[0] ?? tabs[0]?.[0] ?? '';
   const ownerOf = (r: any) => String(([] as any[]).concat(r.biz ?? [])[0] ?? '');
+  // A row related to Both is yours as well as its business's; older rows are placed by their business link alone.
+  const inTab = (r: any, tab: string) => (tab === '*'
+    ? owners.some(([o]) => o === ownerOf(r)) || r.share === 'Both'
+    : tab === '' ? !bizIds(r).length || r.share === 'Both' : inBiz(r, tab));
   const label = tabs.find(([k]) => k === cur)?.[1] || '';
+  const isVal = kind === 'val';
+  const noun = isVal ? 'value' : 'un-value';
+  const nounCap = isVal ? 'Value' : 'Un-value';
+  const emptyEg = isVal ? 'Honesty' : 'Dishonesty';
+  const hint = isVal
+    ? (cur === '*' ? 'Every set of values together: yours, and each business’s and job’s.'
+      : cur === '' ? 'What you stand for: what each value means to you, how it shows in what you do, and what it isn’t. Rank them to put the most important first.'
+      : `What ${label.replace(/^\S+ /, '')} stands for: what each value means, how it shows in the work, and what it isn’t.`)
+    : (cur === '*' ? 'Every set of un-values together: yours, and each business’s and job’s. Un-values are the opposite of your values — behaviours to avoid.'
+      : cur === '' ? 'Your un-values: the opposite of your values. Behaviours, traits, or habits you do NOT want — what they look like, and what to do instead.'
+      : `What ${label.replace(/^\S+ /, '')} avoids: the opposite of its values — behaviours and traits to not do, and what to do instead.`);
   return (
     <>
       {tabs.length > 1 ? (
-        <div className="sub" role="tablist" aria-label="Whose values">
-          {tabs.map(([k, l]) => <button key={k || 'me'} type="button" role="tab" aria-selected={k === cur} className={k === cur ? 'on' : ''} onClick={() => setPick(k)}>{l} ({k === '*' ? list('val').filter((r: any) => owners.some(([o]) => o === ownerOf(r))).length : list('val').filter((r: any) => ownerOf(r) === k).length})</button>)}
+        <div className="sub" role="tablist" aria-label={`Whose ${isVal ? 'values' : 'un-values'}`}>
+          {tabs.map(([k, l]) => <button key={k || 'me'} type="button" role="tab" aria-selected={k === cur} className={k === cur ? 'on' : ''} onClick={() => setPick(k)}>{l} ({list(kind).filter((r: any) => inTab(r, k)).length})</button>)}
         </div>
       ) : null}
-      <Hint>{cur === '*' ? 'Every set of values together: yours, and each business’s and job’s.' : cur === '' ? 'What you stand for: what each value means to you, how it shows in what you do, and what it isn’t. Rank them to put the most important first.' : `What ${label.replace(/^\S+ /, '')} stands for: what each value means, how it shows in the work, and what it isn’t.`}</Hint>
-      <Crud key={cur || 'me'} k="val" editable pinnable editInName copyNames photoInTitle reorderable confirmDelete="value" addLabel="Add value"
-        filter={(r) => (cur === '*' ? owners.some(([o]) => o === ownerOf(r)) : ownerOf(r) === cur)}
-        defaults={cur && cur !== '*' ? { biz: cur } : undefined}
+      <Hint>{hint}</Hint>
+      <Crud key={`${kind}-${cur || 'me'}`} k={kind} editable pinnable editInName copyNames photoInTitle reorderable confirmDelete={noun} addLabel={`Add ${noun}`}
+        filter={(r) => inTab(r, cur)}
+        defaults={cur === '' ? { share: 'Personal' } : cur && cur !== '*' ? { share: 'Work', biz: cur } : undefined}
+        onAdded={(row) => syncOpposite(row)}
+        onEdited={(before, row) => syncOpposite(row, before)}
+        onDeleted={(row) => clearOpposite(row)}
         titleSuffix={(r) => (r.icon ? <span aria-hidden="true"> {r.icon}</span> : null)}
-        // no 💎 before each name (only the emoji you gave it, after)
+        // no icon prefix before each name (only the emoji you gave it, after)
         titlePrefix={() => ''}
-        empty={cur === '*' ? 'No values yet.' : `No values yet for ${label.replace(/^\S+ /, '')}: add one, e.g. Honesty.`} />
+        empty={cur === '*' ? `No ${isVal ? 'values' : 'un-values'} yet.` : `No ${isVal ? 'values' : 'un-values'} yet for ${label.replace(/^\S+ /, '')}: add one, e.g. ${emptyEg}.`} />
     </>
   );
 }
+
+function ValuesHub({ initial }: { initial: 'val' | 'uval' }) {
+  const [tab, setTab] = useState<'val' | 'uval'>(initial);
+  useEffect(() => { setTab(initial); }, [initial]);
+  return (
+    <>
+      <div className="sub" role="tablist" aria-label="Values pages" style={{ marginBottom: 10 }}>
+        <button type="button" role="tab" aria-selected={tab === 'val'} className={tab === 'val' ? 'on' : ''} onClick={() => setTab('val')}>💎 Values</button>
+        <button type="button" role="tab" aria-selected={tab === 'uval'} className={tab === 'uval' ? 'on' : ''} onClick={() => setTab('uval')}>🚫 Un-values (opposite)</button>
+      </div>
+      {tab === 'val' ? <ValuesList kind="val" /> : <ValuesList kind="uval" />}
+    </>
+  );
+}
+
+export function Values() { return <ValuesHub initial="val" />; }
+export function Unvalues() { return <ValuesHub initial="uval" />; }
 
 /**
  * 🧑‍💼 Lists › Roles (designations): each role in your businesses and jobs, what it does and needs, and 👥 who holds it
@@ -4880,6 +5177,77 @@ export function BusinessNatures() {
 }
 
 export const ROLE_SEEN_KEY = 'roleSeen';
+/** 🪜 Level (stage) options for a role; the form allows more than one. */
+export const ROLE_LEVELS = ['Foundation', 'Mid', 'Large'];
+/** 🪜 Level (stage) sub-tabs within a business / job's Roles tab. */
+function RoleLevelTabs({ stages, count, render }: { stages: [string, string][]; count: (stage: string) => number; render: (stage: string) => ReactNode }) {
+  const [stage, setStage] = useState('');
+  return <>
+    <div className="sub" role="group" aria-label="Roles by level (stage)">
+      {stages.map(([value, label]) => (
+        <button key={value || 'all'} type="button" className={stage === value ? 'on' : ''} aria-pressed={stage === value} onClick={() => setStage(value)}>{label} ({count(value)})</button>
+      ))}
+    </div>
+    {render(stage)}
+  </>;
+}
+async function combinedRoleCover(rows: any[]) {
+  const picks = rows.filter((r) => r?.photo).slice(0, 2);
+  if (!picks.length) return null;
+  const load = async (att: any) => {
+    const src = att?.url || (att?.id ? (await attDB.get(att.id).catch(() => null))?.data : '');
+    if (!src) return null;
+    const read = (crossOrigin: string | null) => new Promise<HTMLImageElement | null>((ok) => {
+      const img = new Image();
+      if (crossOrigin) img.crossOrigin = crossOrigin;
+      img.decoding = 'async';
+      img.onload = () => ok(img.naturalWidth ? img : null);
+      img.onerror = () => ok(null);
+      img.src = src;
+      if (img.decode) img.decode().catch(() => {});
+    });
+    // data/blob URLs don't need CORS; remote URLs may need it for canvas export
+    const needsCors = /^https?:/i.test(src) && !src.startsWith(location.origin);
+    return (needsCors ? await read('anonymous') : await read(null)) || (needsCors ? await read(null) : null);
+  };
+  const imgs = (await Promise.all(picks.map((r) => load(r.photo)))).filter(Boolean) as HTMLImageElement[];
+  if (!imgs.length) return null;
+  if (imgs.length === 1) return await copyAtt(picks[0].photo, `role-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-photo`).catch(() => picks[0].photo);
+  const w = 800, h = 800, half = Math.floor(w / 2);
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return await copyAtt(picks[0].photo, `role-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-photo`).catch(() => picks[0].photo);
+  ctx.fillStyle = '#e8edf5';
+  ctx.fillRect(0, 0, w, h);
+  imgs.forEach((img, i) => {
+    const sx = i * half;
+    const sw = i === 0 ? half : (w - half);
+    const scale = Math.max(sw / img.naturalWidth, h / img.naturalHeight);
+    const dw = img.naturalWidth * scale;
+    const dh = img.naturalHeight * scale;
+    const dx = sx + (sw - dw) / 2;
+    const dy = (h - dh) / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(sx, 0, sw, h);
+    ctx.clip();
+    ctx.drawImage(img, dx, dy, dw, dh);
+    ctx.restore();
+  });
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.fillRect(half - 3, 0, 6, h);
+  try {
+    const data = canvas.toDataURL('image/jpeg', 0.84);
+    const id = `role-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-photo`;
+    await attDB.put({ id, name: 'grouped-role-cover.jpg', type: 'image/jpeg', data });
+    return { id, name: 'grouped-role-cover.jpg', type: 'image/jpeg' };
+  } catch {
+    // Canvas tainted by a non-CORS image: fall back to the first photo.
+    return await copyAtt(picks[0].photo, `role-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-photo`).catch(() => picks[0].photo);
+  }
+}
+
 export function Roles() {
   const { S, list, add, setKey, readOnly } = useStore();
   const key = (v: any) => String(v ?? '').trim().toLowerCase();
@@ -4910,25 +5278,65 @@ export function Roles() {
     ...list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && !b.noTab).map((b: any) => [String(b.id), `🏢 ${b.name || 'Business'}`] as [string, string]),
     ...list('wk').filter((j: any) => !j.end || j.end >= new Date().toISOString().slice(0, 10)).map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]),
   ];
-  const roleList = (id?: string, name?: string) => (
-    <StatusList key={id || 'all'} k="role" label="Roles" pinnable editInName copyNames onOpen={(r) => setOpenRole(r)} openInTable="Open this role’s page"
+  const [grouping, setGrouping] = useState<{ names: string[]; value: string; err: string; clear: () => void } | null>(null);
+  // 🪜 a role can have more than one level; a level tab shows every role with that stage (and 'none' those without)
+  const levelsOf = (r: any) => ([] as any[]).concat(r.level ?? []).map(String);
+  const inLevel = (r: any, stage: string) => !stage ? true : stage === 'none' ? !levelsOf(r).length : levelsOf(r).includes(stage);
+  const levelTabs: [string, string][] = [['', '🗂️ All levels'], ...ROLE_LEVELS.map((l) => [l, l] as [string, string]), ['none', '🚫 No level']];
+  const statusList = (id?: string, name?: string, stage = '') => (
+    <StatusList key={`${id || 'all'}-${stage || 'all'}`} k="role" label="Roles" pinnable editInName copyNames reorderable onOpen={(r) => setOpenRole(r)} openInTable="Open this role’s page"
       ownView={{ label: 'By group', ic: '🗂️', render: (rows) => (
         <GroupedCards k="role" rows={rows} none={ungrouped}
           groupOf={(r) => groupNames.get(key(r.roleGroup)) || ''}
           onOpen={setOpenRole} img={(r) => r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span aria-hidden="true">🧑‍💼</span>} />
       ) }}
-      only={id ? (r: any) => inBiz(r, id) : undefined}
+      bulkMore={(ticked, clear) => {
+        const names = ticked.map((r: any) => String(r.name || '').trim()).filter(Boolean);
+        if (names.length < 2) return null;
+        return <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setGrouping({ names, value: names.join(' + '), err: '', clear })}>🧩 Group selected ({names.length})</button>;
+      }}
+      only={(r: any) => (!id || inBiz(r, id)) && inLevel(r, stage)}
       statuses={['Need asap', 'Maybe', 'Not needed', 'have']}
       tabs={[['Need asap', '🚨 Need asap'], ['Maybe', '🤔 Maybe'], ['have', '✅ Have'], ['Not needed', '✅ Not needed']]}
       allFirst
-      addDefaults={id ? { biz: id } : undefined}
-      empty={id ? `No roles for ${name || 'this business or job'} yet.` : 'No roles yet: add one, e.g. Head chef or Sales executive.'}
+      addDefaults={{ ...(id ? { biz: id } : {}), ...(stage && stage !== 'none' ? { level: stage } : {}) }}
+      empty={stage && stage !== 'none' ? `No roles at ${stage} level for ${name || 'this business or job'} yet.` : stage === 'none' ? `No roles without a level for ${name || 'this business or job'} yet.` : id ? `No roles for ${name || 'this business or job'} yet.` : 'No roles yet: add one, e.g. Head chef or Sales executive.'}
       extra={[{ l: 'People', ic: '👥', after: 'name', cell: (r) => { const ps = holders(r); const n = +r.need || 0; return ps.length || n ? <span title={ps.map((c: any) => c.name).join(', ')}><b>{ps.length}</b>{n ? <span className="mu"> of {n}</span> : null}{ps.length ? <span className="mu"> · {ps.slice(0, 3).map((c: any) => c.name).join(', ')}{ps.length > 3 ? '…' : ''}</span> : null}{n > ps.length ? <span style={{ color: 'var(--rd)' }}> · {n - ps.length} to hire</span> : null}</span> : <span className="mu">—</span>; } }]} />
+  );
+  const roleList = (id?: string, name?: string) => !id ? statusList() : (
+    <RoleLevelTabs key={id} stages={levelTabs}
+      count={(stage) => list('role').filter((r: any) => inBiz(r, id) && inLevel(r, stage)).length}
+      render={(stage) => statusList(id, name, stage)} />
   );
   return (
     <>
-      <Hint>Each role in your businesses and jobs: what it does, the skills and salary, who it reports to and how many people it needs. 👥 People are the contacts with that designation (set on the contact); roles here are suggested there.</Hint>
+      <Hint>Each role in your businesses and jobs: what it does, the skills and salary, who it reports to and how many people it needs. 👥 People are the contacts with that designation (set on the contact); roles here are suggested there. Select roles with the checkboxes to group them into a new combined role.</Hint>
       {openRole ? <RolePage r={openRole} holders={holders} onClose={() => setOpenRole(null)} /> : null}
+      {grouping ? (
+        <Popup title="🧩 Group roles into a new role" onClose={() => setGrouping(null)}>
+          <p className="mu" style={{ marginTop: 0 }}>Create one new role (designation) from the selected roles.</p>
+          <p style={{ marginTop: 0 }}><b>Selected:</b> {grouping.names.join(', ')}</p>
+          <label>New role name<input value={grouping.value} onChange={(e) => setGrouping({ ...grouping, value: e.target.value, err: '' })} placeholder="e.g. Graphic designer + UI/UX designer" /></label>
+          {grouping.err ? <p role="alert" style={{ color: 'var(--rd)' }}>{grouping.err}</p> : null}
+          <div className="modal-act">
+            <button type="button" className="fclear" onClick={() => setGrouping(null)}>Cancel</button>
+            <button type="button" className="btn" onClick={async () => {
+              const name = grouping.value.trim();
+              if (!name) return setGrouping((g) => g ? { ...g, err: 'Enter a name for the new role.' } : g);
+              if (roles.some((r: any) => key(r.name) === key(name))) return setGrouping((g) => g ? { ...g, err: 'A role with this name already exists.' } : g);
+              const picked = grouping.names.map((n) => roles.find((r: any) => key(r.name) === key(n))).filter(Boolean);
+              let photo: any = null;
+              try { photo = await combinedRoleCover(picked); } catch {}
+              const now = Date.now(), at = new Date().toISOString();
+              add('role', { id: now, name, side: 'Professional', status: 'Need asap', created: at, notes: `Grouped from: ${grouping.names.join(', ')}`, ...(photo ? { photo } : {}) });
+              const seen = [...new Set([...(S[ROLE_SEEN_KEY] || []), ...roles.map((r: any) => key(r.name)), key(name)])];
+              setKey(ROLE_SEEN_KEY, seen);
+              grouping.clear();
+              setGrouping(null);
+            }}>Create role</button>
+          </div>
+        </Popup>
+      ) : null}
       <Tabbed label="Roles" main={roleList()} more={[
         ...work.map(([id, name]) => [name, roleList(id, name)] as [string, ReactNode]),
         ...(!readOnly ? [['📄 Notes templates', <NotesTemplates collection="role" templateCollection={ROLE_NOTE_TEMPLATES}

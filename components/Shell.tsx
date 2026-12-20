@@ -3,8 +3,6 @@ import { ComponentType, FormEvent, useDeferredValue, lazy, Suspense, useEffect, 
 import { DOC_LINKS, FONTS, NAV, onSide, Scope, THEMES } from '@/lib/config';
 import { INNER_TABS } from '@/lib/innerTabs';
 import { openingRoute, parseRoute, parseRouteScope, routePath } from '@/lib/slug';
-import { PhotoZoom } from './PhotoZoom';
-
 const TAB_LINKS: Record<string, string> = { 'health:log': 'physical-logger' };
 import { setScope, useScope } from '@/lib/scope';
 import { StoreCtx, useStore } from '@/lib/store';
@@ -18,54 +16,41 @@ import { Preloader } from './Preloader';
 import { findInList, PasswordInput } from './Crud';
 import { usePastePhotos } from './ui';
 
-import { CastButton } from './CastButton';
-import { MuscleWords } from './MuscleWords';
-
-import { WorkShareSync } from './WorkShare';
-import { VendorSidesSync } from './VendorSidesSync';
-import { TidyData } from './TidyData';
-import { LockScreen, lockNow } from './LockScreen';
-import { MeContactSync } from './MeContactSync';
 import { WORK_HIDDEN_TABS } from '@/lib/workshare';
 import { flippedTheme, themeNow } from '@/lib/dnd';
-import { AskClaude } from './AskClaude';
-import { JournalFab } from './JournalFab';
-import { MoodCheckIn } from './MoodCheckIn';
-import { Countdown } from './Countdown';
-import { TimerNudge } from './TimerNudge';
-import { SitReminder } from './SitReminder';
-import { WaterReminder } from './WaterReminder';
 import { PageCover } from './PageCover';
 import { Logo } from './Logo';
 import { InstallButton } from './InstallApp';
-import { AutoBackup } from './AutoBackup';
 import { printView } from '@/lib/print';
 import { setMapsKey } from '@/lib/geo';
 import { watchBrokenPhotos } from '@/lib/photoFallback';
-import { ExportMenu } from './ExportMenu';
-import { ShareView } from './ShareView';
 import { VaultGate } from './Vault';
-// Overview, Planner, Finance, Timer and Health import each other: they load up front (loading them on demand at the same
-// time can deadlock); the other pages load when first opened
-import { Banks, Budget, CashPage, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest, MoneyOut } from './pages/finance';
-import { ProductSalesForecast } from './ProductSalesForecast';
-import { Statements } from './pages/statements';
-import { Diet, Physical } from './pages/health';
-import { Calendar, Habits, Journal, ScheduleIdeal, ScheduleWeek } from './pages/planner';
-import { AppUsage, TimeTracker } from './pages/timer';
-import { Banner, Home, LifeLeftComing } from './pages/home';
-import { RenewalAlert } from './pages/today';
-import { RUN_KEY, stopTimer } from '@/lib/timerCore';
-import { useUsageTracker } from '@/lib/usage';
 
-import { NavCtx } from '@/lib/navigation';
-
-
-
-// Pages that load when first opened, to keep the start fast (Overview, Planner, Finance, Timer and Health depend on each other and load up front).
+// Non-critical UI: load on demand so the first page paints sooner.
+const PhotoZoom = lazy(() => import('./PhotoZoom').then((m) => ({ default: m.PhotoZoom })));
+const CastButton = lazy(() => import('./CastButton').then((m) => ({ default: m.CastButton })));
+const MuscleWords = lazy(() => import('./MuscleWords').then((m) => ({ default: m.MuscleWords })));
+const WorkShareSync = lazy(() => import('./WorkShare').then((m) => ({ default: m.WorkShareSync })));
+const VendorSidesSync = lazy(() => import('./VendorSidesSync').then((m) => ({ default: m.VendorSidesSync })));
+const TidyData = lazy(() => import('./TidyData').then((m) => ({ default: m.TidyData })));
+const LockScreen = lazy(() => import('./LockScreen').then((m) => ({ default: m.LockScreen })));
+const MeContactSync = lazy(() => import('./MeContactSync').then((m) => ({ default: m.MeContactSync })));
+const AskClaude = lazy(() => import('./AskClaude').then((m) => ({ default: m.AskClaude })));
+const JournalFab = lazy(() => import('./JournalFab').then((m) => ({ default: m.JournalFab })));
+const MoodCheckIn = lazy(() => import('./MoodCheckIn').then((m) => ({ default: m.MoodCheckIn })));
+const Countdown = lazy(() => import('./Countdown').then((m) => ({ default: m.Countdown })));
+const TimerNudge = lazy(() => import('./TimerNudge').then((m) => ({ default: m.TimerNudge })));
+const SitReminder = lazy(() => import('./SitReminder').then((m) => ({ default: m.SitReminder })));
+const WaterReminder = lazy(() => import('./WaterReminder').then((m) => ({ default: m.WaterReminder })));
+const AutoBackup = lazy(() => import('./AutoBackup').then((m) => ({ default: m.AutoBackup })));
+const ExportMenu = lazy(() => import('./ExportMenu').then((m) => ({ default: m.ExportMenu })));
+const ShareView = lazy(() => import('./ShareView').then((m) => ({ default: m.ShareView })));
+const ShellRuntime = lazy(() => import('./ShellRuntime').then((m) => ({ default: m.ShellRuntime })));
+const ScheduleStrip = lazy(() => import('./ShellRuntime').then((m) => ({ default: m.ScheduleStrip })));
+// Pages that can be heavy or are opened later: load on demand.
 const LOADERS: Record<string, () => Promise<any>> = {
   home: () => import('./pages/home'), finance: () => import('./pages/finance'), health: () => import('./pages/health'), planner: () => import('./pages/planner'), timer: () => import('./pages/timer'), statements: () => import('./pages/statements'),
-  runtime: () => import('./ShellRuntime'), today: () => import('./pages/today'),
+  today: () => import('./pages/today'), salesForecast: () => import('./ProductSalesForecast'),
   work: () => import('./pages/work'), lists: () => import('./pages/lists'), placeLogger: () => import('./pages/placeLogger'), goals: () => import('./pages/goals'), people: () => import('./pages/people'),
   photos: () => import('./pages/photos'), marketing: () => import('./pages/marketing'), notes: () => import('./pages/notes'), docs: () => import('./pages/docs'), settings: () => import('./pages/settings'),
 };
@@ -78,10 +63,20 @@ const onDemand = (mod: string, name: string) => lazy(() => LOADERS[mod]().then((
   throw err;
 }));
 const many = (mod: string, names: string[]) => Object.fromEntries(names.map((n) => [n, onDemand(mod, n)]));
-const ShellRuntime = lazy(() => import('./ShellRuntime').then((m) => ({ default: m.ShellRuntime })));
-const ScheduleStrip = lazy(() => import('./ShellRuntime').then((m) => ({ default: m.ScheduleStrip })));
+const { Home, Banner, LifeLeftComing } = many('home', ['Home', 'Banner', 'LifeLeftComing']);
+const { RenewalAlert } = many('today', ['RenewalAlert']);
+const { Banks, Budget, CashPage, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest, MoneyOut } = many('finance', ['Banks', 'Budget', 'CashPage', 'Savings', 'Categories', 'Debt', 'EarningGoal', 'Expenses', 'FinOverview', 'Income', 'Invest', 'MoneyOut']);
+const { ProductSalesForecast } = many('salesForecast', ['ProductSalesForecast']);
+const { Statements } = many('statements', ['Statements']);
+const { Diet, Physical } = many('health', ['Diet', 'Physical']);
+const { Calendar, Habits, Journal, ScheduleIdeal, ScheduleWeek } = many('planner', ['Calendar', 'Habits', 'Journal', 'ScheduleIdeal', 'ScheduleWeek']);
+const { AppUsage, TimeTracker } = many('timer', ['AppUsage', 'TimeTracker']);
+import { RUN_KEY, stopTimer } from '@/lib/timerCore';
+import { useUsageTracker } from '@/lib/usage';
+
+import { NavCtx } from '@/lib/navigation';
 const { Business, Freelance, Jobs, RelLeads, RelCustomers } = many('work', ['Business', 'Freelance', 'Jobs', 'RelLeads', 'RelCustomers']);
-const { Education, Bags, Dreams, Problems, Features, Books, LifeAreas, Quotes, Clothing, SkinCare, Courses, Videos, Documentaries, Podcasts, Blogs, WebSeries, Ideas, Decisions, ListsOverview, StudyOverview, Movies, Music, Words, Subjects, Passwords, Places, Skills, Software, Organization, Weaknesses, ActivityList, DatabaseList, ProductCategories, CustomTags , Competitors , Values , Roles , Moods, BusinessNatures } = many('lists', ['Dreams', 'Problems', 'Features', 'Education', 'Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'SkinCare', 'Courses', 'Videos', 'Documentaries', 'Podcasts', 'Blogs', 'WebSeries', 'Ideas', 'Decisions', 'ListsOverview', 'StudyOverview', 'Movies', 'Music', 'Words', 'Subjects', 'Passwords', 'Places', 'Skills', 'Software', 'Organization', 'Weaknesses', 'ActivityList', 'DatabaseList', 'ProductCategories', 'CustomTags', 'Competitors', 'Values', 'Roles', 'Moods', 'BusinessNatures']);
+const { Education, Bags, Dreams, Problems, Features, Books, LifeAreas, Quotes, Clothing, SkinCare, Courses, Videos, Documentaries, Podcasts, Blogs, WebSeries, Ideas, Decisions, ListsOverview, StudyOverview, Movies, Music, Words, Subjects, Passwords, Places, Skills, Software, Organization, Weaknesses, ActivityList, DatabaseList, ProductCategories, CustomTags , Competitors , Values , Unvalues , Roles , Moods, BusinessNatures } = many('lists', ['Dreams', 'Problems', 'Features', 'Education', 'Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'SkinCare', 'Courses', 'Videos', 'Documentaries', 'Podcasts', 'Blogs', 'WebSeries', 'Ideas', 'Decisions', 'ListsOverview', 'StudyOverview', 'Movies', 'Music', 'Words', 'Subjects', 'Passwords', 'Places', 'Skills', 'Software', 'Organization', 'Weaknesses', 'ActivityList', 'DatabaseList', 'ProductCategories', 'CustomTags', 'Competitors', 'Values', 'Unvalues', 'Roles', 'Moods', 'BusinessNatures']);
 const { Goals } = many('goals', ['Goals']);
 const { Marketing } = many('marketing', ['Marketing']);
 const { Contacts, PeopleLogger, Team, Designations, NotMet } = many('people', ['Contacts', 'PeopleLogger', 'Team', 'Designations', 'NotMet']);
@@ -102,7 +97,7 @@ export const PAGES: Record<string, ComponentType> = {
   // (All Contacts is gone: an old link opens My Contacts)
   'rel:all': Contacts, 'rel:contacts': Contacts, 'rel:peopleLog': PeopleLogger, 'rel:team': Team, 'rel:leads': RelLeads, 'rel:customers': RelCustomers, 'rel:designations': Designations, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
   'goals:x': Goals, 'todo:x': Goals, 'habits:x': Habits, 'cal:x': Calendar, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
-  'lists:ov': ListsOverview, 'lists:database': DatabaseList, 'lists:lifeLeft': LifeLeftComing, 'lists:weak': Weaknesses, 'lists:act': ActivityList, 'lists:activityAchievementLog': onDemand('lists', 'ActivityAchievementsLogger'), 'lists:tags': CustomTags, 'lists:prodcat': ProductCategories, 'lists:comp': Competitors, 'lists:feat': Features, 'lists:val': Values, 'lists:role': Roles, 'lists:bnat': BusinessNatures, 'lists:mood': Moods, 'lists:dream': Dreams, 'lists:prob': Problems, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:skin': SkinCare, 'study:bk': Books, 'study:mv': Movies, 'study:wser': WebSeries, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'places:x': Places, 'places:plog': onDemand('placeLogger', 'PlaceLogger'), 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:decision': Decisions, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Organization, 'org:x': Organization,
+  'lists:ov': ListsOverview, 'lists:database': DatabaseList, 'lists:lifeLeft': LifeLeftComing, 'lists:weak': Weaknesses, 'lists:act': ActivityList, 'lists:activityAchievementLog': onDemand('lists', 'ActivityAchievementsLogger'), 'lists:tags': CustomTags, 'lists:prodcat': ProductCategories, 'lists:comp': Competitors, 'lists:feat': Features, 'lists:val': Values, 'lists:uval': Unvalues, 'lists:role': Roles, 'lists:bnat': BusinessNatures, 'lists:mood': Moods, 'lists:dream': Dreams, 'lists:prob': Problems, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:skin': SkinCare, 'study:bk': Books, 'study:mv': Movies, 'study:wser': WebSeries, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'places:x': Places, 'places:plog': onDemand('placeLogger', 'PlaceLogger'), 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:decision': Decisions, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Organization, 'org:x': Organization,
   'notes:x': Notes,
   'photos:x': Photos, 'mkt:x': Marketing,
   'docs:x': gated(Docs),
@@ -241,7 +236,7 @@ export function TimeAndTimer({ onTimer }: { onTimer?: () => void }) {
           <button type="button" className="runchip-stop" title="Stop and save" aria-label={`Stop the timer on ${run.task || 'Timer'}`} onClick={() => stopTimer(run, add, setKey)}>⏹</button>
         </div>
       ) : null}
-      <button type="button" className="lock-btn" title="Privacy cover (L); tap to dismiss" aria-label="Privacy cover" onClick={lockNow}>🔒</button>
+      <button type="button" className="lock-btn" title="Privacy cover (L); tap to dismiss" aria-label="Privacy cover" onClick={() => window.dispatchEvent(new Event('lifemgr-lock'))}>🔒</button>
       <div className="clk" title={n.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}>
         <b>{n.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: is12h() })}</b>
         <small>{n.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</small>
@@ -628,10 +623,14 @@ function AppShell() {
   const item = NAV.find((n) => n.k === route.tab) || NAV[0];
   useUsageTracker(item.t);
   const pageBody = useRef<HTMLDivElement>(null);
-  // once settled, fetch the on-demand pages too: opening them is instant, and they're cached for offline use
+  // once settled, warm page bundles in the background (staggered to avoid loading mutually-importing chunks all at once)
   useEffect(() => {
-    const t = setTimeout(() => Object.values(LOADERS).forEach((load) => load().catch(() => {})), 3000);
-    return () => clearTimeout(t);
+    const ids: ReturnType<typeof setTimeout>[] = [];
+    const keys = Object.keys(LOADERS);
+    const run = () => { keys.forEach((k, i) => { ids.push(setTimeout(() => { LOADERS[k]().catch(() => {}); }, i * 350)); }); };
+    const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, opts?: { timeout?: number }) => void);
+    const t = setTimeout(() => { if (typeof ric === 'function') ric(run, { timeout: 4000 }); else run(); }, 2500);
+    return () => { clearTimeout(t); ids.forEach(clearTimeout); };
   }, []);
   const sub = item.subs.find((s) => s.k === route.sub) || item.subs[0];
   // the browser tab says which page: "Expenses | Life Manager" (a page on its own by its own name)
@@ -678,24 +677,26 @@ function AppShell() {
 
   return (
     <NavCtx.Provider value={go}>
-      {readOnly ? null : <>
-        <Suspense fallback={null}><ShellRuntime go={go} locked={locked} /></Suspense>
-        <AutoBackup />
-        <MuscleWords />
-        {S.prof?.tools?.ask === false ? null : <AskClaude go={go} />}
-        {locked || scope === 'work' ? null : <JournalFab go={go} here={route.tab === 'jr'} />}
-        <MoodCheckIn />
-        <Countdown />
-        <TimerNudge go={go} />
-        <SitReminder />
-        {scope === 'work' ? null : <WaterReminder />}
-        <LockScreen />
-        <WorkShareSync />
-        <VendorSidesSync />
-        <TidyData />
-        <MeContactSync />
-      </>}
-      <PhotoZoom />
+      {readOnly ? null : (
+        <Suspense fallback={null}>
+          <ShellRuntime go={go} locked={locked} />
+          <AutoBackup />
+          <MuscleWords />
+          {S.prof?.tools?.ask === false ? null : <AskClaude go={go} />}
+          {locked || scope === 'work' ? null : <JournalFab go={go} here={route.tab === 'jr'} />}
+          <MoodCheckIn />
+          <Countdown />
+          <TimerNudge go={go} />
+          <SitReminder />
+          {scope === 'work' ? null : <WaterReminder />}
+          <LockScreen />
+          <WorkShareSync />
+          <VendorSidesSync />
+          <TidyData />
+          <MeContactSync />
+        </Suspense>
+      )}
+      <Suspense fallback={null}><PhotoZoom /></Suspense>
       <ModalFocus />
       <a href="#main-content" className="skip-link">Skip to content</a>
       <header className="mbar">
@@ -782,9 +783,12 @@ function AppShell() {
           {readOnly || locked ? null : <UndoButton />}
           <ChecklistClicks />
           <button type="button" className="fclear" title="Print this page as it's set up now: its tab, view, filters and sort" onClick={() => { if (pageBody.current) printView(pageBody.current, `${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`); }}>🖨️ Print</button>
-          {readOnly || locked ? null : <ShareView root={pageBody} page={pageKey} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />}
-          {S.prof?.tools?.cast === false ? null : <CastButton />}
-          <ExportMenu root={pageBody} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />
+          {/* These are lazy: without their own boundary a slow chunk would suspend the whole shell (including the page). */}
+          <Suspense fallback={null}>
+            {readOnly || locked ? null : <ShareView root={pageBody} page={pageKey} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />}
+            {S.prof?.tools?.cast === false ? null : <CastButton />}
+            <ExportMenu root={pageBody} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />
+          </Suspense>
           {/* the sidebar's search, one tap away on a phone too */}
           <button type="button" className="fclear hd-search" title="Search everything (Ctrl/⌘ K)" onClick={() => { setDrawer(true); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })), 0); }}>🔎 Search</button>
         </div>

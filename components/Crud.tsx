@@ -4,7 +4,7 @@ import { DEFAULT_PHOTO } from '@/lib/photoFallback';
 import { createPortal } from 'react-dom';
 import { scheduleTimerMatches, stopTimer, RUN_KEY } from '@/lib/timerCore';
 import { scheduleDayMinute } from '@/lib/shiftSchedule';
-import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ACTIVITY_USING, ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, jobLabel, inScope, LEARNING_RESOURCES, monthlyLabel, placeTitle, PRODCAT_KEY, type RefCreateTarget, timeOfDay, workDefaults, workOptionLogo } from '@/lib/config';
 import { shortUrl, splitLinks } from '@/lib/links';
 import { goalToTodo, todoToGoal } from '@/lib/convertTask';
@@ -2723,7 +2723,7 @@ const NOUNS: Record<string, string> = {
 };
 
 // lists that open in the List view until another view is picked
-const LIST_FIRST = ['word', 'sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn', 'todo', 'idea', 'plog', 'activityAchievementLog'];
+const LIST_FIRST = ['sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn', 'todo', 'idea', 'plog', 'activityAchievementLog'];
 // 🦉 the night-owl ideal schedule looks and is set up as the early-morning one: its view, ℹ️ info and sort are the same
 const PREFS_OF: Record<string, string> = { scho: 'schi', scha: 'schi', schs: 'schi', schos: 'schi', schsn: 'schi' };
 // 📱 on a phone / in the app these open as a ¶ List rather than ▦ Gallery (e.g. ⏱️ time entries)
@@ -2732,9 +2732,10 @@ const MOBILE_LIST_FIRST = ['tt', 'plog', 'activityAchievementLog'];
 // lists whose gallery starts with ℹ️ Info off (just photo and name) until you switch it
 const NOINFO_FIRST = ['val'];
 const EMPTY_FILTERS: Record<string, string> = {};
+const NO_ROWS: any[] = [];
 // Reset earlier view preferences once when a list changes its default.
-const VIEW_RESET: Record<string, string> = { feat: 'gallery-1', prob: 'gallery-1', plog: 'list-1', activityAchievementLog: 'list-1' };
-const GALLERY_FIRST = ['goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'wser', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val', 'bank', 'feat', 'prob'];
+const VIEW_RESET: Record<string, string> = { feat: 'gallery-1', prob: 'gallery-1', plog: 'list-1', activityAchievementLog: 'list-1', word: 'gallery-1' };
+const GALLERY_FIRST = ['word', 'goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'wser', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val', 'bank', 'feat', 'prob'];
 
 /* ---------- Sorting ---------- */
 
@@ -2861,6 +2862,7 @@ export function Crud({
   childIcon,
   tableHide,
   filterPreferenceKey,
+  prefsKey,
   sections,
   tableHideExtras,
   tableOrder,
@@ -2872,7 +2874,7 @@ export function Crud({
   delAs,
   fieldPatch,
   asOf,
-  additionalRows = [],
+  additionalRows = NO_ROWS,
 }: {
   k: string;
   /** Linked rows included in filters, sorting and exports; edited at their source. */
@@ -2983,6 +2985,8 @@ export function Crud({
   /** columns left out of the table view only (still in the form, filters, list and gallery) */
   tableHide?: string[];
   filterPreferenceKey?: string;
+  /** remember this list's view / columns / filters apart from other pages using the same collection (e.g. Places › 🏙️ City) */
+  prefsKey?: string;
   /** 🗂️ the form's boxes here, instead of the list's own `sections` (e.g. Places › 🏟️ Sports) */
   sections?: [string, string[]][];
   tableHideExtras?: string[];
@@ -3188,14 +3192,17 @@ export function Crud({
   controller?.({ edit: startEdit, remove: (r: any) => setPendingDel(r), add: (defs?: Record<string, string>) => openAdd(defs), duplicate: (r: any) => setPendingDup(nowRow(r)) });
   // 🗂️ All · 👤 Personal · 💼 Work (the switch at the top) leaves out the other side's rows
   const scope = useScope();
-  const bothSides = [...list(k), ...additionalRows].filter(filter || (() => true));
+  // `filter` is usually a fresh arrow from the page: keep the wrapper stable while this list's own state changes,
+  // but derive the list again when the page hands us a new filter (e.g. another tab or distance setting).
+  const filterNow = useCallback((r: any) => !filter || filter(r), [filter]);
+  const bothSides = useMemo(() => [...list(k), ...additionalRows].filter(filterNow), [list, k, additionalRows, filterNow]);
   // anySide: every row its filter keeps, whatever the Personal / Work switch (e.g. Marketing's words)
-  const base = bothSides.filter((r: any) => anySide || inScope(c, r, scope)).map((r: any) => (asOf ? asOf.view(r) : r));
+  const base = useMemo(() => bothSides.filter((r: any) => anySide || inScope(c, r, scope)).map((r: any) => (asOf ? asOf.view(r) : r)), [bothSides, anySide, c, scope, asOf]);
   // how many rows the switch is hiding (e.g. 3 words in 💼 Work, 61,000 more in 👤 Personal), so a short list isn't a mystery
   const otherSide = scope === 'all' || scopeLocked() ? 0 : bothSides.length - base.length;
   const nowRow = (r: any) => (asOf ? list(k).find((x: any) => x.id === r.id) || r : r);
   // table or gallery, remembered per list in this browser; lists with their own cards start as a gallery
-  const pk = PREFS_OF[k] || k;
+  const pk = prefsKey || PREFS_OF[k] || k;
   const viewKey = `lifemgr-view-${pk}`;
   // `only`: this list is always shown its own way, whatever view was last picked
   // own views are 'own', 'own1', 'own2'… in the order given
@@ -3616,6 +3623,10 @@ export function Crud({
     const cmp = typeof x === 'number' && typeof y === 'number' ? x - y : textOrder.compare(String(x), String(y));
     return (c.asc ? cmp : -cmp) || b.id - a.id;
   };
+  // the comparator changes with the sort controls; the wrapper stays stable so the sorted list is cached between re-renders
+  const cmpRef = useRef(cmpRows);
+  cmpRef.current = cmpRows;
+  const cmp = useCallback((a: any, b: any) => cmpRef.current(a, b), []);
   // 📌 pin / unpin a row: it stays at the top of the list
   const pinBtn = (r: any) => (pinnable && !readOnly ? <button type="button" className={'x pin-btn' + (isPinned(r) ? ' on' : '')} title={isPinned(r) ? 'Unpin (back to its usual place)' : 'Pin to top'} aria-label={`${isPinned(r) ? 'Unpin' : 'Pin'} ${nameOf(r) || 'row'}`} aria-pressed={isPinned(r)} onClick={() => patch(k, r.id, pinPatch(r))}>📌</button> : null);
   // 🔎 the search and filters, for counts outside the list (e.g. 🗂️ All words (n))
@@ -3625,12 +3636,16 @@ export function Crud({
     onNarrow(filterCount(flt) ? (rs: any[]) => applyFilters(c.f, rs, flt, list, !!c.done, nameF) : null);
   }, [narrowSig]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => onNarrow?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const sortedRows = applyFilters(c.f, base, flt, list, !!c.done, nameF).sort((a, b) => (pinnable ? (isPinned(b) ? 1 : 0) - (isPinned(a) ? 1 : 0) : 0) || cmpRows(a, b));
+  // Big lists (e.g. tens of thousands of words) must not be filtered and sorted again on every unrelated re-render.
+  // The comparator reads current values through a ref; this signature says when the sort itself actually changed.
+  const sortSig = JSON.stringify([k, sortBy, c.sort, c.asc, !!pinnable, !!dayReorder, dayBreak, timeOrder?.field, timeOrder?.start, !!reorderable, orderField, moneyF?.n, customSorts?.map(([key]) => key)]);
+  const sortedRows = useMemo(() => applyFilters(c.f, base, flt, list, !!c.done, nameF).sort((a, b) => (pinnable ? (isPinned(b) ? 1 : 0) - (isPinned(a) ? 1 : 0) : 0) || cmp(a, b)),
+    [base, c, flt, list, nameF, sortSig, cmp, pinnable]);
   // parent → children tree (each level in the current sort order); a child whose parent is filtered out shows at the top level
-  const depth = new Map<any, number>();
-  const rows = (() => {
-    if (!parentField) return sortedRows;
-    const shown = new Set(sortedRows.map((r: any) => String(r.id)));
+  const { rows, depth } = useMemo(() => {
+    const depth = new Map<any, number>();
+    if (!parentField) return { rows: sortedRows, depth };
+    const shown = new Set(sortedRows.map((r) => String(r.id)));
     const kids = new Map<string, any[]>();
     const tops: any[] = [];
     sortedRows.forEach((r: any) => {
@@ -3645,16 +3660,16 @@ export function Crud({
     };
     tops.forEach((r) => walk(r, 0));
     sortedRows.forEach((r: any) => { if (!seen.has(String(r.id))) walk(r, 0); });
-    return out;
-  })();
+    return { rows: out, depth };
+  }, [sortedRows, parentField]);
   // filters, ticks and export still work on every row; only the drawing is in pages
   const pageSize = k === 'word' ? 50 : PAGE_ROWS;
   const [drawn, setDrawn] = useState(pageSize);
   const ind = (r: any) => depth.get(r.id) || 0;
-  const canCollapseChildren = !!collapsibleChildren && rows.some((r) => ind(r) > 0);
+  const canCollapseChildren = useMemo(() => !!collapsibleChildren && rows.some((r) => ind(r) > 0), [collapsibleChildren, rows, depth]);
   const [childrenCollapsed, setChildrenCollapsed] = useState(false);
-  const visibleRows = canCollapseChildren && childrenCollapsed ? rows.filter((r) => ind(r) === 0) : rows;
-  const paged = visibleRows.length > (k === 'word' ? pageSize : PAGE_FROM) ? visibleRows.slice(0, drawn) : visibleRows;
+  const visibleRows = useMemo(() => canCollapseChildren && childrenCollapsed ? rows.filter((r) => ind(r) === 0) : rows, [canCollapseChildren, childrenCollapsed, rows, depth]);
+  const paged = useMemo(() => visibleRows.length > (k === 'word' ? pageSize : PAGE_FROM) ? visibleRows.slice(0, drawn) : visibleRows, [visibleRows, drawn, k, pageSize]);
   // with childIcon (e.g. a budget's 🎨 Variation): the button says so plainly, and a child of a child goes under the first one
   const addChild = (r: any) => {
     setErr('');

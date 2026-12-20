@@ -2,7 +2,7 @@
 import { createElement as h, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { NAV } from '@/lib/config';
+import { C, NAV } from '@/lib/config';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let scope = 'all';
@@ -16,6 +16,20 @@ const data: Record<string, any[]> = {
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => scope }));
+
+it('💎🚫 Values and Un-values ask Related to, then business or job for Work / Both', () => {
+  for (const k of ['val', 'uval']) {
+    const fields = C[k].f;
+    expect(fields.slice(1, 3).map((field) => field.n)).toEqual(['share', 'biz']);
+    expect(fields[1]).toMatchObject({ l: 'Related to', ic: '👥', o: ['Personal', 'Work', 'Both'] });
+    expect(fields[2]).toMatchObject({ l: 'Which business or job ?', ic: '🏢', many: true, showWhen: ['share', ['Work', 'Both']] });
+    const fd = new FormData();
+    fd.append('share', 'Work');
+    expect(fields[2].needWhen?.(fd)).toBe(true);
+    fd.set('share', 'Personal');
+    expect(fields[2].needWhen?.(fd)).toBe(false);
+  }
+});
 
 it('💎 Lists › Values: a tab for Personal, each business and each job (and All)', async () => {
   expect(NAV.find((n) => n.k === 'lists')!.subs.some((s) => s.k === 'val')).toBe(true);

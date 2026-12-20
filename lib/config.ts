@@ -1845,17 +1845,35 @@ export const C: Record<string, Collection> = {
   // personal, or which job or business; then its area: a life area, a business area, or both
   // 💎 Lists › Values: what you (or a business / job) stand for, each with what it means and how it shows day to day
   val: { f: [f('name', 'Value', '', 'text', { ph: 'e.g. Honesty, Customer first, Ownership' }),
+    f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
+    { ...BIZ_F, l: 'Which business or job ?', many: true, none: '— Select…', showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
     f('icon', 'Icon', '😀', 'text', { opt: true, noCol: true, ph: 'An emoji, e.g. 🤝' }),
-    { ...BIZ_F, l: 'Whose value', none: '👤 Personal (mine)', noCol: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
     f('meaning', 'What it means', '💭', 'text', { para: true, opt: true, ph: 'In one or two lines' }),
     f('does', 'How it shows (we do)', '✅', 'text', { para: true, opt: true, ph: 'Behaviours, e.g. we say no early and clearly' }),
     f('donts', 'What it isn’t (we don’t)', '🚫', 'text', { para: true, opt: true, ph: 'e.g. we don’t hide bad news' }),
     f('why', 'Why it matters', '🎯', 'text', { para: true, opt: true }),
     f('story', 'An example / story', '📖', 'text', { para: true, opt: true, noCol: true }),
     f('rank', 'Rank', '🏆', 'number', { opt: true, ph: '1 = most important' }),
+    f('opposite', 'Opposite (un-value)', '↔️', 'ref', { ref: 'uval', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, filter: true }),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'rank', asc: true, unique: 'name', uniqueIn: 'biz',
-    sections: [['📝 Main', ['name', 'photo', 'biz', 'meaning']], ['🗂️ Others', ['icon', 'does', 'donts', 'why', 'story', 'rank', 'tags', 'notes']]] },
+    sections: [['📝 Main', ['name', 'photo', 'share', 'biz', 'meaning', 'opposite']], ['🗂️ Others', ['icon', 'does', 'donts', 'why', 'story', 'rank', 'tags', 'notes']]] },
+
+  // 🚫 Lists › Un-values: the opposite of your values - behaviours/traits to avoid (personal, business, or job)
+  uval: { f: [f('name', 'Un-value', '', 'text', { ph: 'e.g. Dishonesty, Blame, Shortcuts' }),
+    f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
+    { ...BIZ_F, l: 'Which business or job ?', many: true, none: '— Select…', showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
+    f('icon', 'Icon', '😀', 'text', { opt: true, noCol: true, ph: 'An emoji, e.g. 🚫' }),
+    f('meaning', 'What it means', '💭', 'text', { para: true, opt: true, ph: 'In one or two lines' }),
+    f('does', 'How it shows (we do NOT want)', '🚫', 'text', { para: true, opt: true, ph: 'Behaviours to avoid, e.g. hiding bad news' }),
+    f('instead', 'What to do instead', '✅', 'text', { para: true, opt: true, ph: 'The better behaviour / opposite value' }),
+    f('why', 'Why it hurts', '⚠️', 'text', { para: true, opt: true }),
+    f('story', 'An example / story', '📖', 'text', { para: true, opt: true, noCol: true }),
+    f('rank', 'Rank', '🏆', 'number', { opt: true, ph: '1 = most important to avoid' }),
+    f('opposite', 'Opposite (value)', '↔️', 'ref', { ref: 'val', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, filter: true }),
+    f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+    f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'rank', asc: true, unique: 'name', uniqueIn: 'biz',
+    sections: [['📝 Main', ['name', 'photo', 'share', 'biz', 'meaning', 'opposite']], ['🗂️ Others', ['icon', 'does', 'instead', 'why', 'story', 'rank', 'tags', 'notes']]] },
   // 🎯 Marketing › Campaigns (Work mode): what you run to get customers, what it cost and what it brought in
   camp: { f: [f('name', 'Campaign', '🎯', 'text', { ph: 'e.g. Diwali offer, Launch week' }),
     { ...BIZ_F, l: 'For which business or job', noCol: false, filter: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
@@ -1882,7 +1900,7 @@ export const C: Record<string, Collection> = {
     // 🏢 which business or job is optional, and shared across modes
     { ...BIZ_F, l: 'In which business or job', many: true, opt: true, noCol: false, filter: true, showWhen: undefined, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
     { ...WCAT_F, l: 'Department (business area)', showWhen: undefined },
-    f('level', 'Level', '🪜', 'select', { o: ['Intern', 'Entry', 'Mid', 'Senior', 'Lead / manager', 'Head / director', 'Founder / owner'], ranked: true, none: '—', opt: true, filter: true }),
+    f('level', 'Level (stage)', '🪜', 'multi', { o: ['Foundation', 'Mid', 'Large'], opt: true, filter: true }),
     f('reportsTo', 'Reports to', '⬆️', 'ref', { ref: 'role', rl: (r) => r.name, none: '—', opt: true, search: true }),
     f('need', 'People needed', '👥', 'number', { opt: true, ph: 'e.g. 2' }),
     // 🕘 / 🕔 / 🔁 when the role is active (same as + Add habit)
@@ -2027,8 +2045,7 @@ export const C: Record<string, Collection> = {
     f('plc', 'Where', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, search: true }),
     f('notes', 'Notes', '🗒️')], sort: 'date', asc: false,
     sections: [['🌊 The urge', ['date', 'time', 'what', 'strength', 'outcome']], ['🔍 Why', ['why', 'mood', 'plc']], ['🗂️ Other', ['notes']]] },
-  // ⚔️ Lists › Competitors (Work mode): the businesses you compete with, what they offer and charge, how strong they are,
-  // and how you compare (strengths, weaknesses, your edge), for competitive analysis
+  // ⚔️ Lists › Competitors (Work mode): the businesses you compete with, what they offer and charge, for competitive analysis
   // ✨ Lists › Features (work): the features of your products / businesses, from idea to release
   feat: { f: [f('title', 'Feature', '✨', 'text', { wide: true, ph: 'e.g. Dark mode, Export to Excel, UPI payments' }),
     // 📝 what the feature is and how it works
@@ -2057,7 +2074,7 @@ export const C: Record<string, Collection> = {
     ] },
   comp: { f: [f('name', 'Competitor', '⚔️', 'text', { ph: 'e.g. Zomato, a rival studio down the road' }),
     f('logo', 'Logo', '🖼️', 'file', { img: true, opt: true }),
-    f('biz', 'Competes with', '🏢', 'ref', { ref: 'biz', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true }),
+    f('biz', 'Competes with (business / job)', '🏢', 'ref', { ref: 'biz', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) }),
     f('source', 'Source', '🔗', 'text', { hide: true, noCol: true, noShow: true }),
     f('ctype', 'Type', '🎯', 'select', { o: ['Direct', 'Indirect', 'Substitute', 'Potential / new entrant'], none: '—', opt: true, filter: true }),
     f('threat', 'Threat level', '🚨', 'select', { o: ['High', 'Medium', 'Low'], ranked: true, none: '—', opt: true, filter: true }),
@@ -2074,20 +2091,14 @@ export const C: Record<string, Collection> = {
     f('pricing', 'Pricing', '💲', 'text', { opt: true, ph: 'e.g. ₹499 a month, 10% commission' }),
     f('cust', 'Target customers', '🧑‍🤝‍🧑', 'text', { opt: true, ph: 'Who they sell to' }),
     f('chan', 'Sales channels', '🛒', 'multi', { o: ['Online / website', 'App', 'Marketplace', 'Retail store', 'Direct sales', 'Partners / resellers', 'Social media'], opt: true, filter: true }),
-    f('rating', 'Customer rating', '⭐', 'select', { o: ['5 ★', '4 ★', '3 ★', '2 ★', '1 ★'], ranked: true, none: '—', opt: true, filter: true }),
-    f('strength', 'Their strengths', '💪', 'text', { para: true, opt: true, ph: 'What they do better' }),
-    f('weak', 'Their weaknesses', '🩹', 'text', { para: true, opt: true, ph: 'Where they fall short' }),
-    f('edge', 'Our edge over them', '🏆', 'text', { para: true, opt: true, ph: 'Why customers should pick you' }),
-    f('watch', 'What to watch / do', '👀', 'text', { para: true, opt: true, ph: 'Their moves to track, and your response' }),
     f('seen', 'Last reviewed', '🔍', 'date', { blank: true, opt: true }),
     f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }),
     // always work: shown in 💼 Work (and All), never in 👤 Personal
     f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }),
     f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name',
     sections: [
-      ['📝 Main', ['name', 'logo', 'biz', 'ctype', 'threat', 'web', 'social', 'city', 'founded', 'size']],
-      ['📈 Market & offer', ['offer', 'price', 'pricing', 'cust', 'chan', 'mshare', 'rev', 'funding', 'rating']],
-      ['⚖️ How we compare', ['strength', 'weak', 'edge', 'watch', 'seen']],
+      ['📝 Main', ['name', 'logo', 'biz', 'ctype', 'threat', 'web', 'social', 'city', 'founded', 'size', 'seen']],
+      ['📈 Market & offer', ['offer', 'price', 'pricing', 'cust', 'chan', 'mshare', 'rev', 'funding']],
       ['🗂️ Other', ['__pics', 'tags', 'notes']],
     ] },
   idea: { f: [
@@ -2280,7 +2291,7 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Logger', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Time Logger' }], hrAfter: true }, // (📱 App usage is a tab inside it)
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'database', t: 'Database list' }, { k: 'lifeLeft', t: 'Life left & coming' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'decision', t: 'Decisions' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'activityAchievementLog', t: 'Activity , Failures & Achievements Logger' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'dream', t: 'Sleep dream log', hideIn: 'work' }, { k: 'prob', t: 'Problems' }, { k: 'tags', t: 'Custom tags' }, { k: PRODCAT_KEY, t: 'Product Categories' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'feat', t: 'Features', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
+    { k: 'ov', t: 'Overview' }, { k: 'database', t: 'Database list' }, { k: 'lifeLeft', t: 'Life left & coming' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'uval', t: 'Un-values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'decision', t: 'Decisions' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'activityAchievementLog', t: 'Activity , Failures & Achievements Logger' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'dream', t: 'Sleep dream log', hideIn: 'work' }, { k: 'prob', t: 'Problems' }, { k: 'tags', t: 'Custom tags' }, { k: PRODCAT_KEY, t: 'Product Categories' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'feat', t: 'Features', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
     { k: 'skin', t: 'Skin care', g: 'Belongings', hideIn: 'work' }, { k: 'cloth', t: 'Grooming', g: 'Belongings', hideIn: 'work' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings', hideIn: 'work' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   // 📍 Places (was Lists › Places) and, at work, 🏢 Organization (also in Lists) have their own place under Archive

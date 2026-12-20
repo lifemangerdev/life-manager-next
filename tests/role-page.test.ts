@@ -7,7 +7,7 @@ import { C, NAV } from '@/lib/config';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const data: Record<string, any[]> = {
   biz: [{ id: 7, name: 'Owala Kitchen' }],
-  role: [{ id: 1, name: 'Head chef', share: 'Work', biz: ['7'], level: 'Senior', need: 2, does: 'Runs the kitchen', activities: ['Open the kitchen'], skills: ['inventory', 'Tandoor'], salMin: 20000, salMax: 45000 }],
+  role: [{ id: 1, name: 'Head chef', share: 'Work', biz: ['7'], level: ['Foundation'], need: 2, does: 'Runs the kitchen', activities: ['Open the kitchen'], skills: ['inventory', 'Tandoor'], salMin: 20000, salMax: 45000 }],
   con: [{ id: 10, name: 'Raju', desig: ['Head chef'], side: 'Professional', phone: '9876543210', cc: '+91' },
     { id: 11, name: 'Asha', desig: ['Cashier'] }, { id: 12, name: 'Sam', desig: ['Head chef'], phone: '+44 7700 900123' }],
   sch: [{ id: 20, title: 'Open the kitchen' }],
@@ -23,6 +23,7 @@ it('🧑‍💼 a role has a cover photo and optional business or job, and shows
   expect(C.role.f.find((f) => f.n === 'biz')).toMatchObject({ many: true, opt: true, showWhen: undefined });
   expect(C.role.sections![0][1].slice(0, 3)).toEqual(['name', 'photo', 'biz']);
   expect(C.role.f.find((f) => f.n === 'photo')).toMatchObject({ t: 'file', img: true }); // 🖼️ cover photo
+  expect(C.role.f.find((f) => f.n === 'level')).toMatchObject({ l: 'Level (stage)', t: 'multi', o: ['Foundation', 'Mid', 'Large'], opt: true });
   expect(NAV.find((n) => n.k === 'lists')!.subs.find((s) => s.k === 'role')!.hideIn).toBeUndefined();
 });
 
@@ -75,6 +76,49 @@ it('saves the selected business, activity and skill when adding a role from a bu
   } finally {
     await act(async () => root.unmount());
     el.remove();
+    history.replaceState(null, '', '/');
+  }
+});
+
+it('🪜 each business / job tab has level (stage) sub-tabs, and a role with two stages shows in both', async () => {
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as any;
+  localStorage.setItem('lifemgr-view-role', 'table');
+  const previous = data.role;
+  data.role = [
+    { id: 1, name: 'Head chef', biz: ['7'], level: ['Foundation'] },
+    { id: 2, name: 'Sous chef', biz: ['7'], level: ['Mid', 'Large'] },
+    { id: 3, name: 'Cashier', biz: ['7'] },
+    { id: 4, name: 'Other biz role', biz: ['8'], level: ['Foundation'] },
+  ];
+  const { Roles } = await import('@/components/pages/lists');
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  const sub = () => el.querySelector<HTMLElement>('[aria-label="Roles by level (stage)"]')!;
+  const subButton = (label: string) => [...sub().querySelectorAll('button')].find((b) => b.textContent === label)!;
+  try {
+    await act(async () => root.render(h(Roles)));
+    expect(sub()).toBeNull(); // the main (all businesses) tab has no level sub-tabs
+    const business = [...el.querySelectorAll('button')].find((button) => button.textContent === '🏢 Owala Kitchen')!;
+    await act(async () => business.click());
+    expect([...sub().querySelectorAll('button')].map((b) => b.textContent)).toEqual(['🗂️ All levels (3)', 'Foundation (1)', 'Mid (1)', 'Large (1)', '🚫 No level (1)']);
+    expect(el.textContent).toContain('Head chef');
+    expect(el.textContent).not.toContain('Other biz role');
+    await act(async () => subButton('Mid (1)').click());
+    expect(el.textContent).toContain('Sous chef');
+    expect(el.textContent).not.toContain('Head chef');
+    expect(el.textContent).not.toContain('Cashier');
+    await act(async () => subButton('Foundation (1)').click());
+    expect(el.textContent).toContain('Head chef');
+    expect(el.textContent).not.toContain('Sous chef');
+    await act(async () => subButton('🚫 No level (1)').click());
+    expect(el.textContent).toContain('Cashier');
+    expect(el.textContent).not.toContain('Head chef');
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    data.role = previous;
+    localStorage.removeItem('lifemgr-view-role');
     history.replaceState(null, '', '/');
   }
 });

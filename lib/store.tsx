@@ -340,6 +340,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const pre = await readSnapshot(id).catch(() => null);
       if (!account.current()) return;
       const mine = pre && !pre.S?.vault && Array.isArray(pre.bases) ? new Map<string, { value: any; at: string | null }>(pre.bases) : null;
+      if (mine && pre) {
+        // Show the saved copy at once: a big words list can take seconds to check and download, and the page is
+        // usable meanwhile. Supabase's answer below replaces it section by section when it arrives.
+        latest.current = pre.S;
+        bases.current = new Map(pre.bases);
+        dirty.current = new Set(pre.dirty || []);
+        setS(pre.S);
+        setAuthenticated(true);
+        setAuthReady(true);
+      }
       let data: { key: string; value: any; updated_at: string }[] | null = null, error: any = null;
       if (mine?.size) {
         const heads = await supabase.from('user_data').select('key, updated_at').eq('user_id', id);
@@ -738,6 +748,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         [PROD_CATS_KEY]: Array.isArray(data[PROD_CATS_KEY]) ? withProdIcons(data[PROD_CATS_KEY]) : seedProdCats(),
       })); setTimeout(showOpened, 0); }, [commit, showOpened]);
 
+  // a stable reader keeps lists (especially the 60k-word one) from being copied and sorted again on every re-render
+  const list = useCallback((k: string) => (S?.[k] || []), [S]);
+
   if (loadError) {
     return (
       <main className="login-wrap">
@@ -754,7 +767,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   setLang(S.prof && S.prof.appLang);
   setDateFormat(S.prof && S.prof.dfmt, S.prof && S.prof.tfmt);
   setWeekStart(S.prof && S.prof.wstart);
-  const list = (k: string) => S[k] || [];
   return (
     <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, resetPassword, recovering, setNewPassword, logout, syncedAt, saveError, saveStatus: saveError ? (isOffline() ? 'offline' : 'error') : saving ? 'saving' : 'saved', retrySync: async () => { await sendPendingFiles(); return flush(); }, restoreDeleted, purgeDeleted, transaction, loginPhone, add, del, patch, setKey, recordBackupStatus, patchProfile, replaceAll, undo, undoLabel, list, vault: !S.vault ? 'off' : vaultOpen ? 'open' : 'locked', vaultSetup, vaultUnlock, vaultLock, vaultChange }}>
       {children}
