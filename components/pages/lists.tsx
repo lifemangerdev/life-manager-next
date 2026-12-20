@@ -1305,44 +1305,65 @@ export function Words() {
     return n;
   }, [words]);
   const [busyWordJob, setBusyWordJob] = useState<'' | 'pos' | 'photos'>('');
+  const [wordJobNote, setWordJobNote] = useState('');
   const stopWordJob = useRef(false);
-  useEffect(() => () => { stopWordJob.current = true; }, []);
+  const releaseStop = useRef<(() => void) | null>(null);
+  useEffect(() => () => { stopWordJob.current = true; releaseStop.current?.(); }, []);
+  const stopJob = () => { stopWordJob.current = true; releaseStop.current?.(); setWordJobNote('Stopped.'); };
+  // a click finishes a small batch: a 60k-word list must never look frozen while a job runs
+  const POS_BATCH = 500;
   const fillPos = async () => {
     if (readOnly || busyWordJob) return;
-    setBusyWordJob('pos'); stopWordJob.current = false;
+    setBusyWordJob('pos'); setWordJobNote(''); stopWordJob.current = false;
+    let release: () => void = () => {};
+    const stopped = new Promise<null>((resolve) => { release = () => resolve(null); releaseStop.current = release; });
     try {
-      const todo = (list('word') || []).filter((w: any) => !w.pos && !w.arch && String(w.word || '').trim());
+      const todo = (list('word') || []).filter((w: any) => !w.pos && !w.arch && String(w.word || '').trim()).slice(0, POS_BATCH);
       if (!todo.length) return;
-      const { posFor } = await import('@/lib/wordpos');
-      const found = await posFor(todo, () => stopWordJob.current);
-      if (stopWordJob.current || !found.size) return;
+      const work = (async () => {
+        const { posFor } = await import('@/lib/wordpos');
+        return posFor(todo, () => stopWordJob.current);
+      })();
+      const found = await Promise.race([work, stopped]);
+      if (!found || stopWordJob.current || !found.size) return;
       const guessedWords = new Map(todo.map((word: any) => [word.id, word.word]));
       setKey('word', (current: any[]) => current.map((w: any) => (
         !w.pos && !w.arch && found.has(w.id) && guessedWords.get(w.id) === w.word ? { ...w, pos: found.get(w.id) } : w
       )));
-    } finally { setBusyWordJob(''); }
+      if (!stopWordJob.current) setWordJobNote(`Filled parts of speech for ${found.size.toLocaleString('en-IN')} word${found.size === 1 ? '' : 's'}.`);
+    } finally { releaseStop.current = null; setBusyWordJob(''); }
   };
   const fillPhotos = async () => {
     if (readOnly || busyWordJob) return;
-    setBusyWordJob('photos'); stopWordJob.current = false;
+    setBusyWordJob('photos'); setWordJobNote(''); stopWordJob.current = false;
+    let release: () => void = () => {};
+    const stopped = new Promise<null>((resolve) => { release = () => resolve(null); releaseStop.current = release; });
     try {
       const todo = (list('word') || []).filter((w: any) => !w.arch && !w.photo && !w.picTried && String(w.word || '').trim()).slice(0, 8);
       if (!todo.length) return;
-      const { findImage } = await import('@/lib/autoimage');
+      // the lookups don't depend on each other: run them together so eight slow sites can't make the button wait a minute
+      const work = (async () => {
+        const { findImage } = await import('@/lib/autoimage');
+        return Promise.all(todo.map(async (w: any) => {
+          if (stopWordJob.current) return null;
+          const hint = String(w.meaning || '').split('\n')[0].replace(/[^\p{L}\p{N} ]+/gu, ' ').split(/\s+/).filter((x: string) => x.length > 2).slice(0, 4).join(' ');
+          const url = await findImage(w.word, hint, true).catch(() => '');
+          return stopWordJob.current ? null : { id: w.id, word: w.word, url };
+        }));
+      })();
+      const found = await Promise.race([work, stopped]);
+      if (!found || stopWordJob.current) return;
       const updates = new Map<any, any>();
-      for (const w of todo) {
-        if (stopWordJob.current) return;
-        const hint = String(w.meaning || '').split('\n')[0].replace(/[^\p{L}\p{N} ]+/gu, ' ').split(/\s+/).filter((x: string) => x.length > 2).slice(0, 4).join(' ');
-        const url = await findImage(w.word, hint, true).catch(() => '');
-        if (stopWordJob.current) return;
-        updates.set(w.id, url ? { photo: { id: `word-${w.id}-photo`, name: `${w.word} (auto)`, type: 'link', url, auto: true }, picTried: true } : { picTried: true });
-      }
-      if (stopWordJob.current || !updates.size) return;
+      found.forEach((hit) => {
+        if (hit) updates.set(hit.id, hit.url ? { photo: { id: `word-${hit.id}-photo`, name: `${hit.word} (auto)`, type: 'link', url: hit.url, auto: true }, picTried: true } : { picTried: true });
+      });
+      if (!updates.size) return;
       setKey('word', (current: any[]) => (current || []).map((w: any) => {
         const u = updates.get(w.id);
         return u && !w.arch && !w.photo && !w.picTried ? { ...w, ...u, edited: w.edited } : w;
       }));
-    } finally { setBusyWordJob(''); }
+      if (!stopWordJob.current) setWordJobNote(`Checked cover photos for ${updates.size} word${updates.size === 1 ? '' : 's'}.`);
+    } finally { releaseStop.current = null; setBusyWordJob(''); }
   };
   // 🧩🎓 typing a word suggests its life area and subjects; whichever you pick or clear yourself is left alone
   const suggestFromWord = (form: HTMLFormElement, name: string) => {
@@ -1387,9 +1408,11 @@ export function Words() {
         <button className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button>
         <button onClick={() => setImporting(true)}>📥 Import</button>
         <button onClick={() => setMany(true)}>＋ Add many</button>
-        {!readOnly && noPosCount ? <button type="button" disabled={!!busyWordJob} onClick={fillPos} title="Best guess on this device; words you’ve set are left alone">{busyWordJob === 'pos' ? '⏳ Filling parts of speech…' : '🧠 Fill parts of speech'}</button> : null}
-        {!readOnly && photoTodoCount ? <button type="button" disabled={!!busyWordJob} onClick={fillPhotos} title="Look for cover photos for the next 8 words without one">{busyWordJob === 'photos' ? '⏳ Finding cover photos…' : '🖼️ Find cover photos'}</button> : null}
+        {!readOnly && noPosCount ? <button type="button" disabled={!!busyWordJob} onClick={fillPos} title={`Best guess on this device for the next ${Math.min(noPosCount, POS_BATCH)} words; ones you’ve set are left alone`}>{busyWordJob === 'pos' ? '⏳ Filling…' : `🧠 Fill parts of speech (${Math.min(noPosCount, POS_BATCH)})`}</button> : null}
+        {!readOnly && photoTodoCount ? <button type="button" disabled={!!busyWordJob} onClick={fillPhotos} title="Look for cover photos for the next 8 words without one">{busyWordJob === 'photos' ? '⏳ Finding photos…' : `🖼️ Find cover photos (${photoTodoCount})`}</button> : null}
+        {busyWordJob ? <button type="button" className="fclear" onClick={stopJob}>⏹ Stop</button> : null}
       </div>
+      {wordJobNote ? <p role="status" className="mu" style={{ margin: '4px 0' }}>{wordJobNote} <button type="button" className="fclear" onClick={() => setWordJobNote('')}>✕</button></p> : null}
       {moved ? <p role="status">Moved “{moved.name}” to {moved.destination === 'ven' ? 'Organizations / Vendors' : 'Figures'}.{' '}
         {moved.destination === 'ven'
           ? <button type="button" className="lk" onClick={() => nav('lists', 'ven')}>Open Organizations</button>

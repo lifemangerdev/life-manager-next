@@ -2730,7 +2730,9 @@ const PREFS_OF: Record<string, string> = { scho: 'schi', scha: 'schi', schs: 'sc
 const MOBILE_LIST_FIRST = ['tt', 'plog', 'activityAchievementLog'];
 // lists that open as cards (photos / covers / posters) unless you've picked the table
 // lists whose gallery starts with ℹ️ Info off (just photo and name) until you switch it
-const NOINFO_FIRST = ['val'];
+const NOINFO_FIRST = ['val', 'word'];
+// one-time resets for lists that changed their default, so existing browsers get the new one too
+const NOINFO_RESET: Record<string, string> = { word: 'off' };
 const EMPTY_FILTERS: Record<string, string> = {};
 const NO_ROWS: any[] = [];
 // Reset earlier view preferences once when a list changes its default.
@@ -3233,8 +3235,19 @@ export function Crud({
     } catch {}
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // ℹ️ gallery info on / off: off shows each card as just its photo and name (remembered per list in this browser)
-  const [noInfo, setNoInfoState] = useState(false);
-  useEffect(() => { let v: string | null = null; try { v = localStorage.getItem(`lifemgr-noinfo-${pk}`); } catch {} setNoInfoState(v === null ? NOINFO_FIRST.includes(pk) : v === '1'); }, [pk]);
+  const [noInfo, setNoInfoState] = useState(NOINFO_FIRST.includes(pk));
+  useEffect(() => {
+    let v: string | null = null;
+    try {
+      const reset = NOINFO_RESET[pk];
+      if (reset && localStorage.getItem(`lifemgr-noinforeset-${pk}`) !== reset) {
+        localStorage.setItem(`lifemgr-noinfo-${pk}`, '1');
+        localStorage.setItem(`lifemgr-noinforeset-${pk}`, reset);
+      }
+      v = localStorage.getItem(`lifemgr-noinfo-${pk}`);
+    } catch {}
+    setNoInfoState(v === null ? NOINFO_FIRST.includes(pk) : v === '1');
+  }, [pk]);
   const setNoInfo = (v: boolean) => { setNoInfoState(v); try { localStorage.setItem(`lifemgr-noinfo-${pk}`, v ? '1' : '0'); } catch {} };
   const onlyOwn = owns.findIndex((o) => o.only);
   const view = onlyOwn >= 0 ? ownKey(onlyOwn) : savedView;
