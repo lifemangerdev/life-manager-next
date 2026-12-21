@@ -3322,9 +3322,11 @@ export function TodayHabitsPanel({ onOpen }: { onOpen: () => void }) {
     patch('hab', h.id, { log });
   };
   const done = rows.filter((h: any) => hDone(h, t)).length;
+  const scope = useScope();
+  const title = scope === 'work' ? 'Daily tracker' : 'Habit tracker';
   return (
-    <section className="card ov-sec" aria-label="Habit tracker">
-      <div className="ov-h"><h3>🔁 Habit tracker <span className="mu">({done} of {rows.length} done)</span></h3><button type="button" className="fclear" onClick={onOpen}>Open →</button></div>
+    <section className="card ov-sec" aria-label={title}>
+      <div className="ov-h"><h3>🔁 {title} <span className="mu">({done} of {rows.length} done)</span></h3><button type="button" className="fclear" onClick={onOpen}>Open →</button></div>
       {rows.length ? (
         <ul className="ov-list">
           {rows.map((h: any) => {
