@@ -35,9 +35,10 @@ export function SharedNotes() {
     const add = readOnly ? (() => {}) : (_: string, row: any) => { setS((cur: any) => ({ ...cur, note: [...(cur.note || []), { ...row, share: 'Work', biz: [biz] }] })); };
     const patch = readOnly ? (() => {}) : (_: string, id: any, fields: any) => { setS((cur: any) => ({ ...cur, note: (cur.note || []).map((r: any) => r.id === id ? { ...r, ...fields } : r) })); };
     const del = readOnly ? (() => {}) : (_: string, id: any) => { setS((cur: any) => ({ ...cur, note: (cur.note || []).filter((r: any) => r.id !== id) })); };
+    const setKey = readOnly ? (() => {}) : (k: string, v: any) => { setS((cur: any) => ({ ...cur, [k]: v })); };
     return {
       S, authReady: true, authenticated: true, readOnly, saveError: role === 'editor' ? 'Shared editor: changes are local to this view (not synced back to owner yet).' : '', loginPhone: '',
-      login: say, signup: say, logout: async () => leave(), add, del, patch, setKey: () => {}, replaceAll: () => {}, list,
+      login: say, signup: say, logout: async () => leave(), add, del, patch, setKey, replaceAll: () => {}, list,
       vault: 'off' as const, vaultSetup: say, vaultUnlock: async () => false, vaultLock: async () => {}, vaultChange: async () => {},
     };
   })(), [S]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -57,8 +58,15 @@ export function SharedNotes() {
   };
   if (value) return <StoreCtx.Provider value={value as any}>
     <main style={{ maxWidth: 1100, margin: '0 auto', padding: 16 }}>
-      <h1 style={{ fontSize: 20, margin: '0 0 6px' }}>📝 {S?.noteShare?.name || 'Shared notes'}</h1>
-      <p className="mu" style={{ marginTop: 0 }}>{S?.noteShare?.role === 'editor' ? 'Editor access (changes in this view are not synced back to owner yet).' : 'Read-only access.'}</p>
+      {S?.noteShare?.logo ? <div style={{ marginBottom: 12, borderRadius: 14, overflow: 'hidden', border: '1px solid var(--bd)', background: 'var(--sf)' }}>
+        <img src={String((S.noteShare.logo as any).url || S.noteShare.logo)} alt="" style={{ width: '100%', maxHeight: 180, objectFit: 'contain', display: 'block', background: '#fff', padding: 12 }} />
+      </div> : null}
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 8 }}>
+        <div>
+          <h1 style={{ fontSize: 20, margin: 0 }}>📝 {S?.noteShare?.name || 'Shared notes'}</h1>
+          <p className="mu" style={{ margin: '4px 0 0' }}>{S?.noteShare?.role === 'editor' ? 'Editor access (changes in this view are not synced back to owner yet).' : 'Read-only access.'}</p>
+        </div>
+      </div>
       <Notes />
     </main>
   </StoreCtx.Provider>;
