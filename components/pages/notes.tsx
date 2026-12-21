@@ -212,6 +212,8 @@ function NoteForm({ note, folders, onDone, which = '*', defaultTag = '', defFold
 /** 🎨 A note's background colours (soft, each with its own dark-mode shade): stored as the note's `color`. */
 export const NOTE_COLORS: [string, string][] = [['', 'Default'], ['red', 'Red'], ['orange', 'Orange'], ['yellow', 'Yellow'], ['green', 'Green'], ['teal', 'Teal'], ['blue', 'Blue'], ['purple', 'Purple'], ['pink', 'Pink'], ['brown', 'Brown'], ['grey', 'Grey']];
 const noteBg = (n: any) => (NOTE_COLORS.some(([k]) => k && k === n?.color) ? ` nc-${n.color}` : '');
+const FOLDER_COLORS = NOTE_COLORS.map(([k]) => k).filter(Boolean) as string[];
+const folderColor = (name: string) => FOLDER_COLORS[Math.abs([...String(name)].reduce((a, c) => ((a * 31) + c.charCodeAt(0)) | 0, 0)) % FOLDER_COLORS.length] || 'blue';
 
 /** 🎨 The colour button on a note: a row of swatches to pick its background. */
 function NoteColor({ color = '', onPick }: { color?: string; onPick: (color: string) => void }) {
@@ -417,7 +419,7 @@ function NoteList({ which: tabWhich, tagged, courseId }: { which: Which; tagged?
       <div className="sub note-folders" role="tablist" aria-label="Folders">
         <button type="button" role="tab" aria-selected={!folderFiltered} className={!folderFiltered ? 'on' : ''} onClick={() => setFolder('')}>🗂️ All ({all.length})</button>
         <button type="button" role="tab" aria-selected={folder === null} className={folder === null ? 'on' : ''} onClick={() => setFolder(null)} {...folderDrop('')}>📂 Unassigned ({inFolder('')})</button>
-        {folders.map((f) => <button key={f} type="button" role="tab" aria-selected={folder === f} className={folder === f ? 'on' : ''} onClick={() => setFolder(f)} {...folderDrop(f)}>📁 {f} ({inFolder(f)})</button>)}
+        {folders.map((f) => <button key={f} type="button" role="tab" aria-selected={folder === f} className={folder === f ? 'on' : ''} style={folder === f ? undefined : { background: `var(--nc-${folderColor(f)})` }} onClick={() => setFolder(f)} {...folderDrop(f)}>📁 {f} ({inFolder(f)})</button>)}
         {!readOnly ? (newFolder === null ? <button type="button" className="fclear" onClick={() => setNewFolder('')}>＋ New folder</button> : (
           <form style={{ display: 'inline-flex', gap: 6 }} onSubmit={(e) => { e.preventDefault(); makeFolder(); }}>
             <input autoFocus value={newFolder} onChange={(e) => setNewFolder(e.target.value)} placeholder="Folder name" aria-label="New folder name" onKeyDown={(e) => { if (e.key === 'Escape') setNewFolder(null); }} />
