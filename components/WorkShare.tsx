@@ -10,126 +10,117 @@ import { Card, CopyBtn } from './ui';
 
 const SENT_KEY = 'lifemgr-workshare-sent';
 const STALE = 7 * 864e5;
+type Grant = { id: string; email: string; code: string; role: 'viewer' | 'editor'; only: string[]; general: boolean };
 
-/** Encrypts the Work side and stores it behind the link; the link lasts 30 days from the last time it was updated. */
-async function pushWorkShare(S: any, share: { id: string; code: string } & WorkPick): Promise<string> {
+async function pushGrant(S: any, grant: Grant): Promise<string> {
   const account = captureAccount();
   const at = new Date().toISOString();
-  const sealed = await sealShare({ at, S: workSnapshot(S, share) }, share.code);
+  const sealed = await sealShare({ at, S: workSnapshot(S, grant), access: { email: grant.email.toLowerCase(), role: grant.role, only: grant.only, general: grant.general } }, grant.code);
   account.assert();
   if (sealed.length > MAX_SHARE_CHARS) return 'Your Work side is too big to share.';
-  const { error } = await supabase.from('shared_views').upsert({ user_id: account.id, id: share.id, label: '💼 Work access', data: sealed, expires_at: new Date(Date.now() + 30 * 864e5).toISOString() });
+  const { error } = await supabase.from('shared_views').upsert({ user_id: account.id, id: grant.id, label: `💼 Work access: ${grant.email}`, data: sealed, expires_at: new Date(Date.now() + 30 * 864e5).toISOString() });
   account.assert();
   if (!error) return '';
   return /shared_views|schema cache|does not exist/i.test(error.message) ? 'Sharing needs one setup step first: run “npx supabase db push --linked” in the project folder.' : 'Couldn’t update the link. Check your internet connection.';
 }
 
-/** Keeps the link up to date while you use the app: a little after your Work side changes, and before it would expire. */
 export function WorkShareSync() {
   const { S } = useStore();
   const share = S.prof?.workShare;
-  const text = share ? JSON.stringify(workSnapshot(S, share)) : '';
-  const latest = useRef(S);
-  latest.current = S;
+  const grants: Grant[] = Array.isArray(share?.grants) ? share.grants : (share?.id ? [{ id: share.id, email: '', code: share.code, role: 'viewer', only: share.only || [], general: !!share.general }] : []);
+  const text = JSON.stringify(grants.map((g) => [g.id, g.code, g.email, g.role, g.only, g.general, JSON.stringify(workSnapshot(S, g))]));
+  const latest = useRef(S); latest.current = S;
   useEffect(() => {
-    if (!share) return;
-    const key = `${share.id}|${share.code}|${text}`;
+    if (!grants.length) return;
+    const key = text;
     const t = setTimeout(async () => {
       let was: any = {};
       try { was = JSON.parse(localStorage.getItem(SENT_KEY) || '{}'); } catch {}
       if (was.key === key && Date.now() - (was.at || 0) < STALE) return;
-      const bad = await pushWorkShare(latest.current, share).catch(() => 'failed');
-      if (!bad) try { localStorage.setItem(SENT_KEY, JSON.stringify({ key, at: Date.now() })); } catch {}
+      for (const g of grants) { const bad = await pushGrant(latest.current, g).catch(() => 'failed'); if (bad) return; }
+      try { localStorage.setItem(SENT_KEY, JSON.stringify({ key, at: Date.now() })); } catch {}
     }, 10000);
     return () => clearTimeout(t);
-  }, [share?.id, share?.code, text]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 
-/** Settings › 💼 Work access: your own secret code, the link, and turning it off. */
 export function WorkShareSettings() {
-  const { S, setKey, readOnly } = useStore();
+  const { S, setKey, readOnly, list } = useStore();
   const p = S.prof || {};
   const share = p.workShare;
-  const [code, setCode] = useState('');
-  const [note, setNote] = useState('');
+  const grants: Grant[] = Array.isArray(share?.grants) ? share.grants : (share?.id ? [{ id: share.id, email: '', code: share.code, role: 'viewer', only: share.only || [], general: !!share.general }] : []);
   const [busy, setBusy] = useState(false);
-  const { list } = useStore();
-  // what can be shared: your jobs, businesses and clients; a link made before this could be chosen shares all of it
+  const [note, setNote] = useState('');
+  const [draft, setDraft] = useState<Partial<Grant>>({ email: '', code: '', role: 'viewer', only: [], general: false });
   const choices: [string, string][] = [
     ...list('wk').map((j: any): [string, string] => [`wk:${j.id}`, jobLabel(j)]),
     ...list('biz').map((b: any): [string, string] => [`biz:${b.id}`, `🏢 ${b.name}`]),
     ...list('frl').map((x: any): [string, string] => [`frl:${x.id}`, `🤝 ${x.client}${x.prof ? ` · ${x.prof}` : ''}`]),
   ];
-  const saved: Required<WorkPick> = share ? { only: share.only ?? choices.map(([v]) => v), general: share.only ? !!share.general : true } : { only: [], general: false };
-  // ticks wait for Save; nothing changes for the other person until then
-  const [draft, setDraft] = useState<Required<WorkPick> | null>(null);
-  const pick = draft || saved;
-  const setPick = (next: Required<WorkPick>) => { setDraft(next); setNote(''); };
-  const changed = !!draft && (draft.general !== saved.general || [...draft.only].sort().join() !== [...saved.only].sort().join());
-  const savePick = () => {
-    if (!pick.only.length && !pick.general) return setNote('Tick what to share first, or turn it off.');
-    setKey('prof', { ...p, workShare: { ...share, ...pick } });
-    setDraft(null);
-    setNote('Saved ✓ Their view changes in a moment.');
-  };
+  const setDraftPick = (next: Partial<Grant>) => { setDraft(next); setNote(''); };
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    const c = code.trim();
-    if (cleanWorkCode(c).length < MIN_WORK_CODE) return setNote(`Use at least ${MIN_WORK_CODE} letters or numbers.`);
-    if (!pick.only.length && !pick.general) return setNote('Tick what to share first.');
+    const email = String(draft.email || '').trim().toLowerCase();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setNote('Enter a valid email address.');
+    const code = String(draft.code || '').trim();
+    if (cleanWorkCode(code).length < MIN_WORK_CODE) return setNote(`Use at least ${MIN_WORK_CODE} letters or numbers.`);
+    const only = Array.isArray(draft.only) ? draft.only : [];
+    const general = !!draft.general;
+    if (!only.length && !general) return setNote('Tick which business/job to share.');
     setBusy(true); setNote('');
-    const next = { id: share?.id || newShareId(), code: c, ...pick };
-    const bad = await pushWorkShare(S, next).catch(() => 'Couldn’t update the link. Check your internet connection.');
+    const next: Grant = { id: (draft.id as string) || newShareId(), email, code, role: draft.role === 'editor' ? 'editor' : 'viewer', only, general };
+    const bad = await pushGrant(S, next).catch(() => 'Couldn’t update the link. Check your internet connection.');
     setBusy(false);
     if (bad) return setNote(bad);
-    setKey('prof', { ...p, workShare: next });
-    setDraft(null);
-    setCode('');
-    setNote(share ? 'Code changed ✓ The old code no longer opens it.' : 'Work access is on ✓');
+    const rest = grants.filter((g) => g.id !== next.id && g.email.toLowerCase() !== email);
+    setKey('prof', { ...p, workShare: { grants: [...rest, next] } });
+    setDraft({ email: '', code: '', role: 'viewer', only: [], general: false });
+    setNote('Access saved ✓');
   };
-  const off = async () => {
+  const remove = async (g: Grant) => {
     setBusy(true); setNote('');
-    const { error } = await supabase.from('shared_views').delete().eq('id', share.id);
+    const { error } = await supabase.from('shared_views').delete().eq('id', g.id);
     setBusy(false);
-    if (error) return setNote('Couldn’t turn it off. Check your internet connection.');
-    const { workShare: _, ...rest } = p;
-    setKey('prof', rest);
-    setNote('Work access is off ✓ The link no longer opens.');
+    if (error) return setNote('Couldn’t remove access. Check your internet connection.');
+    const next = grants.filter((x) => x.id !== g.id);
+    setKey('prof', { ...p, workShare: { grants: next } });
   };
-  if (readOnly) return <Card title="💼 Work access">{share ? 'Work access is on.' : 'Work access is off.'}</Card>;
-  const link = share ? `${location.origin}/work-access#${share.id}` : '';
+  if (readOnly) return <Card title="💼 Work access">{grants.length ? `Shared with ${grants.length} email(s).` : 'Work access is off.'}</Card>;
   return (
     <Card title="💼 Work access">
-      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Let someone see your Work side with a link and a secret code, without logging in. They can look but not change anything, and they see the work tasks, habits, goals, schedule, time, contacts and <b>money</b> of what you tick below. Personal rows, passwords, documents and photos are never sent. Their view updates a little after you make changes while the app is open here.</p>
-      {share ? (
-        <>
-          <p className="share-val"><span>{link}</span> <CopyBtn text={link} label="Copy link" /></p>
-          <p className="share-val"><b>{share.code}</b> <CopyBtn text={share.code} label="Copy code" /></p>
-          <p className="mu" style={{ fontSize: 12 }}>Send these separately. The link stops working if the app isn’t opened for 30 days.</p>
-        </>
-      ) : null}
-      <fieldset className="wsh-picks">
-        <legend>Which work to share?</legend>
-        <div className="wsh-list">
-          {choices.map(([v, l]) => (
-            <label key={v} className="wsh-pick">
-              <input type="checkbox" checked={pick.only.includes(v)} onChange={(e) => setPick({ ...pick, only: e.target.checked ? [...pick.only, v] : pick.only.filter((x) => x !== v) })} />
-              <span>{l}</span>
-            </label>
-          ))}
-          <label className="wsh-pick">
-            <input type="checkbox" checked={pick.general} onChange={(e) => setPick({ ...pick, general: e.target.checked })} />
-            <span>🗂️ Work not tied to any of these</span>
-          </label>
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Give a specific person access by email + passcode to selected business/job data. They open the link and enter that email and passcode. <b>Read only</b> can view; <b>Write</b> can edit in the shared view (changes are local to that shared session for now, not synced back to owner).</p>
+      {grants.length ? <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
+        {grants.map((g) => {
+          const link = `${location.origin}/work-access#${g.id}`;
+          return <div key={g.id} className="card" style={{ margin: 0, padding: 10 }}>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', flexWrap: 'wrap' }}>
+              <div><b>{g.email || '(no email)'}</b> <span className="mu">· {g.role === 'editor' ? 'Write' : 'Read only'}</span></div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button type="button" className="fclear" onClick={() => setDraft(g)}>Edit</button>
+                <button type="button" className="fclear" disabled={busy} onClick={() => remove(g)}>Remove</button>
+              </div>
+            </div>
+            <p className="share-val" style={{ margin: '6px 0' }}><span>{link}</span> <CopyBtn text={link} label="Copy link" /></p>
+            <p className="share-val" style={{ margin: '6px 0' }}><b>{g.code}</b> <CopyBtn text={g.code} label="Copy code" /></p>
+          </div>;
+        })}
+      </div> : null}
+      <form onSubmit={save} style={{ display: 'grid', gap: 8 }}>
+        <label>Email to give access<input type="email" value={String(draft.email || '')} onChange={(e) => setDraftPick({ ...draft, email: e.target.value })} placeholder="name@example.com" /></label>
+        <label>Control<select value={draft.role || 'viewer'} onChange={(e) => setDraftPick({ ...draft, role: e.target.value as any })}><option value="viewer">Read only</option><option value="editor">Write</option></select></label>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input aria-label="Passcode" placeholder="Passcode" autoComplete="off" value={String(draft.code || '')} onChange={(e) => setDraftPick({ ...draft, code: e.target.value })} style={{ flex: '1 1 200px' }} />
+          <button type="button" className="fclear" onClick={() => setDraftPick({ ...draft, code: newShareCode() })}>🎲 Suggest one</button>
         </div>
-        {share ? <button type="button" className="btn" disabled={!changed} onClick={savePick}>Save</button> : null}
-      </fieldset>
-      <form onSubmit={save} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <input aria-label="Secret code" placeholder={share ? 'New secret code' : 'Choose a secret code'} autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} style={{ flex: '1 1 200px' }} />
-        <button type="button" className="fclear" onClick={() => setCode(newShareCode())}>🎲 Suggest one</button>
-        <button className="btn" disabled={busy}>{share ? 'Change code' : 'Save and turn on'}</button>
-        {share ? <button type="button" className="fclear" disabled={busy} onClick={off}>Turn off</button> : null}
+        <fieldset className="wsh-picks"><legend>Which business/job?</legend><div className="wsh-list">
+          {choices.map(([v, l]) => <label key={v} className="wsh-pick"><input type="checkbox" checked={(draft.only || []).includes(v)} onChange={(e) => setDraftPick({ ...draft, only: e.target.checked ? [...(draft.only || []), v] : (draft.only || []).filter((x) => x !== v) })} /><span>{l}</span></label>)}
+          <label className="wsh-pick"><input type="checkbox" checked={!!draft.general} onChange={(e) => setDraftPick({ ...draft, general: e.target.checked })} /><span>🗂️ Work not tied to any of these</span></label>
+        </div></fieldset>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn" disabled={busy}>{draft.id ? 'Save access' : 'Give access'}</button>
+          {draft.id ? <button type="button" className="fclear" onClick={() => setDraft({ email: '', code: '', role: 'viewer', only: [], general: false })}>Cancel</button> : null}
+        </div>
       </form>
       {note ? <p role="status" style={{ margin: '8px 0 0', fontSize: 13 }}>{note}</p> : null}
     </Card>

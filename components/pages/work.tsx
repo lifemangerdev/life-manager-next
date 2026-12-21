@@ -7,6 +7,7 @@ import { inBiz, jobLabel } from '@/lib/config';
 import { useState } from 'react';
 import { WorkPage } from '../WorkPage';
 import { isBizRel } from './people';
+import { WorkShareSettings } from '../WorkShare';
 // 👥 Relationships › Leads / Customers (loaded with the Work pages)
 export { RelCustomers, RelLeads } from '../WorkPage';
 
@@ -111,6 +112,7 @@ export function Business() {
           {open ? <WorkPage bizKey={String(open.id)} title={`🏢 ${open.name || 'Business'}`} onClose={() => setOpen(null)} /> : null}
         </>
       }
+      more={[['🔐 Access', <WorkShareSettings key="access" />]]}
     />
   );
 }

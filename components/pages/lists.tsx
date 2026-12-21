@@ -4015,7 +4015,6 @@ export function VendorDirectory({ role, business, government = false, chooseType
   // ⚔️ "Is it?" → Competitor keeps a matching competitor row in Lists › Competitors (and removes it when unchecked).
   const syncCompetitor = async (v: any, before?: any) => {
     const isComp = ([] as string[]).concat(v.isit || []).includes('Competitor');
-    const wasComp = ([] as string[]).concat(before?.isit || []).includes('Competitor');
     const source = `ven:${v.id}`;
     const comps = list('comp');
     const existing = comps.find((c: any) => String(c.source || '') === source) || (!before && comps.find((c: any) => !c.source && String(c.name || '').trim().toLowerCase() === String(v.name || '').trim().toLowerCase()));
@@ -4025,9 +4024,9 @@ export function VendorDirectory({ role, business, government = false, chooseType
     }
     const base: any = { name: v.name || 'Competitor', web: v.web || '', side: 'Professional' };
     if (v.logo) base.logo = await copyAtt(v.logo, `comp-${existing?.id || Date.now()}-logo`, existing?.logo);
-    else if (!existing) base.logo = null;
+    else if (existing?.logo) base.logo = existing.logo;
     if (existing) patch('comp', existing.id, { ...base, source, edited: new Date().toISOString() });
-    else add('comp', { id: Date.now() + 3, created: new Date().toISOString(), ...base, source });
+    else add('comp', { id: Date.now() + 3, created: new Date().toISOString(), ...base, source, logo: base.logo || null });
   };
   const [ledger, setLedger] = useState<any>(null);
   const [noteOrg, setNoteOrg] = useState<any>(null);
@@ -4773,20 +4772,22 @@ const syncCompOrgRow = async (
   const linked = organizations.find((v: any) => String(v.compOf || '') === String(r.id));
   const same = organizations.find((v: any) => String(v.name || '').trim().toLowerCase() === name.toLowerCase());
   const org = linked || same;
+  // if there is an existing organization with same name, reuse it (do not create duplicate)
   const changes: any = {
     name, compOf: r.id,
     isit: [...new Set([...([] as string[]).concat(org?.isit || []), 'Competitor'])],
-    ...(r.web ? { web: r.web } : {}), ...(r.biz ? { biz: r.biz } : {}),
+    ...(r.web && !org?.web ? { web: r.web } : {}),
+    ...(r.biz ? { biz: r.biz } : {}),
+    share: org?.share === 'Personal' ? 'Both' : (org?.share || 'Work'),
   };
   if (r.logo && !org?.logo) changes.logo = await copyAtt(r.logo, `ven-${org?.id || r.id}-logo`);
   let orgId = org?.id;
   if (org) patch('ven', org.id, changes);
   else {
     orgId = Date.now() + 17 + organizations.length;
-    add('ven', { id: orgId, orgType: 'Company (for profit)', share: 'Work', compMade: true, created: new Date().toISOString(), ...changes });
+    add('ven', { id: orgId, orgType: 'Company (for profit)', share: 'Work', compMade: true, created: new Date().toISOString(), ...changes, ...(r.logo ? { logo: await copyAtt(r.logo, `ven-${orgId}-logo`) } : {}) });
   }
-  // link the two, so later edits to the organization keep the competitor in step
-  if (!r.source && orgId != null) patch('comp', r.id, { source: `ven:${orgId}` });
+  if (orgId != null && String(r.source || '') !== `ven:${orgId}`) patch('comp', r.id, { source: `ven:${orgId}` });
 };
 /** ⚔️ competitors added before this link existed get their Organization row whenever either list opens. */
 const backfillCompOrgs = (list: (k: string) => any[], add: (k: string, r: any) => any, patch: (k: string, id: any, ch: any) => void) => {
