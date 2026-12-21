@@ -761,7 +761,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   };
   // `noDue`: in 📅 Today the deadline box is left out (it's today)
   const taskRow = (r: any, depth: number, seen: Set<string>, dated = false, noDue = false, star: '' | 'today' | 'overdue' = noDue ? 'today' : '', flat = false, allowStar = false): ReactNode => {
-    if (r.overviewBudget) return purchaseRow(r.overviewBudget, true, star);
+    if (r.overviewBudget) return purchaseRow(r.overviewBudget, true, star, false, undefined, false, noDue);
     if (seen.has(String(r.id))) return null;
     const sourceGoal = r.overviewGoal;
     const sourceKind = sourceGoal ? 'goal' : 'todo';
@@ -824,7 +824,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   );
   // `scheduled`: in 📅 Today / ⚠️ Overdue / 🌅 Tomorrow it reads as a task, "Buy …"
   // `star`: in 📅 Today / ⚠️ Overdue it can take that section's one ⭐ (shared with its goals and tasks)
-  const purchaseRow = (b: any, scheduled = false, star: '' | 'today' | 'overdue' = '', asap = false, sortIndex?: number, allowStar = false) => {
+  const purchaseRow = (b: any, scheduled = false, star: '' | 'today' | 'overdue' = '', asap = false, sortIndex?: number, allowStar = false, noDue = false) => {
     const name = safeText(b.name) || 'Untitled item';
     const title = scheduled && !/^buy\b/i.test(name) ? `Buy ${name}` : name;
     const detail = [price(b) ? money(price(b) * (+b.qty || 1)) : '', +b.qty > 1 ? `× ${b.qty}` : '', budHave(b) ? `📦 have ${budHave(b)} of ${budNeed(b)}` : ''].filter(Boolean).join(' · ');
@@ -843,7 +843,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
           {singleLine ? <>{starControl}<div className="ov-asap-name">{moveGrip('bud', b, name)}{handle}{item}</div></>
             : <div className="ov-namecell"><span className="ov-name-row">{moveGrip('bud', b, name)}{starControl}{handle}{item}</span></div>}
           {detail || !singleLine ? <small className="mu ov-row-category" title={singleLine ? detail : undefined}>{detail}</small> : null}
-          {dueChip('bud', b, safeText(b.name) || 'item')}
+          {noDue ? null : dueChip('bud', b, safeText(b.name) || 'item')}
           <span className={asap ? 'ov-buyasap-acts' : undefined}>
             <button type="button" className="fclear" title="Bought: mark it in stock (it leaves this list)" aria-label={singleLine ? 'Bought' : undefined}
               onClick={() => patch('bud', b.id, { ...stockAs(b, true), edited: new Date().toISOString() })}>🛒{singleLine ? <span className="ov-asap-bought-text"> Bought</span> : ' Bought'}</button>
@@ -1003,10 +1003,11 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
           todayGroupsRef.current = todayGroups;
         }
         const star = day === 'today' || day === 'overdue' ? day : '';
+        const hideDue = day === 'overdue';
         const renderGoal = (row: any) => row.stepSource
-          ? stepRow(row, star) : goalRow(row, day === 'today', star);
+          ? stepRow(row, star) : goalRow(row, hideDue || day === 'today', star);
         const renderTask = (row: any) => row.stepSource
-          ? stepRow(row, star) : taskRow(row, 0, new Set(), true, day === 'today', star);
+          ? stepRow(row, star) : taskRow(row, 0, new Set(), true, hideDue || day === 'today', star);
         if (day === 'overdue' || (day === 'today' && !groupedToday)) daySorted.current = { ...daySorted.current, [`${day}-g`]: dayGoals, [`${day}-t`]: dayTasks };
         // ✋ in 📅 Today and ⚠️ Overdue, keep the legacy per-type drag order outside All's grouped view
         const drag = (group: string, rows: any[], pre: string, row: (r: any) => ReactNode) => (!groupedToday && today0 && !readOnly && !query.trim() && sortBy === 'mine' ? rows.map((r: any, i: number) => (
