@@ -325,10 +325,12 @@ function NoteList({ which: tabWhich, tagged, courseId }: { which: Which; tagged?
   });
   const makeFolder = () => {
     const name = String(newFolder || '').trim();
-    setNewFolder(null);
-    if (!name) return;
-    if (!folders.includes(name)) setKey('prof', { ...(S.prof || {}), noteFolders: [...madeFolders, name] });
+    const exists = folders.some((f) => f.toLowerCase() === name.toLowerCase());
+    if (!name) { setNewFolder(null); return; }
+    if (exists) { setFolder(folders.find((f) => f.toLowerCase() === name.toLowerCase()) || name); setNewFolder(null); return; }
+    setKey('prof', { ...(S.prof || {}), noteFolders: [...madeFolders, name] });
     setFolder(name);
+    setNewFolder(null);
   };
   const dropFolder = (f: string) => { setKey('prof', { ...(S.prof || {}), noteFolders: madeFolders.filter((x) => x !== f) }); setFolder(''); };
   const tags = [...new Set(all.flatMap((n: any) => n.tags || []))].sort() as string[];
@@ -518,7 +520,7 @@ function NoteList({ which: tabWhich, tagged, courseId }: { which: Which; tagged?
       ) : rows.length ? (
         <div className={'cgrid' + (pick.some ? ' selmode' : '')}>
           {shown.map((n: any) => (
-            <div key={n.id} className={'card ccard note' + noteBg(n) + (pick.has(n.id) ? ' picked' : '')} {...openOrEdit(n)} {...noteDrag(n.id)} role="button" tabIndex={0} title="Click to open · double-click to edit" onKeyDown={(e) => e.key === 'Enter' && setViewId(n.id)}>
+            <div key={n.id} className={'card ccard note' + (noteBg(n) || ' note-default-white') + (pick.has(n.id) ? ' picked' : '')} {...openOrEdit(n)} {...noteDrag(n.id)} role="button" tabIndex={0} title="Click to open · double-click to edit" onKeyDown={(e) => e.key === 'Enter' && setViewId(n.id)}>
 
               <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(n.id)} onClick={stop} onKeyDown={stop} onChange={() => pick.toggle(n.id)} />
               <div className="cact">
