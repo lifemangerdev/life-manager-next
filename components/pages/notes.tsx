@@ -405,15 +405,21 @@ function NoteList({ which: tabWhich, tagged, courseId }: { which: Which; tagged?
   const isSharedAccess = !!(S as any)?.noteShare;
   return (
     <>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <AddPopup label="Add note" expandable initiallyFull={!!courseId}>{(done) => <NoteForm folders={folders} onDone={done} which={which} defaultTag={tagged} defFolder={folder ?? ''} courseId={courseId} />}</AddPopup>
-        {/* 📊 a note that's a spreadsheet: opens straight away to fill in */}
-        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => {
-          const id = Date.now();
-          add('note', { id, ...(courseId ? { courseId } : {}), kind: 'sheet', title: 'Untitled sheet', sheet: blankSheet(), html: '', share: isWork(which) ? 'Work' : 'Personal', ...(tabBiz(which) ? { biz: [tabBiz(which)] } : {}), folder: folder || '', tags: tagged ? [tagged] : [], created: new Date().toISOString() });
-          setViewId(id);
-        }}>📊 New sheet</button>
-        {biz && !courseId && !isSharedAccess ? <NoteShareButton biz={biz} name={bizNameLabel} /> : null}
+      <div className="note-head">
+        <div>
+          <h2 className="note-head-title">{biz ? `📝 ${bizNameLabel} notes` : '📝 Notes'}</h2>
+          <p className="note-head-sub mu">{all.length} note{all.length === 1 ? '' : 's'}{folderFiltered ? ` in ${folder || 'Unassigned'}` : ''}</p>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <AddPopup label="+ New note" expandable initiallyFull={!!courseId}>{(done) => <NoteForm folders={folders} onDone={done} which={which} defaultTag={tagged} defFolder={folder ?? ''} courseId={courseId} />}</AddPopup>
+          {/* 📊 a note that's a spreadsheet: opens straight away to fill in */}
+          <button type="button" className="btn" style={{ background: '#fff', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => {
+            const id = Date.now();
+            add('note', { id, ...(courseId ? { courseId } : {}), kind: 'sheet', title: 'Untitled sheet', sheet: blankSheet(), html: '', share: isWork(which) ? 'Work' : 'Personal', ...(tabBiz(which) ? { biz: [tabBiz(which)] } : {}), folder: folder || '', tags: tagged ? [tagged] : [], created: new Date().toISOString() });
+            setViewId(id);
+          }}>📊 New sheet</button>
+          {biz && !courseId && !isSharedAccess ? <NoteShareButton biz={biz} name={bizNameLabel} /> : null}
+        </div>
       </div>
       {/* 📁 folders: open one to see its notes (a new note goes in it); ＋ New folder makes one */}
       <div className="sub note-folders" role="tablist" aria-label="Folders">
