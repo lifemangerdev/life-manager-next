@@ -1,6 +1,6 @@
 'use client';
 import { stockAs, stockText } from '@/lib/budstock';
-import { FormEvent, Fragment, ReactNode, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { FormEvent, Fragment, ReactNode, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { sharedMap } from '@/lib/gmap';
 import { buildRows, keyOf, matchField, nameFieldOf, rowsFromPaste, sheetCsvUrl } from '@/lib/importRows';
 import { loadXlsx, registerSheet, type Sheet } from '@/lib/export';
@@ -74,10 +74,11 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
   const { list, setKey, patch } = useStore();
-  // `only`: just some of the list (e.g. Videos › Shorts), counts and all
-  const everything = only ? list(k).filter(only) : list(k);
-  const shelved = archivable ? everything.filter((r: any) => r.arch).length : 0;
-  const rows = archivable ? everything.filter((r: any) => !r.arch) : everything;
+  // `only`: just some of the list (e.g. Videos › Shorts), counts and all. Memoised so a parent
+  // re-render (a pop-up, a status message, a filter) doesn't re-scan a 60k-row list.
+  const everything = useMemo(() => only ? list(k).filter(only) : list(k), [list, k, only]);
+  const shelved = useMemo(() => archivable ? everything.filter((r: any) => r.arch).length : 0, [archivable, everything]);
+  const rows = useMemo(() => archivable ? everything.filter((r: any) => !r.arch) : everything, [archivable, everything]);
   // ticked rows change together, however many there are
   const archBulk = (archived: boolean) => (ticked: any[], clear: () => void) => (
     <>{bulkMore?.(ticked, clear)}{copyOf ? <span title={`Copy ${ticked.length.toLocaleString('en-IN')}, one a line`}><CopyBtn text={ticked.map(copyOf).join('\n')} label={`Copy ${ticked.length.toLocaleString('en-IN')}, one a line`} /></span> : null}<button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
@@ -101,10 +102,20 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
   // 🔎 a search (or filter) on: the tab counts are of what it finds
   const [narrow, setNarrow] = useState<((rs: any[]) => any[]) | null>(null);
   const onNarrow = (f: ((rs: any[]) => any[]) | null) => setNarrow(() => f);
-  const counted = narrow ? narrow(rows) : rows;
-  const count = (s: string) => counted.filter((r: any) => r.status === s).length;
+  const counted = useMemo(() => narrow ? narrow(rows) : rows, [narrow, rows]);
   // `flagTab` is a box to be ticked (a field) or a test (e.g. a video of a minute or less)
   const flagged = (r: any) => !!flagTab && (typeof flagTab[0] === 'function' ? flagTab[0](r) : !!r[flagTab[0]]);
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const r of counted) { const s = String(r.status); counts[s] = (counts[s] || 0) + 1; }
+    return counts;
+  }, [counted]);
+  const count = (s: string) => statusCounts[s] || 0;
+  const flaggedCount = useMemo(() => counted.filter(flagged).length, [counted, flagTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a stable filter keeps Crud's 60k-row sort cached between unrelated re-renders (typing, pop-ups, tab clicks)
+  const mainFilter = useCallback((r: any) => (!only || only(r)) && (!archivable || !r.arch) && (!tab || (selectedGroup ? groupValue(r) === tab : tab === FLAG ? flagged(r) : r.status === tab)),
+    [only, archivable, tab, selectedGroup, flagTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const archivedFilter = useCallback((r: any) => !!r.arch, []);
   const all = <button className={tab === '' ? 'on' : ''} onClick={() => setTab('')}>{allFirst ? `🗂️ All ${label.toLowerCase()}` : 'All'} ({counted.length.toLocaleString('en-IN')})</button>;
   const activeLabel = tab === FLAG ? flagTab?.[1] : (selectedGroup?.options || tabs)?.find(([value]) => value === tab)?.[1];
   const main = tabs || tabGroups ? (
@@ -131,7 +142,7 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
           <button key={s} className={tab === s ? 'on' : ''} onClick={() => setTab(s)}>{l} ({count(s).toLocaleString('en-IN')})</button>
         ))}
         {/* `flagTab` [field, label]: a tab of the rows with that box ticked, whatever their status (e.g. ⭐ Frequently visited) */}
-        {flagTab ? <button className={tab === FLAG ? 'on' : ''} onClick={() => setTab(FLAG)}>{flagTab[1]} ({counted.filter(flagged).length.toLocaleString('en-IN')})</button> : null}
+        {flagTab ? <button className={tab === FLAG ? 'on' : ''} onClick={() => setTab(FLAG)}>{flagTab[1]} ({flaggedCount.toLocaleString('en-IN')})</button> : null}
         {allFirst ? null : all}
       </div>}
       {/* Grouped views share the search and filters while the grouping changes. */}
@@ -140,7 +151,7 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
         key={tabGroups ? k : tab}
         k={k}
         empty={activeLabel ? `Nothing in “${activeLabel}” yet.` : empty}
-        filter={(r) => (!only || only(r)) && (!archivable || !r.arch) && (!tab || (selectedGroup ? groupValue(r) === tab : tab === FLAG ? flagged(r) : r.status === tab))}
+        filter={mainFilter}
         bulk={archivable ? archBulk(false) : bulkMore}
         rowAct={archivable ? (r) => <>{rowAct?.(r)}{archOne(false)(r)}</> : rowAct}
         subRows={subRows}
@@ -165,7 +176,7 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
         stampFilters={stampFilters}
         onNarrow={onNarrow}
       />
-      {archivable ? <ArchivedFold n={shelved} id={k}><Crud reorderable={reorderable} cardTop={cardTop} galleryHide={galleryHide} sections={sections} k={k} stampFilters={stampFilters} empty="" editable confirmDelete={label.toLowerCase().replace(/s$/, '')} filter={(r) => !!r.arch} bulk={archBulk(true)} rowAct={(r) => <>{rowAct?.(r)}{archOne(true)(r)}</>} extra={extra} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} customSorts={customSorts} tableHide={tableHide} editInName={editInName} copyNames={copyNames} filtersExtra={filtersExtra} titleSuffix={titleSuffix} freeze={freeze} photoInTitle={photoInTitle} /></ArchivedFold> : null}
+      {archivable ? <ArchivedFold n={shelved} id={k}><Crud reorderable={reorderable} cardTop={cardTop} galleryHide={galleryHide} sections={sections} k={k} stampFilters={stampFilters} empty="" editable confirmDelete={label.toLowerCase().replace(/s$/, '')} filter={archivedFilter} bulk={archBulk(true)} rowAct={(r) => <>{rowAct?.(r)}{archOne(true)(r)}</>} extra={extra} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} customSorts={customSorts} tableHide={tableHide} editInName={editInName} copyNames={copyNames} filtersExtra={filtersExtra} titleSuffix={titleSuffix} freeze={freeze} photoInTitle={photoInTitle} /></ArchivedFold> : null}
     </>
   ) : (
     <Crud reorderable={reorderable} cardTop={cardTop} galleryHide={galleryHide} sections={sections} k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} customSorts={customSorts} tableHide={tableHide} editInName={editInName} copyNames={copyNames} filtersExtra={filtersExtra} titleSuffix={titleSuffix} freeze={freeze} parentField={parentField} childLabel={childLabel} photoInTitle={photoInTitle} ownView={ownView} />
@@ -316,15 +327,20 @@ export function StudyOverview() {
 export function ActivityAchievementsLogger() {
   const { list, add, readOnly } = useStore();
   const scope = useScope();
+  const goals = list('goal');
   const entries = list('activityAchievementLog');
-  const existing = new Set(entries.map((entry: any) => String(entry.goalId || '')).filter(Boolean));
-  const completed = list('goal').filter((goal: any) => !goal.arch && goal.status === 'Completed' && goal.kind !== 'Todo' && String(goal.title || '').trim() && onSide(goal, scope === 'all' ? '*' : scope));
-  const pending = completed.filter((goal: any) => !existing.has(String(goal.id)));
-  const addCompleted = () => {
-    const now = new Date().toISOString(), date = today(), added = new Set(existing);
+  const adding = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (readOnly) return;
+    const existing = new Set(entries.map((entry: any) => String(entry.goalId || '')).filter(Boolean));
+    const completed = goals.filter((goal: any) => !goal.arch && goal.status === 'Completed' && goal.kind !== 'Todo' && String(goal.title || '').trim() && onSide(goal, scope === 'all' ? '*' : scope));
+    const pending = completed.filter((goal: any) => !existing.has(String(goal.id)) && !adding.current.has(String(goal.id)));
+    if (!pending.length) return;
+    const now = new Date().toISOString(), date = today();
     pending.forEach((goal: any, index) => {
       const goalId = String(goal.id);
-      if (added.has(goalId)) return;
+      adding.current.add(goalId);
       const ids = bizIds(goal);
       const biz = ids.find((id) => !id.startsWith('wk:'));
       add('activityAchievementLog', {
@@ -338,11 +354,10 @@ export function ActivityAchievementsLogger() {
         notes: [goal.why, goal.notes].filter((value) => String(value || '').trim()).join('\n\n'),
         created: now,
       });
-      added.add(goalId);
     });
-  };
+  }, [readOnly, goals, entries, scope, add]);
+
   return <>
-    {!readOnly ? <div className="lbar"><button type="button" className="btn" disabled={!pending.length} onClick={addCompleted}>🏆 Add completed goals as achievements ({pending.length})</button></div> : null}
     <Crud k="activityAchievementLog" editable editInName dayBreak="date" addLabel="Log an entry"
       confirmDelete="entry" empty="No activities, failures, or achievements logged yet." />
   </>;

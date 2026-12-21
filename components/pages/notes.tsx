@@ -12,6 +12,7 @@ import { createdIso, fmtStamp, RefMany, Stamps, useDropdown } from '../Crud';
 import { takeFindInList } from '../Crud';
 import { cleanHtml, makeChecklist, runTool, tabIndent, tickChecklistAt, toggleChecklistItem, TOOLBAR } from './planner';
 import { InlineTableCell } from '../crud/InlineTableCell';
+import { NoteShareButton } from '../NoteShare';
 import { printRich } from '@/lib/print';
 import { NOTE_FONTS, noteFont, noteFontFamily, type NoteFont } from '@/lib/noteFonts';
 
@@ -391,6 +392,8 @@ function NoteList({ which: tabWhich, tagged, courseId }: { which: Which; tagged?
     patch('note', id, { [field]: field === 'tags' ? tagsOf(value) : value, edited: new Date().toISOString() });
   };
 
+  const biz = tabBiz(which);
+  const bizNameLabel = biz ? (biz.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === biz) || {}).replace(/^💼 /, '') : (list('biz').find((b: any) => String(b.id) === biz)?.name || 'Business')) : '';
   return (
     <>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -401,6 +404,7 @@ function NoteList({ which: tabWhich, tagged, courseId }: { which: Which; tagged?
           add('note', { id, ...(courseId ? { courseId } : {}), kind: 'sheet', title: 'Untitled sheet', sheet: blankSheet(), html: '', share: isWork(which) ? 'Work' : 'Personal', ...(tabBiz(which) ? { biz: [tabBiz(which)] } : {}), folder: folder || '', tags: tagged ? [tagged] : [], created: new Date().toISOString() });
           setViewId(id);
         }}>📊 New sheet</button>
+        {biz && !courseId ? <NoteShareButton biz={biz} name={bizNameLabel} /> : null}
       </div>
       {/* 📁 folders: open one to see its notes (a new note goes in it); ＋ New folder makes one */}
       <div className="sub note-folders" role="tablist" aria-label="Folders">

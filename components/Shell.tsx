@@ -31,6 +31,7 @@ const PhotoZoom = lazy(() => import('./PhotoZoom').then((m) => ({ default: m.Pho
 const CastButton = lazy(() => import('./CastButton').then((m) => ({ default: m.CastButton })));
 const MuscleWords = lazy(() => import('./MuscleWords').then((m) => ({ default: m.MuscleWords })));
 const WorkShareSync = lazy(() => import('./WorkShare').then((m) => ({ default: m.WorkShareSync })));
+const NoteShareSync = lazy(() => import('./NoteShare').then((m) => ({ default: m.NoteShareSync })));
 const VendorSidesSync = lazy(() => import('./VendorSidesSync').then((m) => ({ default: m.VendorSidesSync })));
 const TidyData = lazy(() => import('./TidyData').then((m) => ({ default: m.TidyData })));
 const LockScreen = lazy(() => import('./LockScreen').then((m) => ({ default: m.LockScreen })));
@@ -691,6 +692,7 @@ function AppShell() {
           {scope === 'work' ? null : <WaterReminder />}
           <LockScreen />
           <WorkShareSync />
+          <NoteShareSync />
           <VendorSidesSync />
           <TidyData />
           <MeContactSync />

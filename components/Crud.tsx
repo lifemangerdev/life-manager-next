@@ -4,7 +4,7 @@ import { DEFAULT_PHOTO } from '@/lib/photoFallback';
 import { createPortal } from 'react-dom';
 import { scheduleTimerMatches, stopTimer, RUN_KEY } from '@/lib/timerCore';
 import { scheduleDayMinute } from '@/lib/shiftSchedule';
-import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, lazy, startTransition, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ACTIVITY_USING, ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, jobLabel, inScope, LEARNING_RESOURCES, monthlyLabel, placeTitle, PRODCAT_KEY, type RefCreateTarget, timeOfDay, workDefaults, workOptionLogo } from '@/lib/config';
 import { shortUrl, splitLinks } from '@/lib/links';
 import { goalToTodo, todoToGoal } from '@/lib/convertTask';
@@ -406,7 +406,7 @@ const fieldMark = (f: Field) => f.needWhen ? (f.showWhen ? <span className="fiel
   ? <span className="field-mark optional">(optional)</span>
   : <span className="field-mark required" title="Required">*</span>;
 
-type Sug = { v: string; hint?: string; img?: any; rank?: number; after?: string; docId?: string; sourceId?: string };
+type Sug = { v: string; hint?: string; img?: any; rank?: number; after?: string; docId?: string; sourceId?: string; source?: string };
 /** 🎨 a round swatch of a colour's name, beside the text (nothing for a name that isn't a colour). */
 export const Swatch = ({ c }: { c: any }) => { const bg = colourCss(c); return bg ? <span className="swatch" style={{ background: bg }} aria-hidden="true" /> : null; };
 
@@ -428,7 +428,7 @@ function useSuggestions(f: Field, k: string): Sug[] {
         const sourceId = f.suggestionLink && r.id != null ? `${c}:${r.id}` : undefined;
         const key = sourceId ?? (docId === undefined ? name : `cdoc:${docId}`);
         const photoField = f.suggestionPhotos?.[c];
-        if (name && !out.has(key)) out.set(key, { v, docId, sourceId, img: photoField ? r[photoField] : undefined, hint: f.sl ? f.sl(r, c) : label, rank: i, after: after?.(r, list) || undefined });
+        if (name && !out.has(key)) out.set(key, { v, docId, sourceId, source: c, img: photoField ? r[photoField] : undefined, hint: f.sl ? f.sl(r, c) : label, rank: i, after: after?.(r, list) || undefined });
       })
     )
   );
@@ -663,6 +663,16 @@ export function Combo({ f: field, k, initial, initialLink = '' }: { f: Field; k:
     setFieldValue(input, v);
     if (f.suggestionLink) setLinkedSource(suggestion?.sourceId || '');
     if (expenseName) input.dataset.documentChoice = suggestion?.docId ?? '';
+    // 🍳 Food logger "Made by whom": picking an Organization/Contact auto-sets Homemade vs Outside
+    if (k === 'meal' && field.n === 'madeBy') {
+      const src = suggestion?.source;
+      const paired = input.form?.elements.namedItem('source') as HTMLSelectElement | null;
+      const name = v.trim().toLowerCase();
+      const isVen = src === 'ven' || (name && lst('ven').some((x: any) => String(x.name || '').trim().toLowerCase() === name));
+      const isCon = src === 'con' || (name && lst('con').some((x: any) => String(x.name || '').trim().toLowerCase() === name));
+      if (paired && isVen) { paired.value = 'Outside'; paired.dispatchEvent(new Event('change', { bubbles: true })); }
+      else if (paired && isCon) { paired.value = 'Homemade'; paired.dispatchEvent(new Event('change', { bubbles: true })); }
+    }
     const n = v.trim(), low = n.toLowerCase();
     if (!as || !n) return;
     const now = new Date().toISOString();
@@ -673,6 +683,11 @@ export function Combo({ f: field, k, initial, initialLink = '' }: { f: Field; k:
     // 🏭 a new business nature: kept in Lists › Business natures
     if (as === 'bnat' && !lst('bnat').some((x: any) => String(x.name || '').trim().toLowerCase() === low))
       addRow('bnat', { id: Date.now(), name: n, created: now });
+    // Food logger: creating a new maker implies the source kind
+    if (k === 'meal' && field.n === 'madeBy' && (as === 'con' || as === 'ven')) {
+      const paired = input.form?.elements.namedItem('source') as HTMLSelectElement | null;
+      if (paired) paired.value = as === 'ven' ? 'Outside' : 'Homemade';
+    }
   };
   const dd = useDropdown(items, q, pickAs, f.create || f.createAs ? () => true : undefined, f.create || '', false, f.createAs);
   return (
@@ -3032,14 +3047,17 @@ export function Crud({
   useEffect(() => () => clearTimeout(tableOpenTimer.current), []);
   const closeCell = () => { setCellEdit(null); setErr(''); onFormReset?.(); };
   const collectionBase = C[k];
-  const withProfile = (f: Field): Field => {
-    const derive = f.profileDerive;
-    return derive ? { ...f, derive: (row) => derive(row, S.prof) } : f;
-  };
   // fieldPatch: this page's own take on a field (e.g. Weaknesses: the Word box called Weakness, room for a paragraph)
   // 💼 bookkeeping fields (workOnly, e.g. the accounting head) aren't asked or shown in 👤 Personal mode
   const personal = useScope() === 'life';
-  const c = collectionBase ? { ...collectionBase, f: collectionBase.f.filter((f) => !f.profileWhen || f.profileWhen(S.prof)).map((f) => (fieldPatch?.[f.n] ? { ...f, ...fieldPatch[f.n] } : f)).map(withProfile).map((f) => (personal && f.workOnly ? { ...f, hide: true, noCol: true, noShow: true, filter: false } : f)) } : collectionBase;
+  const c = useMemo(() => {
+    if (!collectionBase) return collectionBase;
+    const withProfile = (f: Field): Field => {
+      const derive = f.profileDerive;
+      return derive ? { ...f, derive: (row) => derive(row, S.prof) } : f;
+    };
+    return { ...collectionBase, f: collectionBase.f.filter((f) => !f.profileWhen || f.profileWhen(S.prof)).map((f) => (fieldPatch?.[f.n] ? { ...f, ...fieldPatch[f.n] } : f)).map(withProfile).map((f) => (personal && f.workOnly ? { ...f, hide: true, noCol: true, noShow: true, filter: false } : f)) };
+  }, [collectionBase, fieldPatch, S.prof, personal]);
   const [pendingDel, setPendingDelState] = useState<any>(null);
   const setPendingDel = (r: any) => { if (r && delAs) delAs.run([r]); else setPendingDelState(r); };
   // ⧉ asks first, like delete
@@ -3200,6 +3218,15 @@ export function Crud({
   const bothSides = useMemo(() => [...list(k), ...additionalRows].filter(filterNow), [list, k, additionalRows, filterNow]);
   // anySide: every row its filter keeps, whatever the Personal / Work switch (e.g. Marketing's words)
   const base = useMemo(() => bothSides.filter((r: any) => anySide || inScope(c, r, scope)).map((r: any) => (asOf ? asOf.view(r) : r)), [bothSides, anySide, c, scope, asOf]);
+  // A 60k-row sort is a long task: show the first screen in stored order, then sort in a
+  // transition after that paint so Chrome stays interactive while Words opens.
+  const largeList = base.length > 5000;
+  const [sortReady, setSortReady] = useState(!largeList);
+  useEffect(() => {
+    if (sortReady || !largeList) return;
+    const frame = requestAnimationFrame(() => startTransition(() => setSortReady(true)));
+    return () => cancelAnimationFrame(frame);
+  }, [sortReady, largeList]);
   // how many rows the switch is hiding (e.g. 3 words in 💼 Work, 61,000 more in 👤 Personal), so a short list isn't a mystery
   const otherSide = scope === 'all' || scopeLocked() ? 0 : bothSides.length - base.length;
   const nowRow = (r: any) => (asOf ? list(k).find((x: any) => x.id === r.id) || r : r);
@@ -3580,6 +3607,21 @@ export function Crud({
     );
   };
   const [flt, setFlt] = useLocalPreference(filterPreferenceKey, EMPTY_FILTERS);
+  // ⌨️ the search box stays usable while Chrome sorts a large list: paint the keystroke now,
+  // then let React schedule the expensive filtered re-render as a transition. On very long lists
+  // (e.g. Words) also wait for a short pause, so holding a key doesn't queue a sort per letter.
+  const [searchText, setSearchText] = useState(flt.__q || '');
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const fltRef = useRef(flt);
+  fltRef.current = flt;
+  const queueSearch = (q: string) => {
+    setSearchText(q);
+    clearTimeout(searchTimer.current);
+    const apply = () => startTransition(() => setFlt({ ...fltRef.current, __q: q }));
+    if (base.length > 5000) searchTimer.current = setTimeout(apply, 180); else apply();
+  };
+  useEffect(() => { clearTimeout(searchTimer.current); setSearchText(flt.__q || ''); }, [flt.__q]);
+  useEffect(() => () => clearTimeout(searchTimer.current), []);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // another page asked to add to this list: open the add form with its values
   useEffect(() => {
@@ -3652,8 +3694,10 @@ export function Crud({
   // Big lists (e.g. tens of thousands of words) must not be filtered and sorted again on every unrelated re-render.
   // The comparator reads current values through a ref; this signature says when the sort itself actually changed.
   const sortSig = JSON.stringify([k, sortBy, c.sort, c.asc, !!pinnable, !!dayReorder, dayBreak, timeOrder?.field, timeOrder?.start, !!reorderable, orderField, moneyF?.n, customSorts?.map(([key]) => key)]);
-  const sortedRows = useMemo(() => applyFilters(c.f, base, flt, list, !!c.done, nameF).sort((a, b) => (pinnable ? (isPinned(b) ? 1 : 0) - (isPinned(a) ? 1 : 0) : 0) || cmp(a, b)),
-    [base, c, flt, list, nameF, sortSig, cmp, pinnable]);
+  const sortedRows = useMemo(() => {
+    const filtered = applyFilters(c.f, base, flt, list, !!c.done, nameF);
+    return sortReady || !largeList ? filtered.sort((a, b) => (pinnable ? (isPinned(b) ? 1 : 0) - (isPinned(a) ? 1 : 0) : 0) || cmp(a, b)) : filtered;
+  }, [base, c, flt, list, nameF, sortSig, cmp, pinnable, sortReady, largeList]);
   // parent → children tree (each level in the current sort order); a child whose parent is filtered out shows at the top level
   const { rows, depth } = useMemo(() => {
     const depth = new Map<any, number>();
@@ -4438,8 +4482,15 @@ export function Crud({
   };
 
   // 🔎 ＋ quick add: the searched names (comma-separated) that aren't in the list yet, added without the form
+  // One pass over the list per change, not one pass per typed name (Words can hold tens of thousands).
+  const knownNames = useMemo(() => {
+    const out = new Set<string>();
+    if (!quickAdd || !nameF) return out;
+    for (const r of list(k)) { const n = String(r[nameF.n] ?? '').trim().toLowerCase(); if (n) out.add(n); }
+    return out;
+  }, [quickAdd, nameF, list, k]);
   const quickNew: string[] = !quickAdd || !nameF ? [] : [...new Set(String(flt.__q || '').split(/[,\n]/).map((x) => x.trim()).filter(Boolean))]
-    .filter((n) => !list(k).some((r: any) => String(r[nameF.n] ?? '').trim().toLowerCase() === n.toLowerCase()));
+    .filter((n) => !knownNames.has(n.toLowerCase()));
   const [quickInBudget, setQuickInBudget] = useState(false);
   const addQuick = () => {
     if (!nameF || !quickNew.length) return;
@@ -4452,7 +4503,7 @@ export function Crud({
     <ListCtx.Provider value={{ k, scheduleSummary: (view === 'table' || view === 'list') && SCHED_KEYS.some((key) => key === k) }}><LockTicksCtx.Provider value={!!lockTicks}>
       <div className="lbar">
         {noAdd ? null : addButton ? addButton(openAdd) : <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => openAdd()}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>}
-        {hasFilters ? <input type="search" className="lsearch" title="Shortcut: S" placeholder={quickAdd ? `🔎 ${t('Search…')} (or type new ones to add, comma-separated)` : `🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => setFlt({ ...flt, __q: e.target.value })} aria-label="Search"
+        {hasFilters ? <input type="search" className="lsearch" title="Shortcut: S" placeholder={quickAdd ? `🔎 ${t('Search…')} (or type new ones to add, comma-separated)` : `🔎 ${t('Search…')}`} value={searchText} onChange={(e) => queueSearch(e.target.value)} aria-label="Search"
           onKeyDown={quickAdd ? (e) => { if (e.key === 'Enter' && quickNew.length) { e.preventDefault(); addQuick(); } } : undefined} /> : null}
         {k === 'word' && quickNew.length > 0 ? <label><input type="checkbox" checked={quickInBudget} onChange={(e) => setQuickInBudget(e.target.checked)} /> {WORD_BUDGET_LABEL}</label> : null}
         {quickAdd && quickNew.length ? <button type="button" className="btn quick-add" onClick={addQuick} title="Added straight away (press Enter in the search box too)">＋ Add {quickNew.length === 1 ? `“${quickNew[0]}”` : `${quickNew.length} ${noun}s`}</button> : null}
