@@ -13,6 +13,8 @@ import { takeFindInList } from '../Crud';
 import { cleanHtml, makeChecklist, runTool, tabIndent, tickChecklistAt, toggleChecklistItem, TOOLBAR } from './planner';
 import { InlineTableCell } from '../crud/InlineTableCell';
 import { NoteShareButton } from '../NoteShare';
+import { NoteDownload } from '../NoteDownload';
+import { type NoteExport } from '@/lib/noteExport';
 import { printRich } from '@/lib/print';
 import { NOTE_FONTS, noteFont, noteFontFamily, type NoteFont } from '@/lib/noteFonts';
 
@@ -350,10 +352,18 @@ function NoteList({ which: tabWhich, tagged, courseId }: { which: Which; tagged?
     const sh = n.sheet || blankSheet(), v = evaluate(sh), esc = (x: any) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
     return `<table>${Array.from({ length: sh.rows }, (_, r) => `<tr>${Array.from({ length: sh.cols }, (_, c) => `<td${(() => { const f = (sh.fmt || {})[cellName(r, c)]; return f ? ` style="${f.bg ? `background:${esc(f.bg)};` : ''}${f.fg ? `color:${esc(f.fg)};` : ''}${f.b ? 'font-weight:700;' : ''}${f.align && /^(left|center|right)$/.test(f.align) ? `text-align:${f.align};` : ''}"` : ''; })()}>${esc(showValue(v[cellName(r, c)] ?? ''))}</td>`).join('')}</tr>`).join('')}</table>`;
   };
-  const print = (n: any) => printRich(n.title || 'Untitled', [n.folder ? `📁 ${n.folder}` : '', ...(n.tags || []).map((t: string) => '#' + t), n.edited ? `Edited ${fmtStamp(n.edited)}` : createdIso(n) ? `Created ${fmtStamp(createdIso(n))}` : ''].filter(Boolean).join(' · '), n.kind === 'sheet' ? sheetHtml(n) : cleanHtml(n.html || ''), {
-    pageSize: noteLayout(n.pageLayout) === 'a4' ? 'a4' : undefined,
+  // the note as a clean document, shared by 🖨️ Print and ⬇️ Download
+  const exportInfo = (n: any): NoteExport => ({
+    title: n.title || 'Untitled',
+    subtitle: [n.folder ? `📁 ${n.folder}` : '', ...(n.tags || []).map((t: string) => '#' + t), n.edited ? `Edited ${fmtStamp(n.edited)}` : createdIso(n) ? `Created ${fmtStamp(createdIso(n))}` : ''].filter(Boolean).join(' · '),
+    html: n.kind === 'sheet' ? sheetHtml(n) : cleanHtml(n.html || ''),
     font: n.kind === 'sheet' ? undefined : noteFont(n.font),
+    a4: noteLayout(n.pageLayout) === 'a4',
   });
+  const print = (n: any) => {
+    const d = exportInfo(n);
+    printRich(d.title, d.subtitle, d.html, { pageSize: d.a4 ? 'a4' : undefined, font: d.font });
+  };
   const rows = all
     .filter((n: any) => !folderFiltered || folderName(n) === (folder ?? ''))
     .filter((n: any) => !tag || (n.tags || []).includes(tag))
@@ -583,6 +593,7 @@ function NoteList({ which: tabWhich, tagged, courseId }: { which: Which; tagged?
           onClose={() => setViewId(null)}
           onEdit={() => { setEditing(view); setEditFull(view.id); setViewId(null); }}
           onPrint={() => print(view)}
+          toolbarActions={<NoteDownload data={exportInfo(view)} />}
           onPrev={vi > 0 ? () => setViewId(rows[vi - 1].id) : undefined}
           onNext={vi < rows.length - 1 ? () => setViewId(rows[vi + 1].id) : undefined}
         >

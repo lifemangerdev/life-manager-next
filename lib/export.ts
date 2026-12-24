@@ -20,7 +20,7 @@ export const loadXlsx = () =>
     document.head.appendChild(s);
   }));
 
-const save = (blob: Blob, name: string) => {
+export const save = (blob: Blob, name: string) => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -90,25 +90,29 @@ export function splitForPages(copy: HTMLElement, size = ROWS_PER_PIECE): HTMLEle
   return out;
 }
 
-const titledFile = (title: string, ext: string) => `${title.replace(/[^\p{L}\p{N} _-]+/gu, ' ').trim().replace(/\s+/g, '-') || 'export'}-${new Date().toISOString().slice(0, 10)}.${ext}`;
+export const titledFile = (title: string, ext: string) => `${title.replace(/[^\p{L}\p{N} _-]+/gu, ' ').trim().replace(/\s+/g, '-') || 'export'}-${new Date().toISOString().slice(0, 10)}.${ext}`;
 const saveUrl = (url: string, name: string) => { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); };
 
-/** Draws a copy off screen, on white, whatever the app's theme, and hands back a canvas. */
-async function drawn(piece: HTMLElement, title: string, board = false) {
+/** Draws a copy (or finished HTML) off screen, on white, whatever the app's theme, and hands back a canvas. */
+async function drawn(content: HTMLElement | string, title: string, board = false, width?: number, extraClass = '') {
   const { toCanvas } = await import('html-to-image');
   const stage = document.createElement('div');
-  stage.className = 'xstage';
-  const h = document.createElement('h1');
-  h.textContent = title;
-  stage.append(h, piece);
+  stage.className = `xstage${extraClass ? ' ' + extraClass : ''}`;
+  if (typeof content === 'string') stage.innerHTML = content;
+  else {
+    const h = document.createElement('h1');
+    h.textContent = title;
+    stage.append(h, content);
+  }
+  if (width) stage.style.width = `${width}px`;
   if (board) stage.style.width = 'max-content';
   document.body.append(stage);
   try {
     const imgs = [...stage.querySelectorAll('img')];
     imgs.forEach((i) => i.removeAttribute('loading'));
     await Promise.all(imgs.map((image) => board ? image.decode() : image.decode().catch(() => {})));
-    const ratio = board ? Math.min(2, 8192 / Math.max(stage.offsetWidth, stage.offsetHeight),
-      Math.sqrt(16_000_000 / (stage.offsetWidth * stage.offsetHeight))) : 2;
+    const stageW = Math.max(1, stage.offsetWidth), stageH = Math.max(1, stage.offsetHeight);
+    const ratio = board ? Math.min(2, 8192 / Math.max(stageW, stageH), Math.sqrt(16_000_000 / (stageW * stageH))) : 2;
     // the stage sits off screen (left: -20000px); drawn as it is, that offset is copied into the picture, which comes out blank
     return await toCanvas(stage, { pixelRatio: ratio, backgroundColor: '#ffffff', skipFonts: true, style: { position: 'static', left: '0', top: '0' }, imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' });
   } finally { stage.remove(); }
@@ -175,11 +179,37 @@ export async function sheetToPDF(sheet: Sheet, empty = 'No entries.') {
   await savePDF(content, sheet.name, 18);
 }
 
+/** Finished HTML as a portrait A4 PDF (used for a single note, at its own width). */
+export async function htmlToPdf(html: string, title: string, width = 794) {
+  const c = await drawn(html, title, false, width, 'note-xstage');
+  const { jsPDF } = await import('jspdf');
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+  addCanvasPages(pdf, c, true);
+  pdf.save(titledFile(title, 'pdf'));
+}
+
+/** Slices a tall canvas into A4 pages: no row is cut in half only when the caller scales a whole piece (tables). */
+function addCanvasPages(pdf: any, c: HTMLCanvasElement, first: boolean) {
+  const M = 24;
+  const inW = pdf.internal.pageSize.getWidth() - M * 2, inH = pdf.internal.pageSize.getHeight() - M * 2;
+  const perPage = Math.floor((inH * c.width) / inW);
+  for (let y = 0; y < c.height; y += perPage) {
+    const h = Math.min(perPage, c.height - y), part = document.createElement('canvas');
+    part.width = c.width; part.height = h;
+    const g = part.getContext('2d')!;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, h); g.drawImage(c, 0, -y);
+    if (!first) pdf.addPage();
+    first = false;
+    pdf.addImage(part.toDataURL('image/jpeg', 0.85), 'JPEG', M, M, inW, (h * inW) / c.width);
+  }
+  return first;
+}
+
 async function savePDF(copy: HTMLElement, title: string, tableRowsPerPage?: number) {
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
-  const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight(), M = 24;
-  const inW = W - M * 2, inH = H - M * 2;
+  const M = 24;
+  const inW = pdf.internal.pageSize.getWidth() - M * 2, inH = pdf.internal.pageSize.getHeight() - M * 2;
   let first = true;
   for (const piece of splitForPages(copy, tableRowsPerPage)) {
     const c = await drawn(piece, title);
@@ -188,18 +218,7 @@ async function savePDF(copy: HTMLElement, title: string, tableRowsPerPage?: numb
       if (!first) pdf.addPage();
       first = false;
       pdf.addImage(c.toDataURL('image/png'), 'PNG', M, M, c.width * scale, c.height * scale, undefined, 'FAST');
-      continue;
-    }
-    const perPage = Math.floor((inH * c.width) / inW);
-    for (let y = 0; y < c.height; y += perPage) {
-      const h = Math.min(perPage, c.height - y), part = document.createElement('canvas');
-      part.width = c.width; part.height = h;
-      const g = part.getContext('2d')!;
-      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, h); g.drawImage(c, 0, -y);
-      if (!first) pdf.addPage();
-      first = false;
-      pdf.addImage(part.toDataURL('image/jpeg', 0.85), 'JPEG', M, M, inW, (h * inW) / c.width);
-    }
+    } else first = addCanvasPages(pdf, c, first);
   }
   pdf.save(titledFile(title, 'pdf'));
 }
