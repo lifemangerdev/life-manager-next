@@ -5205,14 +5205,22 @@ export function BusinessNatures() {
   const count = (r: any, rows: any[]) => rows.filter((x: any) => naturesOf(x.bnature).some((n) => key(n) === key(r.name))).length;
   // 🏭 a business nature opens as its page: its organizations as vendors, leads and customers
   const [open, setOpen] = useState<any>(null);
+  // preference tabs: All, Love, Okay, Hate
+  const [pref, setPref] = useState('');
+  const PREFS: [string, string][] = [['', '🗂️ All'], ['Love', '❤️ Love'], ['Okay', '👍 Okay'], ['Hate', '👎 Hate']];
+  const prefCount = (p: string) => p ? items.filter((r: any) => r.pref === p).length : items.length;
   return (
     <>
       <Hint>The kinds of business: offered as Industry on organizations (Lists › Organization) and on your business profile. Use ↳＋ on an industry to add a sub-industry under it. An industry with the same name as a business or life area is linked to it (no duplicate); a new one also adds its business area. Open one to see its vendors, leads and customers.</Hint>
       {open ? <BusinessNaturePage r={open} onClose={() => setOpen(null)} /> : null}
-      <Crud k="bnat" editable pinnable editInName copyNames confirmDelete="industry" addLabel="Add industry" titlePrefix={(r: any) => `${r.icon || '🏭'} `} parentField="parent" childLabel="sub-industry"
+      <div className="sub" role="tablist" aria-label="Industry by preference">
+        {PREFS.map(([p, l]) => <button key={p || 'all'} type="button" role="tab" aria-selected={pref === p} className={pref === p ? 'on' : ''} onClick={() => setPref(p)}>{l} ({prefCount(p).toLocaleString('en-IN')})</button>)}
+      </div>
+      <Crud key={pref || 'all'} k="bnat" editable pinnable editInName copyNames confirmDelete="industry" addLabel="Add industry" titlePrefix={(r: any) => `${r.icon || '🏭'} `} parentField="parent" childLabel="sub-industry"
+        filter={pref ? (r: any) => r.pref === pref : undefined} defaults={pref ? { pref } : undefined}
         onOpen={(r) => setOpen(r)} openInTable="Open this industry’s page"
         onAdded={biz.onIndustryAdded} onEdited={biz.onIndustryEdited}
-        empty="No industries yet: add one, e.g. Retailer or Cloud kitchen."
+        empty={pref ? `No ${pref.toLowerCase()} industries yet.` : 'No industries yet: add one, e.g. Retailer or Cloud kitchen.'}
         extra={[{ l: 'Organizations', ic: '🏢', after: 'name', cell: (r) => count(r, orgs) || null }, { l: 'Your businesses', ic: '💼', after: 'name', cell: (r) => count(r, bizs) || null }, { l: 'Also an area', ic: '🧩', cell: (r) => { const a = biz.areaTwinOf(r.name); return a ? <span className="tag" title={`Same name as a ${a.kind}: emoji and cover photo stay shared`}>🔗 {a.kind === 'business area' ? 'Business area' : 'Life area'}</span> : null; } }]} />
     </>
   );

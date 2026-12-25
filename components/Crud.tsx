@@ -2232,10 +2232,32 @@ function SubItemsBox({ k, fields, parent, parentField, label, nameField, inherit
   const suggestionsId = useId();
   const [v, setV] = useState('');
   const [waiting, setWaiting] = useState<string[]>([]);
+  // 🏭 Industry: pick an existing industry to put under this one (no duplicate)
+  const pickExisting = k === 'bnat' && parentField === 'parent';
+  const [moving, setMoving] = useState<{ id: string; name: string }[]>([]);
   // 🔖 each sub-item's status, changed right here (a list with a Status choice: Not started · In progress · Completed…)
   const statusF = fields.find((f) => f.n === 'status' && f.t === 'select' && Array.isArray(f.o));
   const setStatus = (x: any, st: string) => patch(k, x.id, { status: st, ...(k === 'todo' ? { done: st === 'Completed' } : {}), edited: new Date().toISOString() });
   const kids = parent ? list(k).filter((x: any) => String(x[parentField] ?? '') === String(parent.id) && !x.arch) : [];
+  const allRows = pickExisting ? list(k).filter((row: any) => !row.arch && String(row[nameField] || '').trim()) : [];
+  const underParent = (row: any) => {
+    if (!parent) return false;
+    let cur: any = row;
+    for (let i = 0; i < 20 && cur && cur[parentField]; i++) {
+      if (String(cur[parentField]) === String(parent.id)) return true;
+      cur = list(k).find((x: any) => String(x.id) === String(cur[parentField]));
+    }
+    return false;
+  };
+  const pickable = pickExisting ? allRows.filter((row: any) => String(row.id) !== String(parent?.id ?? '')
+    && !kids.some((c: any) => String(c.id) === String(row.id)) && !moving.some((m) => m.id === String(row.id))
+    && !waiting.some((w) => w.toLowerCase() === String(row[nameField]).trim().toLowerCase()) && !underParent(row)) : [];
+  const moveKid = (id: string) => {
+    const row = allRows.find((x: any) => String(x.id) === id);
+    if (!row) return;
+    if (parent) { patch(k, row.id, { [parentField]: String(parent.id), edited: new Date().toISOString() }); return; }
+    setMoving([...moving, { id, name: String(row[nameField]) }]);
+  };
   const variationSuggestions = k === 'bud' && parentField === 'varOf'
     ? [...new Map(list(k).filter((row: any) => !row.arch
       && String(row.id) !== String(parent?.id ?? '')
@@ -2252,11 +2274,13 @@ function SubItemsBox({ k, fields, parent, parentField, label, nameField, inherit
     onAdded?.(kid);
     setV('');
   };
-  const n = kids.length + waiting.length;
+  const n = kids.length + waiting.length + moving.length;
+  const cap = label[0].toUpperCase() + label.slice(1);
+  const plural = (cap.endsWith('y') ? cap.slice(0, -1) + 'ies' : cap + 's') + (n ? ` (${n})` : '');
   return (
     <div className="mf subitems" style={{ flexBasis: '100%', gridColumn: '1 / -1' }}>
-      <span className="field-label">↳ {label[0].toUpperCase() + label.slice(1)}s{n ? ` (${n})` : ''} <span className="mu">(optional)</span></span>
-      {parent ? null : <input type="hidden" name="__subs" value={waiting.length ? JSON.stringify(waiting) : ''} />}
+      <span className="field-label">↳ {plural} <span className="mu">(optional)</span></span>
+      {parent ? null : <><input type="hidden" name="__subs" value={waiting.length ? JSON.stringify(waiting) : ''} /><input type="hidden" name="__moves" value={moving.length ? JSON.stringify(moving.map((m) => m.id)) : ''} /></>}
       {n ? (
         <ul className="subitems-list">
           {kids.map((x: any) => (
@@ -2272,9 +2296,18 @@ function SubItemsBox({ k, fields, parent, parentField, label, nameField, inherit
           {waiting.map((w, i) => (
             <li key={'w' + i}><span>{w}</span><button type="button" className="x" aria-label={`Remove ${w}`} onClick={() => setWaiting(waiting.filter((_, j) => j !== i))}>✕</button></li>
           ))}
+          {moving.map((m, i) => (
+            <li key={'m' + i}><span>{m.name}</span><button type="button" className="x" aria-label={`Remove ${m.name}`} onClick={() => setMoving(moving.filter((_, j) => j !== i))}>✕</button></li>
+          ))}
         </ul>
       ) : null}
       <span className="subitems-add">
+        {pickable.length ? (
+          <select value="" aria-label={`Pick an existing ${label}`} onChange={(e) => { if (e.target.value) moveKid(e.target.value); }}>
+            <option value="">{`Pick an existing ${label}…`}</option>
+            {pickable.map((row: any) => <option key={row.id} value={String(row.id)}>{String(row[nameField])}</option>)}
+          </select>
+        ) : null}
         <input type="text" value={v} placeholder={`Add a ${label}, then Enter`} aria-label={`New ${label}`}
           list={variationSuggestions.length ? suggestionsId : undefined}
           onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addKid(); } }} />
@@ -4272,7 +4305,10 @@ export function Crud({
     onAdded?.(row);
     autoPic(row);
     // ↳ sub-items typed while adding it
-    if (parentField) { let subs: string[] = []; try { subs = JSON.parse(String(fd.get('__subs') || '[]')); } catch {} subs.forEach((name, i) => { const kid = newSubItem(c.f, parentField, nameF?.n || 'name', inheritFromParent, row, name, row.id + 1 + i); add(k, kid); onAdded?.(kid); }); }
+    if (parentField) {
+      let subs: string[] = []; try { subs = JSON.parse(String(fd.get('__subs') || '[]')); } catch {} subs.forEach((name, i) => { const kid = newSubItem(c.f, parentField, nameF?.n || 'name', inheritFromParent, row, name, row.id + 1 + i); add(k, kid); onAdded?.(kid); });
+      let moves: string[] = []; try { moves = JSON.parse(String(fd.get('__moves') || '[]')); } catch {} moves.forEach((id) => { const target = list(k).find((x: any) => String(x.id) === String(id)); if (target && String(target.id) !== String(row.id)) patch(k, target.id, { [parentField]: String(row.id), edited: new Date().toISOString() }); });
+    }
     form.reset();
     setFormN(formN + 1);
     setAdding(false);
