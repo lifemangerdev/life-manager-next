@@ -3495,7 +3495,7 @@ export function LifeAreas() {
               ['🏪 Vendors', list('ven').filter((v: any) => !v.arch && areaTop(v.wcat) === key(c.name)).map((v: any) => ({ id: v.id, name: v.name, pic: v.logo }))],
             ]} />)} confirmDelete="business area" parentField="parent" childLabel="sub-area" onOpen={(c) => setOpen({ c, work: true })} rowAct={openBtn((c) => setOpen({ c, work: true }))}
             onAdded={biz.onWorkAdded} onEdited={biz.onWorkEdited} onDeleted={biz.onWorkDeleted}
-            extra={[{ l: 'Linked', ic: '🔗', cell: (c) => biz.linked(!c.parent && !!biz.finTwin(c.name), 'Finance categories for business') }]} />
+            extra={[{ l: 'Linked', ic: '🔗', cell: (c) => biz.linked(!c.parent && !!biz.finTwin(c.name), 'Finance categories for business') }, { l: 'Industry', ic: '🏭', cell: (c) => biz.industryTwinOf(c.name) && !c.parent ? <span className="tag" title="Also an industry (same name): emoji and cover photo stay shared">🔗 Industry</span> : null }]} />
         </Fragment>
       )]]}
       main={
@@ -3521,7 +3521,8 @@ export function LifeAreas() {
         extra={[
           { l: 'Time invested', ic: '⏱️', cell: (c) => { const rs = timeIn(c); return pair(totalMins(rs), totalMins(rs.filter((r: any) => String(r.date || '').startsWith(month))), fmtDur); } },
           { l: 'Money spent', ic: '💰', cell: (c) => { const rs = spentIn(c); return pair(totalAmt(rs), totalAmt(rs.filter((r: any) => String(r.date || '').startsWith(month))), money); } },
-          { l: 'Linked', ic: '🔗', cell: (c) => (hasTwin(list, 'prod', c.name) ? <span className="tag" title="Editing it here also edits it in Finance › Categories">🔗 Linked with Finance › Categories</span> : null) }]}
+          { l: 'Linked', ic: '🔗', cell: (c) => (hasTwin(list, 'prod', c.name) ? <span className="tag" title="Editing it here also edits it in Finance › Categories">🔗 Linked with Finance › Categories</span> : null) },
+          { l: 'Industry', ic: '🏭', cell: (c) => biz.industryTwinOf(c.name) ? <span className="tag" title="Also an industry (same name): emoji and cover photo stay shared">🔗 Industry</span> : null }]}
         confirmDelete="area"
         onEdited={(before, after) => {
           const t = catTxn(list, setKey);
@@ -5189,6 +5190,7 @@ function BusinessNaturePage({ r, onClose }: { r: any; onClose: () => void }) {
 export const BNAT_SEEN_KEY = 'bnatSeen';
 export function BusinessNatures() {
   const { S, list, add, setKey } = useStore();
+  const biz = useBizAreas();
   const key = (v: any) => String(v ?? '').trim().toLowerCase();
   const items = list('bnat'), orgs = list('ven'), bizs = list('biz');
   useEffect(() => {
@@ -5205,12 +5207,13 @@ export function BusinessNatures() {
   const [open, setOpen] = useState<any>(null);
   return (
     <>
-      <Hint>The kinds of business: offered as Industry on organizations (Lists › Organization) and on your business profile. Use ↳＋ on an industry to add a sub-industry under it. Open one to see its vendors, leads and customers.</Hint>
+      <Hint>The kinds of business: offered as Industry on organizations (Lists › Organization) and on your business profile. Use ↳＋ on an industry to add a sub-industry under it. An industry with the same name as a business or life area is linked to it (no duplicate); a new one also adds its business area. Open one to see its vendors, leads and customers.</Hint>
       {open ? <BusinessNaturePage r={open} onClose={() => setOpen(null)} /> : null}
       <Crud k="bnat" editable pinnable editInName copyNames confirmDelete="industry" addLabel="Add industry" titlePrefix={(r: any) => `${r.icon || '🏭'} `} parentField="parent" childLabel="sub-industry"
         onOpen={(r) => setOpen(r)} openInTable="Open this industry’s page"
+        onAdded={biz.onIndustryAdded} onEdited={biz.onIndustryEdited}
         empty="No industries yet: add one, e.g. Retailer or Cloud kitchen."
-        extra={[{ l: 'Organizations', ic: '🏢', after: 'name', cell: (r) => count(r, orgs) || null }, { l: 'Your businesses', ic: '💼', after: 'name', cell: (r) => count(r, bizs) || null }]} />
+        extra={[{ l: 'Organizations', ic: '🏢', after: 'name', cell: (r) => count(r, orgs) || null }, { l: 'Your businesses', ic: '💼', after: 'name', cell: (r) => count(r, bizs) || null }, { l: 'Also an area', ic: '🧩', cell: (r) => { const a = biz.areaTwinOf(r.name); return a ? <span className="tag" title={`Same name as a ${a.kind}: emoji and cover photo stay shared`}>🔗 {a.kind === 'business area' ? 'Business area' : 'Life area'}</span> : null; } }]} />
     </>
   );
 }
