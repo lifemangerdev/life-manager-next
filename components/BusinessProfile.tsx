@@ -18,7 +18,7 @@ import { hasWorkRole, isBizRel } from './pages/people';
 type F = [string, string, string, 'text' | 'para' | 'url' | 'email' | 'tel' | 'maps' | 'nature'];
 const SECTIONS: [string, F[]][] = [
   ['🏷️ About', [
-    ['tagline', 'Tagline', 'e.g. Home-style meals, delivered hot', 'text'], ['bnature', 'Business nature', 'Pick or type one, e.g. Service provider', 'nature'],
+    ['tagline', 'Tagline', 'e.g. Home-style meals, delivered hot', 'text'], ['bnature', 'Industry', 'Pick or type one, e.g. Service provider', 'nature'],
     ['brief', 'Business brief', 'A short description of the business', 'para'], ['about', 'About', 'What the business does, for whom', 'para'], ['offer', 'Products / services', 'e.g. Tiffins, catering, meal plans', 'para'],
     // 🌟 the same vision and mission as in Vision and Goals (the business's statement there): edited in either place
     ['vision', 'Vision', 'Where it’s headed, what it will become', 'para'], ['mission', 'Mission', 'What it does each day to get there', 'para'], ['staff', 'Team size', 'e.g. 12', 'text'],
@@ -113,7 +113,7 @@ function BusinessProfile({ b }: { b: any }) {
         {b.logo ? <AttImg att={b.logo} alt="" className="pf-avatar" /> : <div className="pf-avatar" aria-hidden="true">🏢</div>}
         <div className="pf-id">
           <h3>{b.name || 'Business'}</h3>
-          <div className="mu">{[b.tagline, b.bnature || b.industry].filter(Boolean).join(' · ') || 'Add a tagline and business nature below'}</div>
+          <div className="mu">{[b.tagline, b.bnature || b.industry].filter(Boolean).join(' · ') || 'Add a tagline and industry below'}</div>
           <div className="pf-contact">
             {b.status ? <span>🔖 {b.status}</span> : null}
             {b.start ? <span>📅 Since {fmtDate(b.start)}</span> : null}

@@ -2751,8 +2751,8 @@ const NOINFO_RESET: Record<string, string> = { word: 'off' };
 const EMPTY_FILTERS: Record<string, string> = {};
 const NO_ROWS: any[] = [];
 // Reset earlier view preferences once when a list changes its default.
-const VIEW_RESET: Record<string, string> = { feat: 'gallery-1', prob: 'gallery-1', plog: 'list-1', activityAchievementLog: 'list-1', word: 'gallery-1' };
-const GALLERY_FIRST = ['word', 'goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'wser', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val', 'bank', 'feat', 'prob'];
+const VIEW_RESET: Record<string, string> = { feat: 'gallery-1', prob: 'gallery-1', bnat: 'gallery-1', plog: 'list-1', activityAchievementLog: 'list-1', word: 'gallery-1' };
+const GALLERY_FIRST = ['word', 'goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'wser', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val', 'bank', 'feat', 'prob', 'bnat'];
 
 /* ---------- Sorting ---------- */
 

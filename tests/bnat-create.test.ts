@@ -15,7 +15,7 @@ it('🏭 a vendor’s Business nature can create a new one in Lists › Business
   await act(async () => { createRoot(el).render(h('form', null, h(Combo, { f, k: 'ven', initial: '' }))); });
   const inp = el.querySelector('input[name=bnature]') as HTMLInputElement;
   await act(async () => { inp.focus(); inp.dispatchEvent(new MouseEvent('click', { bubbles: true })); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(inp, 'Drone maker'); inp.dispatchEvent(new Event('input', { bubbles: true })); });
-  const opt = [...el.querySelectorAll('li, button')].find((x) => /Drone maker/.test(x.textContent || '') && /business nature/.test(x.textContent || '')) as HTMLElement;
+  const opt = [...el.querySelectorAll('li, button')].find((x) => /Drone maker/.test(x.textContent || '') && /industry/.test(x.textContent || '')) as HTMLElement;
   expect(opt).toBeTruthy();
   await act(async () => { opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
   expect(added.find(([k]) => k === 'bnat')?.[1].name).toBe('Drone maker');

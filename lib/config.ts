@@ -1889,9 +1889,10 @@ export const C: Record<string, Collection> = {
     f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }),
     f('notes', 'Notes', '🗒️')], sort: 'start', asc: false,
     sections: [['📝 Main', ['name', 'biz', 'cstatus', 'goalTxt', 'chan', 'start', 'end', 'photo']], ['💰 Money & results', ['budget', 'spent', 'leads', 'sales', 'results']], ['🗂️ Other', ['__pics', 'notes']]] },
-  // 🏭 Lists › Business natures (Work): what kind of business an organization or yours is; offered in their Business nature
-  bnat: { f: [f('name', 'Business nature', '🏭', 'text', { ph: 'e.g. Retailer, Cloud kitchen, Consultant' }), f('icon', 'Icon', '😀', 'text', { opt: true, noCol: true, ph: 'An emoji, e.g. 🏪' }),
-    f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', noScope: true },
+  // 🏭 Lists › Industry (Work): what kind of business an organization or yours is; offered in their Industry
+  bnat: { f: [f('name', 'Industry', '🏭', 'text', { ph: 'e.g. Retailer, Cloud kitchen, Consultant' }), f('icon', 'Icon', '😀', 'text', { opt: true, noCol: true, ph: 'An emoji, e.g. 🏪' }),
+    f('parent', 'Part of', '↳', 'ref', { ref: 'bnat', rl: (r: any) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main industry)', opt: true, search: true, noCol: true, noShow: true }),
+    f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'parent', noScope: true },
   // 🧑‍💼 Lists › Roles (designations): each role in your businesses / jobs, what it does and needs; its people are the
   // contacts with that designation (and a role added here is suggested in their Designation)
   role: { f: [f('name', 'Role / designation', '🧑‍💼', 'text', { ph: 'e.g. Head chef, Sales executive' }),
@@ -2155,7 +2156,7 @@ export const C: Record<string, Collection> = {
       f('ig', 'Instagram', '📸', 'url', { opt: true, noCol: true, ph: 'https://instagram.com/…' }),
       f('xl', 'X (Twitter)', '𝕏', 'url', { opt: true, noCol: true, ph: 'https://x.com/…' }),
       f('li', 'LinkedIn', '💼', 'url', { opt: true, noCol: true, ph: 'https://linkedin.com/company/…' }),
-      f('bnature', 'Business nature', '🏭', 'chips', { opt: true, filter: true, o: BIZ_NATURES, from: [['bnat', 'name'], ['ven', 'bnature']], ph: 'e.g. Retailer, Manufacturer (one or more)', create: 'business nature', createAs: [['bnat', '🏭 a new business nature (Lists › Business natures)']] }),
+      f('bnature', 'Industry', '🏭', 'chips', { opt: true, filter: true, o: BIZ_NATURES, from: [['bnat', 'name'], ['ven', 'bnature']], ph: 'e.g. Retailer, Manufacturer (one or more)', create: 'industry', createAs: [['bnat', '🏭 a new industry (Lists › Industry)']] }),
       f('pref', 'Preferred?', '⭐', 'checkbox', { filter: true }),
       // 🏢 been to its office (or shop) yourself, and when
       f('offVis', 'Office visited?', '🏢', 'checkbox', { filter: true }),
@@ -2292,7 +2293,7 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Logger', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Time Logger' }], hrAfter: true }, // (📱 App usage is a tab inside it)
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'database', t: 'Database list' }, { k: 'lifeLeft', t: 'Life left & coming' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'uval', t: 'Un-values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'decision', t: 'Decisions' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'activityAchievementLog', t: 'Activity , Failures & Achievements Logger' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'dream', t: 'Sleep dream log', hideIn: 'work' }, { k: 'prob', t: 'Problems' }, { k: 'tags', t: 'Custom tags' }, { k: PRODCAT_KEY, t: 'Product Categories' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'feat', t: 'Features', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
+    { k: 'ov', t: 'Overview' }, { k: 'database', t: 'Database list' }, { k: 'lifeLeft', t: 'Life left & coming' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'uval', t: 'Un-values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'decision', t: 'Decisions' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'activityAchievementLog', t: 'Activity , Failures & Achievements Logger' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'dream', t: 'Sleep dream log', hideIn: 'work' }, { k: 'prob', t: 'Problems' }, { k: 'tags', t: 'Custom tags' }, { k: PRODCAT_KEY, t: 'Product Categories' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'feat', t: 'Features', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Industry', scope: 'work' },
     { k: 'skin', t: 'Skin care', g: 'Belongings', hideIn: 'work' }, { k: 'cloth', t: 'Grooming', g: 'Belongings', hideIn: 'work' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings', hideIn: 'work' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   // 📍 Places (was Lists › Places) and, at work, 🏢 Organization (also in Lists) have their own place under Archive

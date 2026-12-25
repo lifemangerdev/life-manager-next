@@ -41,7 +41,7 @@ it('➕ a role’s page: pick an existing contact to give them that designation'
 
 it('🏭 Lists › Business natures (Work): starts with the usual ones and those in use; offered on organizations', async () => {
   const { C, NAV } = await import('@/lib/config');
-  expect(NAV.find((n) => n.k === 'lists')!.subs.find((s) => s.k === 'bnat')).toMatchObject({ t: 'Business natures', scope: 'work' });
+  expect(NAV.find((n) => n.k === 'lists')!.subs.find((s) => s.k === 'bnat')).toMatchObject({ t: 'Industry', scope: 'work' });
   expect(C.ven.f.find((f) => f.n === 'bnature')!.from![0]).toEqual(['bnat', 'name']);
   ops.length = 0;
   const { BusinessNatures } = await import('@/components/pages/lists');

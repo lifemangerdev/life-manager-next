@@ -18,13 +18,14 @@ vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => stor
 
 it('🏭 a business nature opens as a page: its vendors, leads and customers', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.setItem('lifemgr-viewreset-bnat', 'gallery-1');
   localStorage.setItem('lifemgr-view-bnat', 'table');
   const { BusinessNatures } = await import('@/components/pages/lists');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(BusinessNatures)); });
   const cell = [...el.querySelectorAll('td')].find((t) => /Retailer/.test(t.textContent || '')) as HTMLElement;
   await act(async () => { (cell.querySelector('.name-open') as HTMLButtonElement).click(); });
-  const tabs = () => [...document.querySelectorAll('[aria-label="Business nature"] [role=tab]')];
+  const tabs = () => [...document.querySelectorAll('[aria-label="Industry"] [role=tab]')];
   expect(tabs().map((b) => b.textContent)).toEqual(['🏪 Vendors (1)', '🎯 Leads (1)', '🛒 Customers (1)']);
   const page = () => document.body.textContent || '';
   expect(page()).toContain('Fresh Mart'); expect(page()).not.toContain('Acme Foods');

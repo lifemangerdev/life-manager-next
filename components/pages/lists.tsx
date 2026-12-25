@@ -5153,12 +5153,12 @@ function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[];
 }
 
 /**
- * 🏭 Lists › Business natures (Work): the kinds of business (Retailer, Manufacturer, Cloud kitchen…). It starts with the
+ * 🏭 Lists › Industry (Work): the kinds of business (Retailer, Manufacturer, Cloud kitchen…). It starts with the
  * usual ones and any already typed on an organization or business (each added once: one you delete stays deleted), and
  * shows how many organizations and businesses have each.
  */
-/** 🏭 A business nature's page: the organizations of that nature, as 🏪 vendors, 🎯 leads and 🛒 customers (one added
- * here gets this nature, and from Leads / Customers that lead status). */
+/** 🏭 An industry's page: the organizations of that industry, as 🏪 vendors, 🎯 leads and 🛒 customers (one added
+ * here gets this industry, and from Leads / Customers that lead status). */
 function BusinessNaturePage({ r, onClose }: { r: any; onClose: () => void }) {
   const { list } = useStore();
   const nat = list('bnat').find((x: any) => String(x.id) === String(r.id)) || r;
@@ -5173,11 +5173,11 @@ function BusinessNaturePage({ r, onClose }: { r: any; onClose: () => void }) {
   const [tab, setTab] = useState('ven');
   const g = groups.find(([k]) => k === tab) || groups[0];
   return (
-    <FullView title={<span className="withpic">{nat.photo ? <AttImg att={nat.photo} alt="" className="logo" /> : nat.icon || '🏭'} {nat.name || 'Business nature'}</span>} onClose={onClose}
+    <FullView title={<span className="withpic">{nat.photo ? <AttImg att={nat.photo} alt="" className="logo" /> : nat.icon || '🏭'} {nat.name || 'Industry'}</span>} onClose={onClose}
       meta={<span className="mu">{groups.map(([, l, ok]) => `${l} ${orgs.filter(ok).length}`).join(' · ')}</span>}>
       {nat.photo ? <AttImg att={nat.photo} alt="" className="prj-cover" /> : null}
       {nat.notes ? <p className="mu" style={{ whiteSpace: 'pre-wrap' }}>{String(nat.notes)}</p> : null}
-      <div className="sub" role="tablist" aria-label="Business nature">
+      <div className="sub" role="tablist" aria-label="Industry">
         {groups.map(([k, l, ok]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l} ({orgs.filter(ok).length})</button>)}
       </div>
       <Crud key={`bnat-${nat.id}-${tab}`} k="ven" anySide editable confirmDelete="organization" addLabel={`Add ${g[1].split(' ')[1].replace(/s$/, '').toLowerCase()}`}
@@ -5205,11 +5205,11 @@ export function BusinessNatures() {
   const [open, setOpen] = useState<any>(null);
   return (
     <>
-      <Hint>The kinds of business: offered as Business nature on organizations (Lists › Organization) and on your business profile. Open one to see its vendors, leads and customers.</Hint>
+      <Hint>The kinds of business: offered as Industry on organizations (Lists › Organization) and on your business profile. Use ↳＋ on an industry to add a sub-industry under it. Open one to see its vendors, leads and customers.</Hint>
       {open ? <BusinessNaturePage r={open} onClose={() => setOpen(null)} /> : null}
-      <Crud k="bnat" editable pinnable editInName copyNames confirmDelete="business nature" addLabel="Add business nature" titlePrefix={(r: any) => `${r.icon || '🏭'} `}
-        onOpen={(r) => setOpen(r)} openInTable="Open this business nature’s page"
-        empty="No business natures yet: add one, e.g. Retailer or Cloud kitchen."
+      <Crud k="bnat" editable pinnable editInName copyNames confirmDelete="industry" addLabel="Add industry" titlePrefix={(r: any) => `${r.icon || '🏭'} `} parentField="parent" childLabel="sub-industry"
+        onOpen={(r) => setOpen(r)} openInTable="Open this industry’s page"
+        empty="No industries yet: add one, e.g. Retailer or Cloud kitchen."
         extra={[{ l: 'Organizations', ic: '🏢', after: 'name', cell: (r) => count(r, orgs) || null }, { l: 'Your businesses', ic: '💼', after: 'name', cell: (r) => count(r, bizs) || null }]} />
     </>
   );
