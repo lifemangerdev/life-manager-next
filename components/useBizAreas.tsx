@@ -85,6 +85,27 @@ export function useBizAreas() {
     if (nf !== fin) setKey(BIZ_CATS_KEY, nf);
     if (nw !== work) setKey(WORK_CATS_KEY, nw);
   };
+  // 🏭 every industry name is also added to Study › Words if it is missing (once: a deleted word stays deleted)
+  const indWordKey = 'lifemgr-ind-word-synced';
+  const syncIndustryWords = () => {
+    try {
+      const done = new Set<string>(JSON.parse(localStorage.getItem(indWordKey) || '[]'));
+      const have = new Set<string>(list('word').map((w: any) => String(w.word ?? '').trim().toLowerCase()));
+      const fresh: string[] = [];
+      let changed = false;
+      list('bnat').forEach((b: any) => {
+        const name = String(b.name ?? '').trim(), k = name.toLowerCase();
+        if (!name || done.has(k)) return;
+        done.add(k); changed = true;
+        if (!have.has(k) && !fresh.some((x) => x.toLowerCase() === k)) { fresh.push(name); have.add(k); }
+      });
+      if (!changed) return;
+      localStorage.setItem(indWordKey, JSON.stringify([...done]));
+      const now = Date.now(), at = new Date().toISOString();
+      fresh.forEach((name, i) => add('word', { id: now + 700 + i, word: name, status: 'Not started', created: at }));
+    } catch {}
+  };
+  const bnatNamesKey = list('bnat').map((b: any) => String(b.name ?? '').trim()).filter(Boolean).join('\u0001');
   useEffect(() => {
     alignTwins(list(BIZ_CATS_KEY), list(WORK_CATS_KEY));
     // a linked pair with a cover photo on one side only: the other gets a copy
@@ -111,6 +132,7 @@ export function useBizAreas() {
       }
     } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { syncIndustryWords(); }, [bnatNamesKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const onFinEdited = (before: any, after: any) => {
     if (before.scope || after.scope) return;
     const t = catTxn(list, setKey);
