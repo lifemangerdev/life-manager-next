@@ -39,6 +39,20 @@ export function useBizAreas() {
     return p ? { key: PROD_CATS_KEY, kind: 'life area', row: p } : null;
   };
   const industryTwinOf = (name: any) => list('bnat').find((b: any) => sameName(b.name, name));
+  // 🏭 a word in Study › Words made from an industry shares its cover photo and notes with the industry / area of the same name
+  const wordOfIndustry = (name: any) => list('word').find((w: any) => sameName(w.word, name));
+  const wordDetailsOf = (name: any) => {
+    const b = list('bnat').find((x: any) => sameName(x.name, name));
+    const a = areaTwinOf(name)?.row;
+    return { photo: b?.photo || a?.photo || null, notes: String(b?.notes || a?.notes || '') };
+  };
+  const syncWordDetails = (before: any, after: any) => {
+    const w = wordOfIndustry(before.name);
+    if (!w) return;
+    if (photoKey(before?.photo) !== photoKey(after?.photo)) void copyPhoto('word', w, after.photo);
+    const oldN = String(before?.notes || '').trim(), newN = String(after?.notes || '').trim(), wN = String(w.notes || '').trim();
+    if (newN !== oldN && (wN === oldN || !wN)) patch('word', w.id, { notes: after.notes || '', edited: new Date().toISOString() });
+  };
   const syncIndTwin = (fromKey: 'bnat' | 'wcat' | 'pcat', before: any, after: any) => {
     if (fromKey === 'wcat' && (before.parent || after.parent)) return;
     const target = fromKey === 'bnat' ? areaTwinOf(before.name) : null;
@@ -48,6 +62,7 @@ export function useBizAreas() {
     // names are not renamed here: what is filed under an area keeps its name
     if ((before.icon || '') !== (after.icon || '')) patch(twinKey, twin.id, { icon: after.icon || '', edited: new Date().toISOString() });
     photoChanged(twinKey, twin, before, after);
+    syncWordDetails(before, after);
   };
   type Txn = ReturnType<typeof catTxn>;
   // what's filed under a category moves with its new name (only work rows: a personal category can share the name)
@@ -102,9 +117,22 @@ export function useBizAreas() {
       if (!changed) return;
       localStorage.setItem(indWordKey, JSON.stringify([...done]));
       const now = Date.now(), at = new Date().toISOString();
-      fresh.forEach((name, i) => add('word', { id: now + 700 + i, word: name, status: 'Not started', created: at }));
+      fresh.forEach((name, i) => {
+        const id = now + 700 + i, d = wordDetailsOf(name);
+        add('word', { id, word: name, status: 'Not started', ...(d.notes ? { notes: d.notes } : {}), created: at });
+        if (d.photo) void copyPhoto('word', { id, photo: null }, d.photo);
+      });
     } catch {}
   };
+  // words made from industries before this change get the cover photo and notes they are missing
+  const fillIndustryWords = () => list('bnat').forEach((b: any) => {
+    if (!b.name) return;
+    const w = wordOfIndustry(b.name);
+    if (!w) return;
+    const d = wordDetailsOf(b.name);
+    if (d.photo && !w.photo) void copyPhoto('word', w, d.photo);
+    if (d.notes && !String(w.notes || '').trim()) patch('word', w.id, { notes: d.notes, edited: new Date().toISOString() });
+  });
   const bnatNamesKey = list('bnat').map((b: any) => String(b.name ?? '').trim()).filter(Boolean).join('\u0001');
   useEffect(() => {
     alignTwins(list(BIZ_CATS_KEY), list(WORK_CATS_KEY));
@@ -132,7 +160,7 @@ export function useBizAreas() {
       }
     } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { syncIndustryWords(); }, [bnatNamesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { syncIndustryWords(); fillIndustryWords(); }, [bnatNamesKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const onFinEdited = (before: any, after: any) => {
     if (before.scope || after.scope) return;
     const t = catTxn(list, setKey);
