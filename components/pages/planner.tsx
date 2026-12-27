@@ -1621,18 +1621,20 @@ export function EventPage({ id, occurrence, onClose, onEdit }: { id: unknown; oc
   );
 }
 
-type CalView = 'week' | 'month' | 'quarter' | 'year';
+type CalView = 'week' | 'month' | 'quarter' | 'year' | 'years';
 const iso = (y: number, m: number, d: number) => ld(new Date(y, m, d));
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const CAL_VIEW_LABEL: Record<CalView, string> = { week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year', years: 'All years' };
 
 export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOnly?: boolean; contentOwner?: string } = {}) {
   const { S, list } = useStore();
   const nav = useContext(NavCtx);
   const [view, setViewState] = useState<CalView>('month');
   useEffect(() => {
-    try { const v = localStorage.getItem('lifemgr-cal-view'); if (v === 'month' || v === 'week' || v === 'quarter' || v === 'year') setViewState(v); } catch {}
+    try { const v = localStorage.getItem('lifemgr-cal-view'); if (v === 'month' || v === 'week' || v === 'quarter' || v === 'year' || v === 'years') setViewState(v); } catch {}
   }, []);
   const setView = (v: CalView) => { setViewState(v); try { localStorage.setItem('lifemgr-cal-view', v); } catch {} };
+  const [yearsMore, setYearsMore] = useState(0);
   const [sel, setSel] = useState(today());
   const currentDay = today();
   const evApi = useRef<{ add: (d?: Record<string, string>) => void; edit: (r: any) => void } | null>(null);
@@ -1689,22 +1691,28 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
     if (view === 'week') setSel(iso(y, m, s.getDate() + 7 * n));
     else if (view === 'year') setSel(iso(y + n, m, 1));
     else if (view === 'quarter') setSel(iso(y, q * 3 + 3 * n, 1));
+    else if (view === 'years') return;
     else setSel(iso(y, m + n, 1));
   };
   const monday = new Date(y, m, s.getDate() - weekPos(s)); // the week's first day (Settings › Start week on)
   const week = Array.from({ length: 7 }, (_, i) => iso(monday.getFullYear(), monday.getMonth(), monday.getDate() + i));
+  const currentYear = new Date().getFullYear();
+  const yearsStart = currentYear - 90;
+  const yearsEnd = currentYear + 100 + yearsMore * 100;
+  const years = Array.from({ length: yearsEnd - yearsStart + 1 }, (_, i) => yearsStart + i);
   const title =
-    view === 'year' ? String(y) : view === 'quarter' ? `Q${q + 1} ${y}` : view === 'week' ? `${fmtDate(week[0])} – ${fmtDate(week[6])}` : `${MONTH_NAMES[m]} ${y}`;
+    view === 'years' ? `All years (${yearsStart} – ${yearsEnd})` : view === 'year' ? String(y) : view === 'quarter' ? `Q${q + 1} ${y}` : view === 'week' ? `${fmtDate(week[0])} – ${fmtDate(week[6])}` : `${MONTH_NAMES[m]} ${y}`;
 
   // days left in the week / month / quarter / year on screen, counted from today
   const [pStart, pEnd] =
     view === 'week' ? [week[0], week[6]]
     : view === 'month' ? [iso(y, m, 1), iso(y, m + 1, 0)]
     : view === 'quarter' ? [iso(y, q * 3, 1), iso(y, q * 3 + 3, 0)]
+    : view === 'years' ? [iso(y, 0, 1), iso(y, 11, 31)]
     : [iso(y, 0, 1), iso(y, 11, 31)];
   const dayN = (d: string) => Math.round(new Date(d + 'T12:00').getTime() / 864e5);
   const tn = dayN(today()), total = dayN(pEnd) - dayN(pStart) + 1;
-  const unit = view === 'week' ? 'this week' : view === 'month' ? MONTH_NAMES[m] : view === 'quarter' ? `Q${q + 1} ${y}` : String(y);
+  const unit = view === 'week' ? 'this week' : view === 'month' ? MONTH_NAMES[m] : view === 'quarter' ? `Q${q + 1} ${y}` : view === 'years' ? 'Years' : String(y);
   const plural = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
   const st = tn > dayN(pEnd) ? 'over' : tn < dayN(pStart) ? 'ahead' : 'now';
   const leftN = dayN(pEnd) - tn, doneN = Math.min(total, Math.max(0, tn - dayN(pStart) + 1));
@@ -1762,14 +1770,14 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
     <>
       <div className="card">
         <div className="cn">
-          <button onClick={() => move(-1)} aria-label="Previous">‹</button>
+          {view !== 'years' ? <button onClick={() => move(-1)} aria-label="Previous">‹</button> : <span />}
           <b>{title}</b>
-          <button onClick={() => move(1)} aria-label="Next">›</button>
-          <button onClick={() => setSel(today())}>Today</button>
+          {view !== 'years' ? <button onClick={() => move(1)} aria-label="Next">›</button> : <span />}
+          <button onClick={() => { setSel(today()); setYearsMore(0); }}>Today</button>
           <button type="button" className="btn addbtn" onClick={() => evApi.current?.add({ date: sel })} title={`Add ${contentOnly ? 'content' : 'an event'} on ${fmtDate(sel)}`}>＋ {contentOnly ? 'Add content' : 'Add event'}</button>
           <div className="vtog" role="group" aria-label="Calendar view" style={{ marginLeft: 'auto' }}>
-            {(['week', 'month', 'quarter', 'year'] as CalView[]).map((v) => (
-              <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
+            {(['week', 'month', 'quarter', 'year', 'years'] as CalView[]).map((v) => (
+              <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{CAL_VIEW_LABEL[v]}</button>
             ))}
           </div>
         </div>
@@ -1816,6 +1824,18 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
               </div>
             ))}
           </div>
+        ) : null}
+        {view === 'years' ? (
+          <>
+            <div className="yr cal-years" aria-label="All years">
+              {years.map((yr) => (
+                <button key={yr} type="button" className={'yrt' + (yr === y ? ' on' : '') + (yr === new Date().getFullYear() ? ' t' : '')} onClick={() => { setSel(iso(yr, 0, 1)); setView('year'); }}>{yr}</button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
+              <button type="button" className="btn" onClick={() => setYearsMore((n) => n + 1)}>Load more years</button>
+            </div>
+          </>
         ) : null}
         {!contentOnly && (
           <div className="clegend">
