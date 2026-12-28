@@ -37,8 +37,9 @@ import { regionOfPlace } from '@/lib/geo';
 import { Comments, CopySelectedContacts, hasWorkRole, isBizRel, Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerFor, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
 import { inertBox } from '@/lib/links';
+import { setTabInUrl, slugify } from '@/lib/slug';
 import { WordSpiderweb } from './WordSpiderweb';
-import { DEFAULT_WORD_TEMPLATE, notesFromTemplate } from '@/lib/notesTemplate';
+import { DEFAULT_WORD_TEMPLATE, DEFAULT_SKILL_TEMPLATE, notesFromTemplate } from '@/lib/notesTemplate';
 import { CourseNotes } from './notes';
 import { cleanHtml, makeChecklist, runTool, JournalDayAssignment, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
 import { fromBudget, fromPlace } from '@/lib/placeitems';
@@ -67,9 +68,9 @@ export function useNotMet() {
 }
 
 const FLAG = '__flag';
-type ListTabGroup = { field: 'status' | 'prio'; label: string; options: [string, string][]; missing?: string };
+type ListTabGroup = { field: string; label: string; options: [string, string][]; missing?: string; match?: (row: any, value: string) => boolean; defaults?: Record<string, any> | ((value: string) => Record<string, any> | undefined) };
 
-function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, tabGroups, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, customSorts, tableHide, editInName, copyNames, filtersExtra, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows, stampFilters, pinnable, quickAdd, openInTable, reorderable, cardTop, galleryHide }: { sections?: [string, string[]][]; cardTop?: (r: any) => ReactNode; galleryHide?: string[]; reorderable?: boolean; openInTable?: string; quickAdd?: boolean; pinnable?: boolean; stampFilters?: boolean; rowAct?: (r: any) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[], clear: () => void) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; tabGroups?: ListTabGroup[]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; customSorts?: React.ComponentProps<typeof Crud>['customSorts']; tableHide?: string[]; editInName?: boolean; copyNames?: boolean; filtersExtra?: ReactNode; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView']; addDefaults?: Record<string, any> }) {
+function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, tabGroups, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, customSorts, tableHide, editInName, copyNames, filtersExtra, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows, stampFilters, pinnable, quickAdd, openInTable, reorderable, cardTop, galleryHide }: { sections?: [string, string[]][]; cardTop?: (r: any) => ReactNode; galleryHide?: string[]; reorderable?: boolean; openInTable?: string; quickAdd?: boolean; pinnable?: boolean; stampFilters?: boolean; rowAct?: (r: any, inTab?: (r: any) => boolean) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[], clear: () => void) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; tabGroups?: ListTabGroup[]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; customSorts?: React.ComponentProps<typeof Crud>['customSorts']; tableHide?: string[]; editInName?: boolean; copyNames?: boolean; filtersExtra?: ReactNode; titleSuffix?: (row: any, inTab?: (r: any) => boolean) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView']; addDefaults?: Record<string, any> }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -92,7 +93,8 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
   const [tab, setTab] = useState(tabs && !allFirst && !findingIn(k) ? tabs[0][0] : '');
   const [group, setGroup] = useState<ListTabGroup['field'] | ''>('');
   const selectedGroup = tabGroups?.find((entry) => entry.field === group);
-  const groupValue = (row: any) => selectedGroup ? row[selectedGroup.field] || selectedGroup.missing : undefined;
+  const inGroup = (row: any, value: string) => selectedGroup?.match ? !!selectedGroup.match(row, value) : (selectedGroup ? (row[selectedGroup.field] || selectedGroup.missing) === value : false);
+  const groupValue = (row: any) => selectedGroup ? (selectedGroup.match ? selectedGroup.missing : (row[selectedGroup.field] || selectedGroup.missing)) : undefined;
   const selectGroup = (entry?: ListTabGroup) => {
     const field = entry?.field || '';
     if (field === group) return;
@@ -113,7 +115,7 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
   const count = (s: string) => statusCounts[s] || 0;
   const flaggedCount = useMemo(() => counted.filter(flagged).length, [counted, flagTab]); // eslint-disable-line react-hooks/exhaustive-deps
   // a stable filter keeps Crud's 60k-row sort cached between unrelated re-renders (typing, pop-ups, tab clicks)
-  const mainFilter = useCallback((r: any) => (!only || only(r)) && (!archivable || !r.arch) && (!tab || (selectedGroup ? groupValue(r) === tab : tab === FLAG ? flagged(r) : r.status === tab)),
+  const mainFilter = useCallback((r: any) => (!only || only(r)) && (!archivable || !r.arch) && (!tab || (selectedGroup ? inGroup(r, tab) : tab === FLAG ? flagged(r) : r.status === tab)),
     [only, archivable, tab, selectedGroup, flagTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const archivedFilter = useCallback((r: any) => !!r.arch, []);
   const all = <button className={tab === '' ? 'on' : ''} onClick={() => setTab('')}>{allFirst ? `🗂️ All ${label.toLowerCase()}` : 'All'} ({counted.length.toLocaleString('en-IN')})</button>;
@@ -131,7 +133,7 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
           {selectedGroup ? (
             <div className="sub" role="group" aria-label={`${label} by ${selectedGroup.label.toLowerCase()}`}>
               {selectedGroup.options.map(([value, name]) => (
-                <button key={value} type="button" className={tab === value ? 'on' : ''} aria-pressed={tab === value} onClick={() => setTab(value)}>{name} ({counted.filter((row) => groupValue(row) === value).length.toLocaleString('en-IN')})</button>
+                <button key={value} type="button" className={tab === value ? 'on' : ''} aria-pressed={tab === value} onClick={() => setTab(value)}>{name} ({counted.filter((row) => inGroup(row, value)).length.toLocaleString('en-IN')})</button>
               ))}
             </div>
           ) : null}
@@ -153,9 +155,10 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
         empty={activeLabel ? `Nothing in “${activeLabel}” yet.` : empty}
         filter={mainFilter}
         bulk={archivable ? archBulk(false) : bulkMore}
-        rowAct={archivable ? (r) => <>{rowAct?.(r)}{archOne(false)(r)}</> : rowAct}
+        rowAct={archivable ? (r) => <>{rowAct?.(r, mainFilter)}{archOne(false)(r)}</> : rowAct ? (r) => rowAct(r, mainFilter) : undefined}
+        titleSuffix={titleSuffix ? (r) => titleSuffix(r, mainFilter) : undefined}
         subRows={subRows}
-        defaults={{ ...addDefaults, ...(tab === FLAG ? (typeof flagTab![0] === 'string' ? { [flagTab![0]]: 'on' } : {}) : tab ? { [selectedGroup?.field || 'status']: tab } : {}) }}
+        defaults={{ ...addDefaults, ...(tab === FLAG ? (typeof flagTab![0] === 'string' ? { [flagTab![0]]: 'on' } : {}) : tab && selectedGroup ? (typeof selectedGroup.defaults === 'function' ? (selectedGroup.defaults(tab) || {}) : (selectedGroup.defaults || { [selectedGroup.field]: tab })) : (tab ? { status: tab } : {})) }}
         editable
         confirmDelete={label.toLowerCase().replace(/s$/, '')}
         onChange={onChange}
@@ -165,7 +168,6 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
         onOpen={onOpen}
         openInTable={openInTable}
         sortFields={sortFields} customSorts={customSorts} tableHide={tableHide} editInName={editInName} copyNames={copyNames} filtersExtra={filtersExtra}
-        titleSuffix={titleSuffix}
         freeze={freeze}
         pinnable={pinnable}
         quickAdd={quickAdd}
@@ -176,7 +178,7 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
         stampFilters={stampFilters}
         onNarrow={onNarrow}
       />
-      {archivable ? <ArchivedFold n={shelved} id={k}><Crud reorderable={reorderable} cardTop={cardTop} galleryHide={galleryHide} sections={sections} k={k} stampFilters={stampFilters} empty="" editable confirmDelete={label.toLowerCase().replace(/s$/, '')} filter={archivedFilter} bulk={archBulk(true)} rowAct={(r) => <>{rowAct?.(r)}{archOne(true)(r)}</>} extra={extra} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} customSorts={customSorts} tableHide={tableHide} editInName={editInName} copyNames={copyNames} filtersExtra={filtersExtra} titleSuffix={titleSuffix} freeze={freeze} photoInTitle={photoInTitle} /></ArchivedFold> : null}
+      {archivable ? <ArchivedFold n={shelved} id={k}><Crud reorderable={reorderable} cardTop={cardTop} galleryHide={galleryHide} sections={sections} k={k} stampFilters={stampFilters} empty="" editable confirmDelete={label.toLowerCase().replace(/s$/, '')} filter={archivedFilter} bulk={archBulk(true)} rowAct={(r) => <>{rowAct?.(r, archivedFilter)}{archOne(true)(r)}</>} extra={extra} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} customSorts={customSorts} tableHide={tableHide} editInName={editInName} copyNames={copyNames} filtersExtra={filtersExtra} titleSuffix={titleSuffix ? (r) => titleSuffix(r, archivedFilter) : undefined} freeze={freeze} photoInTitle={photoInTitle} /></ArchivedFold> : null}
     </>
   ) : (
     <Crud reorderable={reorderable} cardTop={cardTop} galleryHide={galleryHide} sections={sections} k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} customSorts={customSorts} tableHide={tableHide} editInName={editInName} copyNames={copyNames} filtersExtra={filtersExtra} titleSuffix={titleSuffix} freeze={freeze} parentField={parentField} childLabel={childLabel} photoInTitle={photoInTitle} ownView={ownView} />
@@ -577,7 +579,6 @@ const skillsCol = (k: string): Extra => ({ l: 'Skills', ic: '🛠️', cell: (r)
 /** Lists › Skills: by status, like Books and Courses. */
 /** 🔖 a skill's status as a chip on its card */
 const SK_ICON: Record<string, string> = { 'Want to learn': '🎯', Learning: '📖', 'Have it': '✅' };
-export const Skills = () => <SkillsPage />;
 function GroupSelectedSkills({ rows, groups, clear }: { rows: any[]; groups: Map<string, string>; clear: () => void }) {
   const { setKey } = useStore();
   const [open, setOpen] = useState(false);
@@ -600,8 +601,13 @@ function GroupSelectedSkills({ rows, groups, clear }: { rows: any[]; groups: Map
     </span>
   );
 }
-function SkillsPage() {
+export function Skills() {
   const { S, list, patch, add, setKey } = useStore();
+  const [tab, setTab] = useState<'sk' | 'tpl'>('sk');
+  const [open, setOpen] = useState<any>(null);
+  useEffect(() => {
+    if (typeof add === 'function' && !list('sktpl').length) add('sktpl', { id: Date.now(), name: 'Default', html: DEFAULT_SKILL_TEMPLATE, def: true, created: new Date().toISOString() });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = new Map<string, string>();
   for (const skill of list('sk')) {
     const group = String(skill.skillGroup ?? '').trim();
@@ -623,14 +629,120 @@ function SkillsPage() {
   // (only its courses: books and videos list their skills the other way)
   const crsOnly = (x: any) => (x ? { ...x, from: ([] as string[]).concat(x.from || []).filter((v) => String(v).startsWith('crs:')) } : null);
   const sync = (r: any, b?: any) => syncBackLinks(list, patch, 'sk', 'from', 'skills', crsOnly(b), crsOnly(r));
+  const syncToWords = (r: any) => {
+    const title = String(r?.title || '').trim();
+    if (!title) return;
+    if (list('word').some((w: any) => nameKey(w.word) === nameKey(title))) return;
+    if (typeof add !== 'function') return;
+    const now = new Date().toISOString();
+    add('word', { id: Date.now(), word: title, photo: r.photo || null, notes: r.notes || '', meaning: r.notes || '', html: r.html || '', tpl: r.tpl || '', created: now, edited: now });
+  };
+  const afterSave = (r: any, b?: any) => { sync(r, b); syncToWords(r); };
+  // ⭐ one star per sub-tab: shown next to every skill in Table, List, Gallery and By group views
+  const starBtn = (r: any, inTab?: (x: any) => boolean) => {
+    const on = !!r.star;
+    return <button type="button" className={'x role-star sk-star' + (on ? ' on' : '')} aria-pressed={on} aria-label={`${on ? 'Unstar' : 'Star'} ${r.title}`} title={on ? 'Starred' : 'Star'}
+      onClick={(e) => {
+        e.stopPropagation();
+        const now = new Date().toISOString();
+        if (on) patch('sk', r.id, { star: false, edited: now });
+        else {
+          for (const s of list('sk')) if (s.id !== r.id && s.star && (!inTab || inTab(s))) patch('sk', s.id, { star: false, edited: now });
+          patch('sk', r.id, { star: true, edited: now });
+        }
+      }}>{on ? '⭐' : '☆'}</button>;
+  };
   return (
-  <StatusList k="sk" reorderable galleryHide={['status']} cardTop={(r) => (r.status ? <span className={'tag sk-chip sk-' + String(r.status).toLowerCase().replace(/\s+/g, '-')}>{SK_ICON[r.status] || '🔖'} {r.status}</span> : null)} afterSave={sync} label="Skills" statuses={['Want to learn', 'Learning', 'Have it']} empty="No skills yet — add one you have or want to learn." tabs={[['Learning', '📖 Learning'], ['Want to learn', '🎯 Want to learn'], ['Have it', '✅ Have it']]} sortFields={['lvl', 'stype']}
+    <>
+      <div className="sub" role="tablist" aria-label="Skill sections" style={{ flexWrap: 'wrap' }}>
+        <button type="button" role="tab" aria-selected={tab === 'sk'} className={tab === 'sk' ? 'on' : ''} onClick={() => setTab('sk')}>🛠️ Skills</button>
+        <button type="button" role="tab" aria-selected={tab === 'tpl'} className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button>
+      </div>
+      {tab === 'tpl' ? <SkillTemplates /> : (
+  <StatusList k="sk" reorderable galleryHide={['status']} cardTop={(r) => (r.status ? <span className={'tag sk-chip sk-' + String(r.status).toLowerCase().replace(/\s+/g, '-')}>{SK_ICON[r.status] || '🔖'} {r.status}</span> : null)} afterSave={afterSave} onOpen={setOpen} label="Skills" statuses={['Want to learn', 'Learning', 'Have it']} empty="No skills yet — add one you have or want to learn." tabGroups={[
+    { field: 'status', label: 'Learning status', options: [['Learning', 'Learning'], ['Want to learn', 'Want to learn'], ['Have it', 'master']], match: (row, value) => {
+      const norm = (v: any) => String(v || '').toLowerCase().replace(/\s+/g, '');
+      const aliases: Record<string, string[]> = { learning: ['learning'], 'wanttolearn': ['wanttolearn', 'wantto'], haveit: ['haveit', 'have', 'master', 'mastered', 'done'] };
+      return (aliases[norm(value)] || [norm(value)]).includes(norm(row?.status));
+    } },
+    { field: 'doingFor', label: 'For', options: [['love', 'Love'], ['money', 'Money'], ['survival', 'Survival'], ['love+money', 'Love + Money']], match: (row, value) => {
+      const vals = ([] as any[]).concat(row?.doingFor || []).map((v) => String(v || '').toLowerCase().replace(/\s+/g, ''));
+      const has = (needle: string) => vals.some((v) => v === needle || v === needle.replace(/\s+/g, ''));
+      if (value === 'love') return has('love');
+      if (value === 'money') return has('money');
+      if (value === 'survival') return has('survival') || has('survial');
+      if (value === 'love+money') return has('love') && has('money');
+      return false;
+    }, defaults: (value) => {
+      if (value === 'love') return { doingFor: ['love'] };
+      if (value === 'money') return { doingFor: ['money'] };
+      if (value === 'survival') return { doingFor: ['survival'] };
+      if (value === 'love+money') return { doingFor: ['love', 'money'] };
+      return {};
+    } },
+  ]} sortFields={['lvl', 'stype']}
     bulkMore={(rows, clear) => <GroupSelectedSkills rows={rows} groups={groups} clear={clear} />}
     ownView={{ label: 'By group', ic: '🗂️', render: (rows, actions) => (
       <GroupedCards k="sk" rows={rows} none={ungrouped} groupOf={(skill) => groups.get(nameKey(skill.skillGroup)) || ''}
-        onOpen={actions.edit} img={(skill) => skill.photo ? <AttImg att={skill.photo} alt="" className="logo" /> : <span aria-hidden="true">🛠️</span>} />
+        mark={{ field: 'star', on: '⭐', off: '☆', word: 'Star', done: 'Starred', single: true }} onOpen={actions.edit} img={(skill) => skill.photo ? <AttImg att={skill.photo} alt="" className="logo" /> : <span aria-hidden="true">🛠️</span>} />
     ) }}
-    extra={[timeCol, { l: 'People', ic: '👥', cell: (r) => <Backlinks from="con" field="skills" target={`sk:${r.id}`} name="name" /> }]} />
+    titleSuffix={starBtn}
+    extra={[timeCol, { l: 'People', ic: '👥', cell: (r) => <Backlinks from="con" field="skills" target={`sk:${r.id}`} name="name" /> }, { l: 'Details', ic: '📄', cell: (r) => <button type="button" className="fclear" onClick={() => setOpen(r)}>{r.html ? '📄 Open' : '📄 Fill in'}</button> }]} />
+      )}
+      {open ? <SkillNotes key={open.id} skill={list('sk').find((x: any) => x.id === open.id) || open} onClose={() => setOpen(null)} /> : null}
+    </>
+  );
+}
+
+function SkillTemplates() {
+  return <NotesTemplates collection="sk" templateCollection="sktpl" templateField="tpl" title="📄 Skill notes templates"
+    description="A skill’s Details sheet starts from its chosen template or the default." builtIn={DEFAULT_SKILL_TEMPLATE} />;
+}
+
+/** A skill's details sheet: rich text, starting from a template; saved on the skill. */
+function SkillNotes({ skill, onClose }: { skill: any; onClose: () => void }) {
+  const { list, patch, readOnly } = useStore();
+  const templates = list('sktpl');
+  const assigned = templates.find((t: any) => String(t.id) === String(skill.tpl));
+  const [pickTpl, setPickTpl] = useState(() => String((assigned || templates.find((t: any) => t.def) || templates[0])?.id ?? ''));
+  const ed = useRef<HTMLDivElement | null>(null);
+  const fromTemplate = (id: string) => {
+    const t = templates.find((x: any) => String(x.id) === String(id));
+    return cleanHtml(notesFromTemplate({ name: String(skill.title || '') }, t?.html || DEFAULT_SKILL_TEMPLATE));
+  };
+  const opened = useRef('');
+  const [saving, setSaving] = useState(false);
+  const [wrote, setWrote] = useState(false);
+  const saveTo = useRef((_: string) => {});
+  saveTo.current = (html) => patch('sk', skill.id, { html: cleanHtml(html), tpl: pickTpl, edited: new Date().toISOString() });
+  const saver = useRef(autoSaver<string>((html) => saveTo.current(html), 800, setSaving)).current;
+  useEffect(() => saver.flush, [saver]);
+  const changed = () => { if (ed.current) { saver.change(ed.current.innerHTML); setWrote(true); } };
+  const edRef = (el: HTMLDivElement | null) => {
+    ed.current = el;
+    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml(skill.html || fromTemplate(pickTpl)); opened.current = el.innerHTML; }
+  };
+  return (
+    <Popup title={<>📄 {skill.title}</>} onClose={onClose} expandable>
+      <div className="tb">
+        {TOOLBAR.map(([cmd, label, title, arg]) => (
+          <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); runTool(cmd, arg); }}>{label}</button>
+        ))}
+      </div>
+      <div className="ed rt" ref={edRef} contentEditable={!readOnly} suppressContentEditableWarning data-ph="Write about this skill…" onInput={changed}
+        onKeyDown={(e) => { if (ed.current) stampOnAt(e, ed.current); }} />
+      <div className="modal-act">
+        {templates.length > 1 ? (
+          <select value={pickTpl} onChange={(e) => setPickTpl(e.target.value)} title="The template ↺ Start from template uses" style={{ width: 'auto' }}>
+            {templates.map((t: any) => <option key={t.id} value={String(t.id)}>{t.def ? '⭐ ' : ''}{t.name}</option>)}
+          </select>
+        ) : null}
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = fromTemplate(pickTpl); changed(); } }}>↺ Start from template</button>
+        {wrote ? <span className="mu" role="status" style={{ fontSize: 13, alignSelf: 'center' }}>{saving ? 'Saving…' : '✓ Saved'}</span> : null}
+        {wrote ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Go back to how it was when you opened it" onClick={() => { if (ed.current) { ed.current.innerHTML = opened.current; changed(); } }}>↩ Undo changes</button> : null}
+        <button type="button" className="btn" onClick={() => { saver.flush(); onClose(); }}>Done</button>
+      </div>
+    </Popup>
   );
 }
 
@@ -4186,15 +4298,23 @@ function isGovernmentOrg(v: any) {
 
 function OrganizationOverview({ open }: { open: (label: string) => void }) {
   const list = useScopedList();
+  const [noInfo, setNoInfoState] = useState(false);
+  useEffect(() => { try { setNoInfoState(localStorage.getItem('lifemgr-noinfo-orgov') === '1'); } catch {} }, []);
+  const setNoInfo = (v: boolean) => { setNoInfoState(v); try { localStorage.setItem('lifemgr-noinfo-orgov', v ? '1' : '0'); } catch {} };
   const organizations = list('ven').filter((org) => !org.arch);
   return (
-    <div className="hg">
-      <HomeCard icon="🗂️" title="All organizations" rows={[['Saved', organizations.length]]} onOpen={() => open('🗂️ All')} />
-      <HomeCard icon="🏪" title="Vendors" rows={[]} onOpen={() => open('🏪 Vendors')} />
-      <HomeCard icon="🎯" title="Leads" rows={[['Leads', organizations.filter(isLeadOrg).length]]} onOpen={() => open('🎯 Leads')} />
-      <HomeCard icon="🛒" title="Customers" rows={[['Customers', organizations.filter(isCustOrg).length]]} onOpen={() => open('🛒 Customers')} />
-      <HomeCard icon="🏛️" title="Government" rows={[['Organizations', organizations.filter(isGovernmentOrg).length]]} onOpen={() => open('🏛️ Gov')} />
-    </div>
+    <>
+      <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 8px' }}>
+        <button type="button" className={'fclear info-tog' + (noInfo ? '' : ' set')} aria-pressed={!noInfo} onClick={() => setNoInfo(!noInfo)}>{noInfo ? 'ℹ️ Info off' : 'ℹ️ Info on'}</button>
+      </div>
+      <div className="hg">
+        <HomeCard icon="🗂️" title="All organizations" rows={[['Saved', organizations.length]]} bare={noInfo} onOpen={() => open('🗂️ All')} />
+        <HomeCard icon="🏪" title="Vendors" rows={[]} bare={noInfo} onOpen={() => open('🏪 Vendors')} />
+        <HomeCard icon="🎯" title="Leads" rows={[['Leads', organizations.filter(isLeadOrg).length]]} bare={noInfo} onOpen={() => open('🎯 Leads')} />
+        <HomeCard icon="🛒" title="Customers" rows={[['Customers', organizations.filter(isCustOrg).length]]} bare={noInfo} onOpen={() => open('🛒 Customers')} />
+        <HomeCard icon="🏛️" title="Government" rows={[['Organizations', organizations.filter(isGovernmentOrg).length]]} bare={noInfo} onOpen={() => open('🏛️ Gov')} />
+      </div>
+    </>
   );
 }
 
@@ -4355,24 +4475,27 @@ export function Organization() {
   const { list: allList, add, patch } = useStore();
   // ⚔️ a competitor added from Lists › Competitors is an organization too: show it here even if that page wasn't reopened
   useEffect(() => backfillCompOrgs(allList, add, patch), [allList, add, patch]);
-  const [tab, setTab] = useState<'ov' | 'all' | 'vendors' | 'for' | 'leads' | 'customers' | 'gov' | 'templates'>('ov');
+  const [tab, setTabState] = useState<'ov' | 'all' | 'vendors' | 'for' | 'leads' | 'customers' | 'gov' | 'templates'>('ov');
+  const setTab = (t: 'ov' | 'all' | 'vendors' | 'for' | 'leads' | 'customers' | 'gov' | 'templates', label?: string) => { setTabState(t); if (label) setTabInUrl('tab', slugify(label)); };
   return (
     <>
       <div className="sub" role="tablist" aria-label="Organization sections" style={{ flexWrap: 'wrap' }}>
-        <button type="button" role="tab" aria-selected={tab === 'ov'} className={tab === 'ov' ? 'on' : ''} onClick={() => setTab('ov')}>🗺️ Overview</button>
-        <button type="button" role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>🗂️ All</button>
-        <button type="button" role="tab" aria-selected={tab === 'vendors'} className={tab === 'vendors' ? 'on' : ''} onClick={() => setTab('vendors')}>🏪 Vendors</button>
-        <button type="button" role="tab" aria-selected={tab === 'for'} className={tab === 'for' ? 'on' : ''} onClick={() => setTab('for')}>🎯 For</button>
-        <button type="button" role="tab" aria-selected={tab === 'leads'} className={tab === 'leads' ? 'on' : ''} onClick={() => setTab('leads')}>🎯 Leads</button>
-        <button type="button" role="tab" aria-selected={tab === 'customers'} className={tab === 'customers' ? 'on' : ''} onClick={() => setTab('customers')}>🛒 Customers</button>
-        <button type="button" role="tab" aria-selected={tab === 'gov'} className={tab === 'gov' ? 'on' : ''} onClick={() => setTab('gov')}>🏛️ Gov</button>
-        <button type="button" role="tab" aria-selected={tab === 'templates'} className={tab === 'templates' ? 'on' : ''} onClick={() => setTab('templates')}>📄 Notes templates</button>
+        <button type="button" role="tab" aria-selected={tab === 'ov'} className={tab === 'ov' ? 'on' : ''} onClick={() => setTab('ov', '🗺️ Overview')}>🗺️ Overview</button>
+        <button type="button" role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all', '🗂️ All')}>🗂️ All</button>
+        <button type="button" role="tab" aria-selected={tab === 'vendors'} className={tab === 'vendors' ? 'on' : ''} onClick={() => setTab('vendors', '🏪 Vendors')}>🏪 Vendors</button>
+        <button type="button" role="tab" aria-selected={tab === 'for'} className={tab === 'for' ? 'on' : ''} onClick={() => setTab('for', '🎯 For')}>🎯 For</button>
+        <button type="button" role="tab" aria-selected={tab === 'leads'} className={tab === 'leads' ? 'on' : ''} onClick={() => setTab('leads', '🎯 Leads')}>🎯 Leads</button>
+        <button type="button" role="tab" aria-selected={tab === 'customers'} className={tab === 'customers' ? 'on' : ''} onClick={() => setTab('customers', '🛒 Customers')}>🛒 Customers</button>
+        <button type="button" role="tab" aria-selected={tab === 'gov'} className={tab === 'gov' ? 'on' : ''} onClick={() => setTab('gov', '🏛️ Gov')}>🏛️ Gov</button>
+        <button type="button" role="tab" aria-selected={tab === 'templates'} className={tab === 'templates' ? 'on' : ''} onClick={() => setTab('templates', '📄 Notes templates')}>📄 Notes templates</button>
       </div>
       {tab === 'ov' ? <OrganizationOverview open={(k) => {
-        const map: Record<string, 'ov' | 'all' | 'vendors' | 'for' | 'leads' | 'customers' | 'gov' | 'templates'> = { all: 'all', vendors: 'vendors', leads: 'leads', customers: 'customers', gov: 'gov' };
-        setTab(map[k] || 'all');
+        const map: Record<string, 'ov' | 'all' | 'vendors' | 'for' | 'leads' | 'customers' | 'gov' | 'templates'> = { all: 'all', vendors: 'vendors', leads: 'leads', customers: 'customers', gov: 'gov', '🗂️ All': 'all', '🏪 Vendors': 'vendors', '🎯 Leads': 'leads', '🛒 Customers': 'customers', '🏛️ Gov': 'gov' };
+        const t = map[k] || 'all';
+        const label = k.startsWith('🗂️') || k.startsWith('🏪') || k.startsWith('🎯') || k.startsWith('🛒') || k.startsWith('🏛️') ? k : undefined;
+        setTab(t, label);
       }} /> : null}
-      {tab === 'all' ? <><Hint>Organizations: your vendors, and the companies that are your leads and customers. Use the tabs for vendors, leads and customers (people are in Relationships › Contacts).</Hint><VendorDirectory chooseType /></> : null}
+      {tab === 'all' ? <><Hint>Organizations: your vendors, and the companies that are your leads and customers. Use the tabs for vendors, leads and customers (people are in Relationships › Contacts).</Hint><VendorDirectory key="all" chooseType /></> : null}
       {tab === 'vendors' ? <VendorDirectory key="vendors" /> : null}
       {tab === 'for' ? <OrganizationPurposes /> : null}
       {tab === 'leads' ? <OrganizationRoleView key="leads" role="Lead" /> : null}

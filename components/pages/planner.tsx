@@ -28,6 +28,8 @@ import { t as tr } from '@/lib/i18n';
 import { journalClock, journalDailyId } from '@/lib/journal';
 import { DAYS, fmtDate, fmtDateTime, fmtTime, ld, money, today, hijri, weekDays, weekPos, weekStartOf, fmtMins, sumOf } from '@/lib/util';
 import { inertBox, linkHtml } from '@/lib/links';
+import { autoSaver } from '@/lib/autosave';
+import { DEFAULT_YEAR_TEMPLATE, notesFromTemplate } from '@/lib/notesTemplate';
 import { searchData } from '@/lib/search';
 import { ActivityDetailView, AddPopup, ArchivedFold, Card, Popup, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
@@ -1627,7 +1629,7 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 const CAL_VIEW_LABEL: Record<CalView, string> = { week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year', years: 'All years' };
 
 export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOnly?: boolean; contentOwner?: string } = {}) {
-  const { S, list } = useStore();
+  const { S, list, add } = useStore();
   const nav = useContext(NavCtx);
   const [view, setViewState] = useState<CalView>('month');
   useEffect(() => {
@@ -1635,6 +1637,13 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
   }, []);
   const setView = (v: CalView) => { setViewState(v); try { localStorage.setItem('lifemgr-cal-view', v); } catch {} };
   const [yearsMore, setYearsMore] = useState(0);
+  const [yearNotesOpen, setYearNotesOpen] = useState<number | null>(null);
+  const [yearTplOpen, setYearTplOpen] = useState(false);
+  useEffect(() => {
+    if (typeof add === 'function' && !list('yeartpl').length) add('yeartpl', { id: Date.now(), name: 'Year', html: DEFAULT_YEAR_TEMPLATE, def: true, created: new Date().toISOString() });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const yearNotes = list('yearnote');
+  const yearNoteOf = (yr: number) => yearNotes.find((x: any) => String(x.year) === String(yr) && cleanHtml(x.html || '').trim());
   const [sel, setSel] = useState(today());
   const currentDay = today();
   const evApi = useRef<{ add: (d?: Record<string, string>) => void; edit: (r: any) => void } | null>(null);
@@ -1829,12 +1838,17 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
           <>
             <div className="yr cal-years" aria-label="All years">
               {years.map((yr) => (
-                <button key={yr} type="button" className={'yrt' + (yr === y ? ' on' : '') + (yr === new Date().getFullYear() ? ' t' : '')} onClick={() => { setSel(iso(yr, 0, 1)); setView('year'); }}>{yr}</button>
+                <div key={yr} className="cal-year">
+                  <button type="button" className={'yrt' + (yr === y ? ' on' : '') + (yr === currentYear ? ' t' : '')} onClick={() => { setSel(iso(yr, 0, 1)); setView('year'); }}>{yr}</button>
+                  <button type="button" className={'cal-year-note' + (yearNoteOf(yr) ? ' has' : '')} aria-label={`Notes for ${yr}`} title={`Add or open notes for ${yr}`} onClick={() => setYearNotesOpen(yr)}>{yearNoteOf(yr) ? '📝' : '🗒️'}</button>
+                </div>
               ))}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
+            <div className="cal-years-bar">
+              <button type="button" className="fclear" aria-expanded={yearTplOpen} onClick={() => setYearTplOpen((v) => !v)}>📄 Notes templates</button>
               <button type="button" className="btn" onClick={() => setYearsMore((n) => n + 1)}>Load more years</button>
             </div>
+            {yearTplOpen ? <YearNotesTemplates /> : null}
           </>
         ) : null}
         {!contentOnly && (
@@ -1860,6 +1874,7 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
         controller={(api) => (evApi.current = api)}
       />
       {openEv != null ? <EventPage id={openEv.id} occurrence={openEv.date} onClose={() => setOpenEv(null)} onEdit={() => { const r = list('ev').find((x: any) => String(x.id) === String(openEv.id)); if (r) evApi.current?.edit(r); }} /> : null}
+      {yearNotesOpen != null ? <YearNotes key={yearNotesOpen} year={yearNotesOpen} onClose={() => setYearNotesOpen(null)} /> : null}
     </>
   );
 }
@@ -4559,6 +4574,103 @@ export function JournalTemplateEditor({ storeKey = 'jrTemplate', def = DEFAULT_J
     </>
   );
 }
+/** 📄 Templates for each year's notes in the calendar's All years view. */
+export function YearNotesTemplates() {
+  const { list, add, patch, del: remove } = useStore();
+  const ts = list('yeartpl');
+  const notes = list('yearnote');
+  const [sel, setSel] = useState<string>(() => String((ts.find((x: any) => x.def) || ts[0])?.id ?? ''));
+  const cur = ts.find((x: any) => String(x.id) === sel) || ts[0];
+  const [ask, setAsk] = useState<null | 'new' | 'rename'>(null);
+  const [name, setName] = useState('');
+  const used = (t: any) => notes.filter((n: any) => String(n.tpl) === String(t.id)).length;
+  const create = () => {
+    const n = name.trim();
+    if (!n) return;
+    if (ask === 'rename' && cur) patch('yeartpl', cur.id, { name: n, edited: new Date().toISOString() });
+    else { const id = Date.now(); add('yeartpl', { id, name: n, html: cur?.html || DEFAULT_YEAR_TEMPLATE, def: !ts.length, created: new Date().toISOString() }); setSel(String(id)); }
+    setAsk(null); setName('');
+  };
+  return (
+    <Card title="📄 Year notes templates">
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>A year’s notes start from its chosen template or the ⭐ default one.</p>
+      <div className="sub" role="tablist" aria-label="Year notes templates" style={{ flexWrap: 'wrap' }}>
+        {ts.map((t: any) => <button key={t.id} type="button" role="tab" aria-selected={cur?.id === t.id} className={cur?.id === t.id ? 'on' : ''} onClick={() => setSel(String(t.id))}>{t.def ? '⭐ ' : ''}{t.name} ({used(t)})</button>)}
+        <button type="button" onClick={() => { setAsk('new'); setName(''); }}>＋ New template</button>
+      </div>
+      {ask ? (
+        <div className="refadd" style={{ margin: '0 0 10px' }}>
+          <input autoFocus value={name} placeholder={ask === 'new' ? 'New template’s name' : 'Template name'} onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); create(); } else if (e.key === 'Escape') setAsk(null); }} />
+          <button type="button" className="fclear" onClick={create}>{ask === 'new' ? 'Create' : 'Rename'}</button>
+          <button type="button" className="x" aria-label="Cancel" onClick={() => setAsk(null)}>✕</button>
+        </div>
+      ) : null}
+      {cur ? (
+        <>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+            {cur.def ? <span className="tag">⭐ Default</span> : <button type="button" className="fclear" onClick={() => ts.forEach((x: any) => { if (!!x.def !== (x.id === cur.id)) patch('yeartpl', x.id, { def: x.id === cur.id }); })}>⭐ Make default</button>}
+            <button type="button" className="fclear" onClick={() => { setAsk('rename'); setName(cur.name); }}>✏️ Rename</button>
+            {ts.length > 1 ? <button type="button" className="fclear" onClick={() => { remove('yeartpl', cur.id); notes.filter((n: any) => String(n.tpl) === String(cur.id)).forEach((n: any) => patch('yearnote', n.id, { tpl: '' })); const rest = ts.filter((x: any) => x.id !== cur.id); if (cur.def && rest[0]) patch('yeartpl', rest[0].id, { def: true }); setSel(String(rest[0]?.id ?? '')); }}>✕ Delete</button> : null}
+          </div>
+          <JournalTemplateEditor key={cur.id} def={DEFAULT_YEAR_TEMPLATE} value={cur.html} onSave={(html) => patch('yeartpl', cur.id, { html, edited: new Date().toISOString() })} ph="Write this template…" />
+        </>
+      ) : <JournalTemplateEditor key="builtin" def={DEFAULT_YEAR_TEMPLATE} value={DEFAULT_YEAR_TEMPLATE} onSave={(html) => add('yeartpl', { id: Date.now(), name: 'Year', html: html || DEFAULT_YEAR_TEMPLATE, def: true, created: new Date().toISOString() })} ph="Write this template…" />}
+    </Card>
+  );
+}
+
+/** 📄 Notes for one year in All years: rich text, starting from the year notes template; saved in `yearnote`. */
+export function YearNotes({ year, onClose }: { year: number; onClose: () => void }) {
+  const { list, add, patch, readOnly } = useStore();
+  const existing = list('yearnote').find((x: any) => String(x.year) === String(year));
+  const templates = list('yeartpl');
+  const [pickTpl, setPickTpl] = useState(() => String((templates.find((t: any) => String(t.id) === String(existing?.tpl)) || templates.find((t: any) => t.def) || templates[0])?.id ?? ''));
+  const ed = useRef<HTMLDivElement | null>(null);
+  const fromTemplate = (id: string) => {
+    const t = templates.find((x: any) => String(x.id) === String(id));
+    return cleanHtml(notesFromTemplate({ name: String(year) }, t?.html || DEFAULT_YEAR_TEMPLATE));
+  };
+  const opened = useRef('');
+  const [saving, setSaving] = useState(false);
+  const [wrote, setWrote] = useState(false);
+  const saveTo = useRef((_: string) => {});
+  saveTo.current = (html) => {
+    const clean = cleanHtml(html), now = new Date().toISOString();
+    if (existing) patch('yearnote', existing.id, { html: clean, tpl: pickTpl, edited: now });
+    else add('yearnote', { id: Date.now(), year, html: clean, tpl: pickTpl, created: now, edited: now });
+  };
+  const saver = useRef(autoSaver<string>((html) => saveTo.current(html), 800, setSaving)).current;
+  useEffect(() => saver.flush, [saver]);
+  const changed = () => { if (ed.current) { saver.change(ed.current.innerHTML); setWrote(true); } };
+  const edRef = (el: HTMLDivElement | null) => {
+    ed.current = el;
+    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml(existing?.html || fromTemplate(pickTpl)); opened.current = el.innerHTML; }
+  };
+  return (
+    <Popup title={<>🗒️ {year} notes</>} onClose={onClose} expandable>
+      <div className="tb">
+        {TOOLBAR.map(([cmd, label, title, arg]) => (
+          <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); runTool(cmd, arg); }}>{label}</button>
+        ))}
+      </div>
+      <div className="ed rt" ref={edRef} contentEditable={!readOnly} suppressContentEditableWarning data-ph={`Write notes about ${year}…`} onInput={changed}
+        onKeyDown={(e) => { if (ed.current) stampOnAt(e, ed.current); }} />
+      <div className="modal-act">
+        {templates.length > 1 ? (
+          <select aria-label="Year notes template" value={pickTpl} onChange={(e) => setPickTpl(e.target.value)} title="The template ↺ Start from template uses" style={{ width: 'auto' }}>
+            {templates.map((t: any) => <option key={t.id} value={String(t.id)}>{t.def ? '⭐ ' : ''}{t.name}</option>)}
+          </select>
+        ) : null}
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = fromTemplate(pickTpl); changed(); } }}>↺ Start from template</button>
+        {wrote ? <span className="mu" role="status" style={{ fontSize: 13, alignSelf: 'center' }}>{saving ? 'Saving…' : '✓ Saved'}</span> : null}
+        {wrote ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Go back to how it was when you opened it" onClick={() => { if (ed.current) { ed.current.innerHTML = opened.current; changed(); } }}>↩ Undo changes</button> : null}
+        <button type="button" className="btn" onClick={() => { saver.flush(); onClose(); }}>Done</button>
+      </div>
+    </Popup>
+  );
+}
+
 const JR_PHOTO: Field = { n: 'photo', l: 'Today’s photo', ic: '📸', t: 'file', img: true, opt: true };
 
 /** The journal's add / edit form: date, today's photo and the rich-text entry (new entries start from the daily template). */
