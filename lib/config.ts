@@ -13,6 +13,7 @@ import { bankInterestEstimate, OTHER_EXPENSE_BANK } from './bankflow';
 import { activities, ACTIVITY_REPEATS, actLists, MONTH_WD } from './activityList';
 import { debtDeadlineStatus } from './debts';
 import { budgetEmi, budgetPayType } from './budgetEmi';
+import { budgetBaseUnitPrice, budgetUnitPriceText } from './baseUnitPrice';
 
 export type RefCreateTarget = { ref: string; noun: string; defaults?: Record<string, unknown> };
 
@@ -65,6 +66,7 @@ export type Field = {
   swatch?: boolean; // 'chips': each value is a colour's name, shown with a swatch of it
   mulAvg?: [string, string]; // with `mul`: when its price is blank, the average of these two (or whichever is set) is the price
   mul?: [string, string, string?]; // [qty, price, fallback price]: worked out as qty × price (or the fallback when the price is blank; qty blank = 1) and locked while a price is entered; typed in when there's none
+  calc?: (vals: Record<string, any>) => number | null; // custom live calculation from the form's values; locks the field when it returns a number, leaves it typeable on null
   filter?: boolean; // always offered in the filter bar, even before the rows differ on it
   ranges?: [string, number, number][]; // a number filtered by range: [label, from (inclusive), to (exclusive)]
   refExtra?: [string, string][] | ((list: (k: string) => any[]) => [string, string][]); // extra [value, label] choices in a 'ref' dropdown besides the referenced rows, e.g. Cash, or businesses
@@ -182,7 +184,8 @@ export const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box
 export const ASK_FIRST: Record<string, string[]> = {
   adh: ['docImage', 'docPdf'], pan: ['docImage', 'docPdf'], vid: ['docImage', 'docPdf'], bcert: ['docImage', 'docPdf'], dlc: ['docImage', 'docPdf'], psp: ['docImage', 'docPdf'], msh: ['docImage', 'docPdf'],
   wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr', 'cal', 'pro', 'carb', 'fat', 'fib', 'season', 'notes'], hab: ['share'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], scho: ['uses', 'why'], scha: ['uses', 'why'], schs: ['uses', 'why'], schos: ['uses', 'why'], schsn: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['activitySync', 'activityKey', 'pcatg', 'tags', 'idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'brands', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw', 'inBag'], exp: ['pcatg', 'tags', 'brand', 'merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen', 'emailAccount'],
-  prodcat: ['gstRate'], video: ['prio', 'tags'], ven: ['web', 'phone', 'email', 'logo'], pw: ['user', 'email', 'pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['docImage', 'docPdf', 'expd'],
+  prodcat: ['gstRate'], video: ['prio', 'tags'], ven: ['web', 'phone', 'email', 'logo'], pw: ['user', 'email', 'pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'],   cdoc: ['docImage', 'docPdf', 'expd'],
+  sk: ['goodEnough', 'subSkills', 'whyWant', 'prereq', 'whyNow', 'avoidPassive', 'doingFor', 'quitPlan', 'timePerDay'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
 
@@ -1050,6 +1053,11 @@ export const C: Record<string, Collection> = {
       f('lim', 'Total amount', '💵', 'number', { m: true, hide: true, mul: ['qty', 'cur'], mulAvg: ['min', 'ideal'] }),
       // 🧾 what one purchase unit costs: its value × the current price (e.g. a pack of 100 spoons at ₹1.65 each = ₹165)
       f('buyPrice', 'Purchase price', '🧾', 'number', { m: true, opt: true, noCol: true, mul: ['buyQty', 'cur'], hideWhen: [['kind', ['Service']], ['payType', ['Free']]], ph: 'Purchase unit value × current price' }),
+      // 📏 what one base unit (base unit value of base unit, e.g. 100 g) costs: worked out from current price per purchase unit and unit conversion (1 kg at ₹100, base unit 100 g → ₹10)
+      f('basePrice', 'Base unit price', '📏', 'number', { m: true, opt: true, noCol: true, calc: (v) => budgetBaseUnitPrice(v), hideWhen: [['kind', ['Service']], ['payType', ['Free']]], ph: 'From current price and base / purchase units' }),
+      // ⚖️ ingredient costing: price for buyQty of buyUnit ÷ base units it converts to (kg→g, L/litre→ml, pcs), after optional yield loss
+      f('yieldPercent', 'Yield (%)', '🌿', 'number', { opt: true, noCol: true, ph: 'Default 100 — usable % after peeling/trimming', hideWhen: [['kind', ['Service']], ['payType', ['Free']]] }),
+      f('pricePerBaseUnit', 'Price per base unit', '⚖️', 'text', { noCol: true, derive: (b: any) => budgetUnitPriceText(b) }),
       // 📦 how many you have; in stock only when it covers the qty (lib/budstock: the budget page works `stock` out from it)
       f('emiDownPayment', 'Down payment paid', '💰', 'number', { m: true, opt: true, blank: true, noCol: true, ph: 'Amount already paid upfront', showWhen: ['payType', ['EMI']] }),
       f('emiTotal', 'Total EMI instalments', '💳', 'number', { opt: true, blank: true, noCol: true, ph: 'e.g. 12', showWhen: ['payType', ['EMI']], needWhen: (fd) => fd.get('payType') === 'EMI' }),
@@ -1091,7 +1099,7 @@ export const C: Record<string, Collection> = {
       ['📝 Main', ['varOf', 'varType', 'varValue', 'share', 'biz', 'photo', 'name', 'budgetType', 'activitySync', 'activityKey', 'relOf', 'important', 'urgent', 'payType', 'due', 'tags',
         '§ 🏷️ Categories', 'cat', 'catWork', 'pcatg', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
-        '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'gross', 'tare', 'wt', 'wtU', 'vol', 'netVol', 'volU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', 'buyPrice', '§ 🥗 Nutrition', 'nPer', 'nCal', 'nPro', 'nCarb', 'nFat', 'nFib']],
+        '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'gross', 'tare', 'wt', 'wtU', 'vol', 'netVol', 'volU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', 'buyPrice', 'basePrice', 'yieldPercent', 'pricePerBaseUnit', '§ 🥗 Nutrition', 'nPer', 'nCal', 'nPro', 'nCarb', 'nFat', 'nFib']],
       ['💰 Pricing', ['ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork',
         '§ Minimum price', 'minName', 'minBrand', 'minUrl', 'min',
         '§ Current price', 'curName', 'curBrand', 'curUrl', 'cur',
@@ -1278,15 +1286,27 @@ export const C: Record<string, Collection> = {
     f('skillGroup', 'Skill group', '🗂️', 'combo', { from: [['sk', 'skillGroup']], opt: true, filter: true, ph: 'Choose or type a group' }),
     f('status', 'Status', '🔖', 'select', { o: ['Want to learn', 'Learning', 'Have it'] }),
     f('start', 'Started on', '🚀', 'date', { blank: true }),
+    f('deadline', 'Deadline', '⏳', 'date', { blank: true, opt: true }),
     f('lvl', 'Level', '📶', 'select', { o: ['Beginner', 'Intermediate', 'Advanced', 'Expert'], filter: true }),
+    f('respect', 'Respect', '🙏', 'select', { o: ['low', 'high'], none: '—', opt: true, filter: true, inline: true }),
     // the courses, books and videos it was learned from (each lists its skills); a certificate from elsewhere is typed
     f('from', 'Learned from', '📚', 'links', { opt: true, ph: 'Search your courses, books and videos', links: [['crs', 'title', '🎓 Course', 'photo'], ['bk', 'title', '📖 Book', 'photo'], ['video', 'title', '▶️ Video', 'photo']] }),
-    f('cert', 'Certificate', '📜', 'text', { opt: true, ph: 'e.g. AWS Cloud Practitioner' }), f('notes', 'Notes', '🗒️'),
-  ], sort: 'title', asc: true,
+    f('cert', 'Certificate', '📜', 'text', { opt: true, ph: 'e.g. AWS Cloud Practitioner' }), f('people', 'People good at this', '👥', 'links', { opt: true, filter: true, ph: 'Search contacts good at this skill', links: [['con', 'name', '👤 Contact', 'photo']], linkNew: 'con' }), f('notes', 'Notes', '🗒️'),
+    f('goodEnough', 'What does "good enough" look like in 30 days?', '✅', 'text', { para: true, opt: true, noCol: true }),
+    f('subSkills', 'sub-skills?', '🧩', 'text', { para: true, opt: true, noCol: true }),
+    f('whyWant', 'Why do I want this skill, and what will I do with it?', '💭', 'text', { para: true, opt: true, noCol: true }),
+    f('prereq', 'prerequisites?', '📌', 'text', { para: true, opt: true, noCol: true }),
+    f('whyNow', 'Why this skill, and why now?', '⏰', 'text', { para: true, opt: true, noCol: true }),
+    f('avoidPassive', 'How do I avoid confusing passive watching/reading with execution?', '🏃', 'text', { para: true, opt: true, noCol: true }),
+    f('doingFor', 'What I\'m doing it for?', '🎯', 'multi', { o: ['money', 'love', 'survival'], opt: true, filter: true, noCol: true }),
+    f('quitPlan', 'What is likely to make me quit, and what will I do when that happens?', '🛑', 'text', { para: true, opt: true, noCol: true }),
+    f('timePerDay', 'How much time can I realistically give it each day or week?', '⏱️', 'text', { opt: true, noCol: true }),
+  ], sort: 'title', asc: true, unique: 'title',
     // the add / edit form in two boxes: what it is and how far along, then the rest
     sections: [
-      ['📝 Main', ['title', 'stype', 'skillGroup', 'photo', 'lvl', 'start']],
-      ['🗂️ Other', ['status', 'from', 'cert', 'notes', '__pics']],
+      ['📝 Main', ['title', 'stype', 'skillGroup', 'photo', 'lvl', 'respect', 'start', 'deadline']],
+      ['🗂️ Other', ['status', 'from', 'cert', 'people', 'notes', '__pics']],
+      ['🤔 Reflection', ['goodEnough', 'subSkills', 'whyWant', 'prereq', 'whyNow', 'avoidPassive', 'doingFor', 'quitPlan', 'timePerDay']],
     ],
   },
 
@@ -1844,7 +1864,7 @@ export const C: Record<string, Collection> = {
       f('name', 'Institute', '🏫'), f('photo', 'Logo / photo', '🖼️', 'file', { img: true, opt: true }),
       f('kind', 'Type', '🧩', 'select', { o: ['School', 'College', 'University', 'Coaching', 'Other'], filter: true }),
       f('status', 'Status', '📌', 'select', { o: ['Current', 'Past'], filter: true }),
-      f('course', 'Class / course', '🎓', 'text', { opt: true, ph: 'e.g. 12th Science, B.Com' }),
+      f('course', 'Class / course', '🎓', 'chips', { opt: true, filter: true, keepSuggestionsOpen: true, o: ['Nursery', 'LKG', 'UKG', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th', '12th Science', '12th Commerce', '12th Arts', 'Diploma', 'B.Com', 'B.Sc', 'B.A', 'B.Tech', 'B.E', 'BBA', 'BCA', 'B.Pharm', 'MBBS', 'B.Arch', 'LLB', 'M.Com', 'M.Sc', 'M.A', 'M.Tech', 'MBA', 'MCA', 'PhD'], from: [['edu', 'course']], ph: 'Pick one or more, or type a course, e.g. 12th Science, B.Com' }),
       f('from', 'From (year)', '📅', 'number', { opt: true, ph: 'e.g. 2018' }),
       f('to', 'To (year)', '📅', 'number', { opt: true, ph: 'Blank if you’re still there', showWhen: ['status', ['Past']] }),
       f('addr', 'Place', '📍', 'text', { opt: true, maps: true, ph: 'Search the institute or its address' }), f('web', 'Website', '🔗', 'url', { opt: true }),
@@ -2119,7 +2139,7 @@ export const C: Record<string, Collection> = {
     { ...BIZ_F, l: 'Which job or business', many: true, search: true, ph: 'Search your businesses and jobs', noCol: false, filter: true, none: '—', showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
     f('area', 'Life area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true, hideWhen: ['share', ['Work']] }),
     { ...WCAT_F, showWhen: ['share', ['Work', 'Both']] as [string, string[]] },
-    f('date', 'Date', '📅', 'date'), f('title', 'Idea', '💡'), f('itype', 'Type', '🏷️', 'select', { o: ['Business', 'App / Software', 'Project', 'Content', 'Personal', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['New', 'Exploring', 'In progress', 'Done', 'Dropped'] }), f('notes', 'Notes', '🗒️')], sort: 'date' },
+    f('date', 'Date', '📅', 'date'), f('title', 'Idea', '💡'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, bare: true, noCol: true }), f('itype', 'Type', '🏷️', 'select', { o: ['Business', 'App / Software', 'Project', 'Content', 'Personal', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['New', 'Exploring', 'In progress', 'Done', 'Dropped'] }), f('notes', 'Notes', '🗒️')], sort: 'date' },
 
   decision: { f: [
     f('title', 'Decision', '⚖️', 'text', { para: true, ph: 'Write the decision · Shift + Enter for a new line' }),
@@ -2232,7 +2252,7 @@ Object.values(C).forEach((c) => c.f.forEach((fld) => {
 export const BUD_VAR_OWN = [
   'varOf', 'varType', 'varValue', 'photo', 'color', 'material', 'arch', 'log',
   'dimL', 'dimW', 'dimH', 'dimU', 'gross', 'tare', 'wt', 'wtU',
-  'vol', 'netVol', 'volU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', 'buyPrice', 'cur',
+  'vol', 'netVol', 'volU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', 'buyPrice', 'basePrice', 'yieldPercent', 'pricePerBaseUnit', 'cur',
 ];
 export const BUD_VAR_LOCK = C.bud.f.map((x) => x.n).filter((n) => !BUD_VAR_OWN.includes(n));
 C.bud.f.find((x) => x.n === 'varOf')!.pull!.lock = BUD_VAR_LOCK;
@@ -2290,7 +2310,7 @@ export const NAV: NavItem[] = [
   { k: 'work', t: 'Work', i: '💼', scope: 'work', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },
   { k: 'mkt', t: 'Marketing', i: '📣', scope: 'work', subs: [{ k: 'x', t: 'Marketing' }] },
   // 📊 Overview first; Quotes moved here from Lists
-  { k: 'study', t: 'Study', i: '📚', subs: [{ k: 'ov', t: 'Overview' }, { k: 'word', t: 'Words' }, { k: 'subj', t: 'Subjects' }, { k: 'sk', t: 'Skills' }, { k: 'edu', t: 'Educational Institutes' }, { k: 'qt', t: 'Quotes' },
+  { k: 'study', t: 'Study', i: '📚', subs: [{ k: 'ov', t: 'Overview' }, { k: 'word', t: 'Words' }, { k: 'subj', t: 'Subjects' }, { k: 'sk', t: 'Skills' }, { k: 'edu', t: 'Formal Educational Institutes' }, { k: 'qt', t: 'Quotes' },
     { k: 'bk', t: 'Books', g: 'Learning resources' }, { k: 'video', t: 'Videos', g: 'Learning resources' }, { k: 'crs', t: 'Courses', g: 'Learning resources' }, { k: 'mus', t: 'Favourite Music', g: 'Learning resources', hideIn: 'work' }, { k: 'mv', t: 'Movies', g: 'Learning resources' }, { k: 'wser', t: 'Web series', g: 'Learning resources' }, { k: 'dcm', t: 'Documentaries', g: 'Learning resources' }, { k: 'pod', t: 'Podcasts', g: 'Learning resources' }, { k: 'blog', t: 'Blogs', g: 'Learning resources' }] },
   // (no All Contacts tab: My Contacts, then Figures, people you haven't met: authors, musicians…)
   { k: 'rel', t: 'Relationships', i: '👥', subs: [{ k: 'contacts', t: 'My Contacts' }, { k: 'peopleLog', t: 'People logger' }, { k: 'notmet', t: 'Figures' }, { k: 'team', t: 'Team', scope: 'work' }, { k: 'leads', t: 'Leads', scope: 'work' }, { k: 'customers', t: 'Customers', scope: 'work' }, { k: 'designations', t: 'Designations', scope: 'work' }, { k: 'settings', t: 'Settings' }], hrAfter: true },

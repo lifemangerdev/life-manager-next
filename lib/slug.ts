@@ -18,7 +18,7 @@ export function routePath(tab: string, sub: string, scope?: 'all' | 'life' | 'wo
 const OLD_NAMES: Record<string, string> = { habits: 'habit-tracker', goals: 'vision-and-goals', 'goals-and-todo': 'vision-and-goals', todo: 'vision-and-goals', 'time-tracker': 'time-logger' };
 // and tabs: Relationships › Contacts is now My Contacts, Not Met is Figures
 const OLD_LOGGER_PATH = 'lists/activity-and-achievements-logger';
-const OLD_SUBS: Record<string, string> = { [OLD_LOGGER_PATH]: 'activity-failures-achievements-logger', 'relationships/contacts': 'my-contacts', 'relationships/not-met': 'figures', 'lists/clothing': 'grooming' };
+const OLD_SUBS: Record<string, string> = { [OLD_LOGGER_PATH]: 'activity-failures-achievements-logger', 'relationships/contacts': 'my-contacts', 'relationships/not-met': 'figures', 'lists/clothing': 'grooming', 'study/educational-institutes': 'formal-educational-institutes' };
 const subSlug = (page: string, sub: string) => OLD_SUBS[`${page}/${sub}`] || sub;
 // and pages moved to another section: Lists › Quotes is Study › Quotes now
 // 🗓️ Schedule is one page now: the old Current / Ideal schedule addresses open it

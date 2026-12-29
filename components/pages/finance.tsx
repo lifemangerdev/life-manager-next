@@ -3,6 +3,7 @@ import { incomeDebtDetails, newIncomeDebt, tracksIncomeDebt } from '@/lib/income
 import { debtBalance, debtDeadlineStatus, debtName } from '@/lib/debts';
 import { activityNamed, actLists } from '@/lib/activityList';
 import { budgetEmi, budgetEmiAmount, budgetEmiTotalAmount, budgetPayType, emiCount } from '@/lib/budgetEmi';
+import { budgetBaseUnitPrice, budgetUnitPriceText } from '@/lib/baseUnitPrice';
 import { expenseGstRate, gstAmounts } from '@/lib/expenseGst';
 import { expensePhoto } from '@/lib/expensePhoto';
 import { serviceMode } from '@/lib/serviceMode';
@@ -403,10 +404,18 @@ export const Look = ({ b }: { b: any }) => {
   return <>{mat ? ` (${mat})` : ''}{cols.length ? <> ({cols.map((c, i) => <Fragment key={c}>{i ? ', ' : ''}<Swatch c={c} />{c}</Fragment>)})</> : null}{unit ? ` (${unit})` : ''}</>;
 };
 export const lookOf = (b: any) => (b ? [[].concat(b.material || []).join(', '), [].concat(b.color || []).join(', '), buyUnitText(b)].filter(Boolean).map((x) => ` (${x})`).join('') : '');
-export const variationBuyPrice = (variation: any, parent: any) => {
+const variationUnitPrice = (variation: any, parent: any, qty: string) => {
   if (parent?.kind === 'Service' || budgetPayType(parent) === 'Free') return '';
   const cur = variation?.cur == null || variation.cur === '' ? parent?.cur : variation.cur;
-  return Math.round((+(variation?.buyQty) || 0) * (+cur || 0) * 100) / 100;
+  return Math.round((+(variation?.[qty]) || 0) * (+cur || 0) * 100) / 100;
+};
+export const variationBuyPrice = (variation: any, parent: any) => variationUnitPrice(variation, parent, 'buyQty');
+export const variationBasePrice = (variation: any, parent: any) => {
+  if (parent?.kind === 'Service' || budgetPayType(parent) === 'Free') return '';
+  const cur = variation?.cur == null || variation.cur === '' ? parent?.cur : variation.cur;
+  const calc = budgetBaseUnitPrice({ ...parent, ...variation, cur });
+  if (calc !== null) return calc;
+  return Math.round((+(variation?.baseQty) || 0) * (+cur || 0) * 100) / 100;
 };
 export const preserveBudgetVariationDetails = (before: any) => Object.fromEntries(
   ['color', 'material', 'dimL', 'dimW', 'dimH', 'dimU']
@@ -561,6 +570,8 @@ export function BudgetItemPage({ b, onClose, onEdit }: { b: any; onClose: () => 
     [r.desc, r.merch, r.brand, r.notes, r.pay, r.date, budgetOf(r, budgets)?.name].some((v) => String(v || '').toLowerCase().includes(query.trim().toLowerCase())));
   const payType = budgetPayType(b);
   const emi = budgetEmi(b, list('exp'));
+  const upText = budgetUnitPriceText(b);
+  const baseUnitPriceVal = budgetBaseUnitPrice(b);
   const limit = payType === 'Free' ? 0 : (+b.lim || budgetEmiTotalAmount(b));
   const debts = list('debt').filter((debt) => debt.bud != null && String(debt.bud) === String(b.id));
   return (
@@ -583,12 +594,13 @@ export function BudgetItemPage({ b, onClose, onEdit }: { b: any; onClose: () => 
           onClose();
           nav('lists', 'act');
         }}>{activity.name}</button></p> : null}
-        {/* 🧾 one purchase unit's price: its value × the current price */}
-        {+b.cur ? <p style={{ margin: '0 0 8px' }}>🛒 Current price: <b>{money(+b.cur)}</b>{b.baseUnit ? ` / ${b.baseUnit}` : ''}{+b.buyQty ? <> · 🧾 Purchase price: <b>{money(+b.buyQty * +b.cur)}</b> <span className="mu">({+b.buyQty} × {money(+b.cur)}{b.buyUnit ? ` a ${b.buyUnit}` : ''})</span></> : null}</p> : null}
+        {/* 📏 one base unit's price (e.g. 100 g), 🧾 the purchase price (purchase unit value × current price per 1 purchase unit) */}
+        {+b.cur ? <p style={{ margin: '0 0 8px' }}>🛒 Current price: <b>{money(+b.cur)}</b>{b.buyUnit ? ` / ${b.buyUnit}` : !+b.baseQty && b.baseUnit ? ` / ${b.baseUnit}` : ''}{baseUnitPriceVal !== null ? <> · 📏 Base unit price: <b>{money(baseUnitPriceVal)}</b> <span className="mu">(for {unitText(b.baseQty, b.baseUnit)})</span></> : null}{+b.buyQty ? <> · 🧾 Purchase price: <b>{money(+b.buyQty * +b.cur)}</b> <span className="mu">({+b.buyQty} × {money(+b.cur)}{b.buyUnit ? ` a ${b.buyUnit}` : ''})</span></> : null}</p> : null}
+        {upText ? <p style={{ margin: '0 0 8px' }}>⚖️ Price per base unit: <b>{upText}</b></p> : null}
         <CostBreakdown b={b} />
         {b.notes ? <RichText text={b.notes} /> : null}
       </div>
-      <BudgetPriceCurve history={b.priceHistory} unit={b.baseUnit} />
+      <BudgetPriceCurve history={b.priceHistory} unit={b.buyUnit || b.baseUnit} />
       {debts.length ? <Card title="🤝 Related debt">
         <div className="tw"><table aria-label="Related debt">
           <thead><tr>
@@ -2506,6 +2518,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
       const same = {
         ...Object.fromEntries(BUD_VAR_LOCK.map((n) => [n, item[n] ?? ''])),
         buyPrice: variationBuyPrice(v, item),
+        basePrice: variationBasePrice(v, item),
       };
       const next = { ...v, ...same };
       if (Object.entries(same).some(([n, value]) => JSON.stringify(v[n] ?? '') !== JSON.stringify(value))) patch('bud', v.id, { ...same, edited: new Date().toISOString() });
@@ -2535,6 +2548,10 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
       ...(b.plc ? [['📍 Place', placeTitle(list, b.plc) || '—'] as [string, ReactNode]] : []),
       ...(sizeText(b) ? [['📐 Size', sizeText(b)] as [string, ReactNode]] : []),
       ...(b.baseUnit ? [['📏 Base unit', unitText(b.baseQty, b.baseUnit)] as [string, ReactNode]] : []),
+      // 📏 one base unit's price (base unit value of baseUnit, e.g. 100 g, converted from current price per purchase unit)
+      ...(budgetBaseUnitPrice(b) !== null ? [['📏 Base unit price', <>{money(budgetBaseUnitPrice(b))} <small className="mu">for {unitText(b.baseQty, b.baseUnit)}</small></>] as [string, ReactNode]] : []),
+      // ⚖️ per single base unit from purchase unit conversion (kg → g etc.) and yield, at full precision (up to 6 decimals)
+      ...(budgetUnitPriceText(b) ? [['⚖️ Price per base unit', budgetUnitPriceText(b)] as [string, ReactNode]] : []),
       ...(b.buyUnit ? [['🛒 Purchase unit', buyUnitText(b)] as [string, ReactNode]] : []),
       // 🧾 one purchase unit's price: purchase unit value × current price
       ...(payType !== 'Free' && +b.buyQty && +b.cur ? [['🧾 Purchase price', <>{money(+b.buyQty * +b.cur)} <small className="mu">{+b.buyQty} × {money(+b.cur)}{b.buyUnit ? ` a ${b.buyUnit}` : ''}</small></>] as [string, ReactNode]] : []),
@@ -2758,7 +2775,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
             extraGroups={['Cash', 'Free', 'EMI']} groupOrder={['Cash', 'Free', 'EMI']}
             onOpen={(r) => openBudget(r, act.edit)}
             onMove={(r, g) => patch('bud', r.id, g === 'Free'
-              ? { payType: 'Free', min: '', cur: '', ideal: '', lim: 0, buyPrice: '', minName: '', minUrl: '', minBrand: [], curName: '', curUrl: '', curBrand: [], idealName: '', idealUrl: '', idealBrand: [], ctype: '', cdir: '', emiDownPayment: '', emiTotal: '', emiAmount: '', rec: '', days: [], mday: '', ymon: '', due: '', edited: new Date().toISOString() }
+              ? { payType: 'Free', min: '', cur: '', ideal: '', lim: 0, buyPrice: '', basePrice: '', minName: '', minUrl: '', minBrand: [], curName: '', curUrl: '', curBrand: [], idealName: '', idealUrl: '', idealBrand: [], ctype: '', cdir: '', emiDownPayment: '', emiTotal: '', emiAmount: '', rec: '', days: [], mday: '', ymon: '', due: '', edited: new Date().toISOString() }
               : { payType: g, ...(g === 'Cash' ? { emiDownPayment: '', emiTotal: '', emiAmount: '' } : {}), ...(!r.rec ? { rec: 'Monthly' } : {}), edited: new Date().toISOString() })}
             img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}{bought(r)}</>} onReorder={reorderBud} />
         ) },
@@ -2800,13 +2817,17 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
         ...(scope === 'work' ? ['nw', 'gender', 'inBag'] : []),
       ]}
       tableHideExtras={['Book value', 'Size', 'Versions', 'When', ...(scope === 'work' ? ['In bag'] : [])]}
-      tableOrder={['name', 'brands', 'merch', 'payType', 'rec', 'use', 'qty', 'buyQty', 'buyQtyWork', 'buyUnit', 'Purchase price', 'baseQty', 'baseUnit', 'Qty for work', 'Price range', 'min', 'cur', 'ideal', 'Cost per use', 'lim', ...BUDGET_COST_COLUMNS, 'emiLeft', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
+      tableOrder={['name', 'brands', 'merch', 'payType', 'rec', 'use', 'qty', 'buyQty', 'buyQtyWork', 'buyUnit', 'Purchase price', 'baseQty', 'baseUnit', 'Base unit price', 'Price per base unit', 'Qty for work', 'Price range', 'min', 'cur', 'ideal', 'Cost per use', 'lim', ...BUDGET_COST_COLUMNS, 'emiLeft', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
       extra={[
         // 🏭 a fixed asset's worth now (cost less depreciation so far)
         ...(list('bud').some(isAsset) ? [{ l: 'Book value', ic: '🏭', cell: (r: any) => { if (!isAsset(r)) return null; const d = depreciation(r); return <span title={`Cost ${money(d.cost)} · ${d.pct}% depreciated${d.perMonth ? ` · ${money(d.perMonth)} a month` : ''}`}><b>{money(d.book)}</b> <span className="mu">· {d.pct}% down</span></span>; } }] : []),
         { l: 'Cost per use', ic: '♻️', after: 'ideal', cell: (r) => (costPerUse(r) ? fmAmt(costPerUse(r)) : null) },
         { l: 'Qty for work', ic: '💼', after: 'qty', cell: (r) => (r.share === 'Both' && +r.qtyWork ? r.qtyWork : null) },
         { l: 'Size', ic: '📐', after: 'qty', cell: (r) => sizeText(r) || null },
+        // 📏 one base unit's price: base unit value × current price (e.g. 1 × ₹1.65 = ₹1.65 a spoon)
+        { l: 'Base unit price', ic: '📏', after: 'baseUnit', cell: (r) => (+r.baseQty && +r.cur ? <>{money(+r.baseQty * +r.cur)} <small className="mu">{+r.baseQty} × {money(+r.cur)}{r.baseUnit ? ` a ${r.baseUnit}` : ''}</small></> : null) },
+        // ⚖️ price of one base unit from purchase unit conversion and yield (₹ per g / ml / pcs), never rounded early
+        { l: 'Price per base unit', ic: '⚖️', after: 'baseUnit', cell: (r: any) => budgetUnitPriceText(r) || null },
         // 🧾 one purchase unit's price: purchase unit value × current price (e.g. 100 × ₹1.65 = ₹165 a pack)
         { l: 'Purchase price', ic: '🧾', after: 'buyUnit', cell: (r) => (+r.buyQty && +r.cur ? <>{money(+r.buyQty * +r.cur)} <small className="mu">{+r.buyQty} × {money(+r.cur)}{r.buyUnit ? ` a ${r.buyUnit}` : ''}</small></> : null) },
         { l: 'Versions', ic: '🏷️', after: 'cur', cell: (r) => (versions(r).length ? versions(r).map(([l, n, , u]) => <div key={l}>{l.split(' ')[0]} {versionText(n, u)}</div>) : null) },

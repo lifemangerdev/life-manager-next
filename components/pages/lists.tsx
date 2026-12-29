@@ -305,7 +305,7 @@ export function StudyOverview() {
         <HomeCard cover defCover bare={noInfo} go="study:word" icon="🔤" title="Words" rows={[['Words', words.length], ['Archived', list('word').filter((w: any) => w.arch).length]]} />
         <HomeCard cover defCover bare={noInfo} go="study:subj" icon="📘" title="Subjects" rows={[['Subjects', n('wsub')], ['Words in a subject', words.filter((w: any) => w.subj).length]]} />
         <HomeCard cover defCover bare={noInfo} go="study:sk" icon="🛠️" title="Skills" rows={[['Skills', n('sk')]]} />
-        <HomeCard cover defCover bare={noInfo} go="study:edu" icon="🏫" title="Educational Institutes" rows={[['Institutes', n('edu')]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:edu" icon="🏫" title="Formal Educational Institutes" rows={[['Institutes', n('edu')]]} />
         <HomeCard cover defCover bare={noInfo} go="study:qt" icon="💬" title="Quotes" rows={[['Quotes', n('qt')], ['Favourites', list('qt').filter((q: any) => q.fav).length]]} />
         <HomeCard cover defCover bare={noInfo} go="study:bk" icon="📖" title="Books" rows={[['Finished', of('bk', 'Finished')], ['Reading', n('bk', 'Reading')], ['To read', n('bk', 'To read')]]} />
         <HomeCard cover defCover bare={noInfo} go="study:mv" icon="🎬" title="Movies" rows={[['Watched', of('mv', 'Watched')], ['Watching', n('mv', 'Watching')], ['To watch', n('mv', 'To watch')]]} />
@@ -527,7 +527,7 @@ function SkinCareItems({ kind, label }: { kind: string; label: string }) {
       {activePack ? (
         <Popup title={<>🔗 Link budget items · {activePack.name}</>} onClose={() => setPicking(null)}>
           <p className="mu" style={{ marginTop: 0 }}>Choose existing items from your Budget. Select an item again to unlink it.</p>
-          {kind === 'face' && available.length ? <input type="search" value={pickerSearch} onChange={(e) => setPickerSearch(e.target.value)} placeholder="Search budget items…" aria-label="Search budget items" /> : null}
+          {available.length ? <input type="search" value={pickerSearch} onChange={(e) => setPickerSearch(e.target.value)} placeholder="Search budget items…" aria-label="Search budget items" /> : null}
           {available.length ? (
             <div style={{ display: 'grid', gap: 8 }}>
               {matching.map((b: any) => {
@@ -3738,6 +3738,30 @@ export const eduPlace = (e: any) => ({ title: e.name, ptype: 'Educational instit
 // places other things point to (a time entry, a task, a schedule, where you met someone) are kept when their institute goes
 const PLACE_USES: [string, string][] = [['tt', 'plc'], ['todo', 'plc'], ['sch', 'plc'], ['schi', 'plc'], ['bud', 'plc'], ['con', 'metAt']];
 
+const yearNum = (v: any): number | null => {
+  if (v === undefined || v === null || String(v).trim() === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+// start ~ end year: by From (year), ties by To (year); blank years stay last in both directions
+const cmpEduYears = (dir: 1 | -1, a: any, b: any): number => {
+  const af = yearNum(a.from), bf = yearNum(b.from);
+  if (af === null || bf === null) {
+    if (af !== bf) return af === null ? 1 : -1;
+  } else {
+    if (af !== bf) return (af - bf) * dir;
+    const at = yearNum(a.to), bt = yearNum(b.to);
+    if (at === null || bt === null) {
+      if (at !== bt) return at === null ? 1 : -1;
+    } else if (at !== bt) return (at - bt) * dir;
+  }
+  return String(a.name || '').localeCompare(String(b.name || ''));
+};
+export const EDU_YEAR_SORTS: [string, string, (a: any, b: any) => number][] = [
+  ['years-asc', 'start ~ end year (ascending)', (a, b) => cmpEduYears(1, a, b)],
+  ['years-desc', 'start ~ end year (descending)', (a, b) => cmpEduYears(-1, a, b)],
+];
+
 export function Education() {
   const { list, patch, add, del } = useStore();
   const sync = (b: any, r: any) => syncBackLinks(list, patch, 'edu', 'people', 'edu', b, r);
@@ -3768,7 +3792,18 @@ export function Education() {
     filled.current = true;
     list('edu').filter((e: any) => !list('plc').some((p: any) => String(p.fromEdu || '') === String(e.id))).forEach(toPlace);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return <Crud k="edu" empty="No institutes yet — add your schools, colleges and universities." editable confirmDelete="institute" photoInTitle onAdded={(r) => { sync(null, r); toPlace(r); }} onEdited={(b, r) => { sync(b, r); toPlace(r); }} onDeleted={(r) => { sync(r, null); fromPlace(r); }} fieldTotals={{ name: (rows) => `${rows.length} institute${rows.length === 1 ? '' : 's'}` }} />;
+  return <Crud k="edu" empty="No institutes yet — add your schools, colleges and universities." editable confirmDelete="institute" photoInTitle customSorts={EDU_YEAR_SORTS}
+    listLineMeta={(f, r) => {
+      // 📅 From (year) ~ To (year) shown together in one chip in the List view
+      if (f.n === 'to') return null;
+      if (f.n === 'from') {
+        const from = String(r.from ?? '').trim(), to = String(r.to ?? '').trim();
+        if (!from && !to) return null;
+        return `📅 ${from && to ? `${from} ~ 📅 ${to}` : from || to}`;
+      }
+      return undefined;
+    }}
+    onAdded={(r) => { sync(null, r); toPlace(r); }} onEdited={(b, r) => { sync(b, r); toPlace(r); }} onDeleted={(r) => { sync(r, null); fromPlace(r); }} fieldTotals={{ name: (rows) => `${rows.length} institute${rows.length === 1 ? '' : 's'}` }} />;
 }
 const FEAT_IC: Record<string, string> = { Idea: '💡', Planned: '📋', 'In progress': '🛠️', Testing: '🧪', Released: '🚀', 'On hold': '⏸️', Dropped: '🗑️' };
 const FEAT_TABS = FEAT_STATUS.map((s) => [s, `${FEAT_IC[s]} ${s}`] as [string, string]);
@@ -3801,7 +3836,7 @@ export function Features() {
   </>
   );
 }
-export const Ideas = () => <StatusList k="idea" label="Ideas" statuses={['New', 'Exploring', 'In progress', 'Done']} empty="No ideas yet — jot one down." />;
+export const Ideas = () => <StatusList k="idea" label="Ideas" statuses={['New', 'Exploring', 'In progress', 'Done']} empty="No ideas yet — jot one down." photoInTitle />;
 
 export const Decisions = () => <div className="decisions"><Crud k="decision" empty="No decisions yet." editable photoInTitle /></div>;
 

@@ -17,5 +17,5 @@ it('Study has an Overview first, and Quotes moved in from Lists (its old address
   expect(parseRoute('/study/quotes')).toEqual({ tab: 'study', sub: 'qt' });
   const { StudyOverview } = await import('@/components/pages/lists');
   const html = renderToString(h(StudyOverview));
-  for (const t of ['Words', 'Subjects', 'Skills', 'Educational Institutes', 'Quotes', 'Books', 'Movies', 'Podcasts', 'Recently added', 'Serendipity', 'Stay hungry']) expect(html).toContain(t);
+  for (const t of ['Words', 'Subjects', 'Skills', 'Formal Educational Institutes', 'Quotes', 'Books', 'Movies', 'Podcasts', 'Recently added', 'Serendipity', 'Stay hungry']) expect(html).toContain(t);
 });

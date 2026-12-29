@@ -1,5 +1,6 @@
 /* Dishes (Diet › Dishes): the one list behind the Food logger and the Meal planner. A name typed in either joins it. */
 import { budPrice } from './budprice';
+import { budgetPricePerBaseUnit, ingredientCostForRecipe } from './baseUnitPrice';
 const key = (s: any) => String(s ?? '').trim().toLowerCase();
 /** Words for not eating, which belong in a plan but aren't dishes. */
 export const notADish = (name: any) => /^(fast|fasting|vrat|upvas|upwas|skip|skipped|no meal|nothing|none|-+)$/i.test(String(name ?? '').trim());
@@ -45,10 +46,14 @@ export const seedDishes = (raw: any, now: number) => newDishes([...(Array.isArra
   return { id: now + i, name, created: new Date(now).toISOString(), ...Object.fromEntries(['cal', 'carb', 'pro', 'fib', 'fat'].filter((n) => had?.[n]).map((n) => [n, had[n]])) };
 });
 
-/** A budget item's price for one of its base units (e.g. ₹ per g): what it costs now (else its ideal, else its minimum) over how many base units that buys. */
+/** A budget item's price for one of its base units (e.g. ₹ per g): price converted from purchase unit to base unit (kg → g, L → ml, pcs) with optional yield %; null when unpriced or units don't match. */
 export function basePrice(b: any): number | null {
-  const price = budPrice(b), base = +b?.baseQty;
-  return price && base ? price / base : null;
+  if (!(budPrice(b) > 0) || !b?.baseUnit) return null;
+  try {
+    return budgetPricePerBaseUnit(b);
+  } catch {
+    return null;
+  }
 }
 /** What a dish costs to make from its ingredients' amounts and their budget prices; `missing`: ingredients that can't be counted yet. */
 export function dishCost(dish: any, buds: any[]) {
@@ -61,7 +66,7 @@ export function dishCost(dish: any, buds: any[]) {
     if (!b) return;
     const per = basePrice(b);
     if (per === null || !(+amt > 0)) missing.push(String(b.name || 'An ingredient'));
-    else cost += per * +amt;
+    else cost += ingredientCostForRecipe(per, +amt);
   });
   return { cost: Math.round(cost * 100) / 100, missing };
 }

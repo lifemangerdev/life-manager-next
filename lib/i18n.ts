@@ -13,7 +13,7 @@ const KEYS = [
   'Table', 'Gallery', 'List', 'Search…', 'Clear filters', 'items', 'Add', 'Save', 'Save changes', 'Cancel', 'Collapse all', 'Expand all',
   'Go to…', 'Namaste', 'Good morning', 'Good afternoon', 'Good evening', 'Now', 'Up next', 'Nothing scheduled', 'Nothing more today',
   'Default order', 'App language', 'Clothing',
-  'Statements', 'Money Out', 'Study', 'Subjects', 'Skills', 'Educational Institutes', 'Quotes', 'Podcasts', 'All Contacts', 'My Contacts', 'Figures', 'Team', 'Designations', 'Vision and Goals', 'Weaknesses', 'Bags (Storage)',
+  'Statements', 'Money Out', 'Study', 'Subjects', 'Skills', 'Formal Educational Institutes', 'Quotes', 'Podcasts', 'All Contacts', 'My Contacts', 'Figures', 'Team', 'Designations', 'Vision and Goals', 'Weaknesses', 'Bags (Storage)',
   'Blogs',
   'Activity list',
 ];

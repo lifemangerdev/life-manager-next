@@ -3,7 +3,7 @@ import { dayHorizon } from '@/lib/dayHorizon';
 import { Fragment, FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import { NavCtx } from '@/lib/navigation';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
-import { money, fmtDate, fmtTime, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
+import { money, moneyFine, fmtDate, fmtTime, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartModeToggle, Empty, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, chipValues, copyAtt, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
 import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
@@ -548,7 +548,7 @@ export function Dishes() {
           <Stat l="🍴 Times eaten" v={meals.length} />
           <Stat l="🕒 Last eaten" v={meals[0]?.date ? fmtDate(meals[0].date) : '—'} s={meals[0]?.time || undefined} />
           <Stat l="💸 Spent in Finance" v={money(spent)} s={`${spending.length} linked expense${spending.length === 1 ? '' : 's'}`} />
-          <Stat l="🧺 Ingredient estimate" v={money(estimate.cost)} s={estimate.missing.length ? `Price or quantity missing: ${estimate.missing.join(', ')}` : 'Per serving'} />
+          <Stat l="🧺 Ingredient estimate" v={moneyFine(estimate.cost, 2)} s={estimate.missing.length ? `Price or quantity missing: ${estimate.missing.join(', ')}` : 'Per serving'} />
         </Stats>
         <section style={{ marginTop: 24 }}>
           <h2>🍴 Last eatings</h2>
@@ -571,7 +571,7 @@ export function Dishes() {
 /** 💰 What a dish or meal costs, from its ingredients' amounts and budget prices; ~ when some ingredients can't be counted yet. */
 const costCol = (of: (r: any) => { cost: number; missing: string[] }) => ({
   l: 'Cost', ic: '💰',
-  cell: (r: any) => { const c = of(r); if (!c.cost && !c.missing.length) return null; return <span title={c.missing.length ? `Not counted yet (add how much, and the price and base unit value in Budget): ${c.missing.join(', ')}` : undefined}>{c.missing.length ? '~ ' : ''}{money(c.cost)}</span>; },
+  cell: (r: any) => { const c = of(r); if (!c.cost && !c.missing.length) return null; return <span title={c.missing.length ? `Not counted yet (add how much, and the price and purchase/base unit in Budget): ${c.missing.join(', ')}` : undefined}>{c.missing.length ? '~ ' : ''}{moneyFine(c.cost, 2)}</span>; },
 });
 
 /** 🗓️ What to eat through the week: one box per day and meal, saved as you leave it. */

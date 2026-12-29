@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { scheduleTimerMatches, stopTimer, RUN_KEY } from '@/lib/timerCore';
 import { scheduleDayMinute } from '@/lib/shiftSchedule';
 import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, lazy, startTransition, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ACTIVITY_USING, ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, jobLabel, inScope, LEARNING_RESOURCES, monthlyLabel, placeTitle, PRODCAT_KEY, type RefCreateTarget, timeOfDay, workDefaults, workOptionLogo } from '@/lib/config';
+import { ACTIVITY_USING, ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, jobLabel, inScope, LEARNING_RESOURCES, monthlyLabel, placeTitle, PRODCAT_KEY, type RefCreateTarget, timeOfDay, UNITS, workDefaults, workOptionLogo } from '@/lib/config';
 import { shortUrl, splitLinks } from '@/lib/links';
 import { goalToTodo, todoToGoal } from '@/lib/convertTask';
 import { MEAL_SLOTS } from '@/lib/meals';
@@ -1167,7 +1167,7 @@ function SelectBox({ f, cur }: { f: Field; cur?: any }) {
     return <PickField key={alt ? `alt-${dep}` : 'main'} boxRef={ref} name={f.n} label={f.l} none={f.none || 'Select…'} opts={pickOpts} initial={String(cur ?? f.default ?? first)} />;
   }
   return (
-    <select ref={ref} name={f.n} defaultValue={cur ?? f.default ?? (f.none ? '' : undefined)} key={alt ? `alt-${dep}` : 'main'} required={!!f.must} data-must={f.must ? '1' : undefined}>
+    <select ref={ref} name={f.n} defaultValue={cur ?? f.default ?? (f.none ? '' : undefined)} key={alt ? `alt-${dep}` : 'main'} required={!!f.must} data-must={f.must ? '1' : undefined} data-respect={f.n === 'respect' ? '' : undefined}>
       {f.none ? <option value="">{f.none}</option> : null}
       {known ? null : <option value={cur}>{cur}</option>}
       {opts.map((o: any) =>
@@ -1543,8 +1543,33 @@ export function linkedItems(f: Field, v: any, list: (k: string) => any[]) {
   });
 }
 
+/** 📏 the Base unit cell of a `links` table (e.g. a dish's ingredients): shows Budget's baseUnit, two-way synced */
+function IngrBaseUnitPick({ value, options, onPick, label }: { value: string; options: string[]; onPick: (u: string) => void; label: string }) {
+  const [typing, setTyping] = useState(false);
+  if (typing) return (
+    <input className="links-unit-in" autoFocus defaultValue={value} placeholder="e.g. tbsp" aria-label={label}
+      onBlur={(e) => { const u = e.currentTarget.value.trim(); if (u) onPick(u); setTyping(false); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); setTyping(false); }
+        else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); }
+      }} />
+  );
+  return (
+    <select className="links-unit-sel" aria-label={label} value={value} title="From Budget · synced (changing it updates Budget too)" onChange={(e) => {
+      const u = e.target.value;
+      if (u === '__other') setTyping(true);
+      else onPick(u);
+    }}>
+      <option value="">—</option>
+      {value && !options.includes(value) ? <option value={value}>{value}</option> : null}
+      {options.map((u) => <option key={u} value={u}>{u}</option>)}
+      <option value="__other">✏️ Other…</option>
+    </select>
+  );
+}
+
 export function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
-  const { list, add } = useStore();
+  const { list, add, patch } = useStore();
   const [vals, setVals] = useState<string[]>(() => [...new Set(
     f.legacyLinkNames ? linkedItems(f, initial, list).map((item) => item.key) : initial,
   )]);
@@ -1580,16 +1605,8 @@ export function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
     pick(`${nl[0]}:${id}`);
   };
   const newLabel = nl ? nl[2].replace(/^\S+ /, '').toLowerCase() : '';
-  return (
-    <div className={'chips sug' + (f.n === 'ingr' ? ' dish-ingr' : '')} ref={box} data-chips={f.n}>
-      {linkedItems(f, vals, list).map((x) => (
-        <span key={x.key} className="tag withpic">
-          {x.img ? <AttImg att={x.img} alt={x.name} className={f.n === 'ingr' ? 'dish-ingr-photo' : 'logo'} /> : null}{x.name}
-          {f.amounts ? <><input className="link-amt" type="number" min="0" step="any" inputMode="decimal" value={x.amt} placeholder="How much" aria-label={`How much ${x.name}${x.unit ? ` (${x.unit})` : ''}`} onChange={(e) => setAmt(x.key, e.target.value)} />{x.unit ? <small className="mu">{x.unit}</small> : null}</> : null}
-          <button type="button" aria-label={`Remove ${x.name}`} onClick={() => setVals(vals.filter((v) => keyOf(v) !== x.key))}>×</button>
-          <input type="hidden" name={f.n} value={x.amt ? `${x.key}@${x.amt}` : x.key} />
-        </span>
-      ))}
+  const searchBox = (
+    <>
       <input
         value={q} placeholder={f.ph} autoComplete="off"
         onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
@@ -1615,6 +1632,60 @@ export function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
           )) : canNew ? null : <span className="mu" style={{ display: 'block', fontSize: 12, padding: '6px 10px' }}>{all.length ? 'Nothing matches' : `Nothing to link yet: add some in ${(f.links || []).map(([, , l]) => l.replace(/^\S+ /, '') + 's').join(', ')} first.`}</span>}
         </span>
       ) : null}
+    </>
+  );
+  // `amounts` (e.g. a dish's 🧺 Ingredients): a table of Name | Value | Base unit (live-synced with Budget)
+  if (f.amounts) {
+    const items = linkedItems(f, vals, list);
+    const unitOpts = [...new Set([...UNITS, ...list('bud').flatMap((b: any) => [b.baseUnit, b.buyUnit].map((u: any) => String(u ?? '').trim()).filter(Boolean))])];
+    const setUnit = (row: any, u: string) => { if (row && typeof patch === 'function') patch('bud', row.id, { baseUnit: u, edited: new Date().toISOString() }); };
+    return (
+      <div className={'links-amt' + (f.n === 'ingr' ? ' dish-ingr' : '')} ref={box} data-chips={f.n}>
+        {items.length ? (
+          <div className="links-amt-tw">
+            <table className="links-amt-table">
+              <thead>
+                <tr><th>Name</th><th>Value</th><th>Base unit</th><th className="links-amt-rmh" /></tr>
+              </thead>
+              <tbody>
+                {items.map((x) => (
+                  <tr key={x.key}>
+                    <td className="links-amt-name">
+                      <span className="links-amt-namein">{x.img ? <AttImg att={x.img} alt={x.name} className="dish-ingr-photo" /> : null}<span className="links-amt-nm">{x.name}</span></span>
+                      <input type="hidden" name={f.n} value={x.amt ? `${x.key}@${x.amt}` : x.key} />
+                    </td>
+                    <td className="links-amt-val">
+                      <input className="link-amt" type="number" min="0" step="any" inputMode="decimal" value={x.amt} placeholder="How much" aria-label={`How much ${x.name}${x.unit ? ` (${x.unit})` : ''}`} onChange={(e) => setAmt(x.key, e.target.value)} />
+                    </td>
+                    <td className="links-amt-unit">
+                      <IngrBaseUnitPick value={x.unit} options={unitOpts} label={`Base unit of ${x.name}`} onPick={(u) => setUnit(x.row, u)} />
+                    </td>
+                    <td className="links-amt-rm">
+                      <button type="button" className="links-amt-del" aria-label={`Remove ${x.name}`} title={`Remove ${x.name}`} onClick={() => setVals(vals.filter((v) => keyOf(v) !== x.key))}>×</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+        <div className="chips sug links-amt-add">
+          {searchBox}
+        </div>
+        <small className="mu links-amt-note">Base unit comes from Budget and stays in sync — changing it here updates Budget too.</small>
+      </div>
+    );
+  }
+  return (
+    <div className={'chips sug' + (f.n === 'ingr' ? ' dish-ingr' : '')} ref={box} data-chips={f.n}>
+      {linkedItems(f, vals, list).map((x) => (
+        <span key={x.key} className="tag withpic">
+          {x.img ? <AttImg att={x.img} alt={x.name} className={f.n === 'ingr' ? 'dish-ingr-photo' : 'logo'} /> : null}{x.name}
+          <button type="button" aria-label={`Remove ${x.name}`} onClick={() => setVals(vals.filter((v) => keyOf(v) !== x.key))}>×</button>
+          <input type="hidden" name={f.n} value={x.key} />
+        </span>
+      ))}
+      {searchBox}
     </div>
   );
 }
@@ -2724,9 +2795,9 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   if (f.t === 'checkbox' && f.yn && onSet) return <YNToggle on={!!v} labels={f.yn} onChange={onSet} tick={f.tick} />;
   if (f.t === 'select' && f.inline && onSet)
     return (
-      <select className={'isel s-' + String(v || '').toLowerCase().replace(/\s+/g, '-')} value={v || ''} onChange={(e) => onSet(e.target.value)} aria-label={f.l}>
+      <select className={'isel s-' + String(v || '').toLowerCase().replace(/\s+/g, '-')} value={v || ''} onChange={(e) => onSet(e.target.value)} aria-label={f.l} data-respect={f.n === 'respect' ? '' : undefined}>
         {f.none ? <option value="">{f.none}</option> : null}
-        {(f.o || []).map((o: string) => <option key={o}>{o}</option>)}
+        {(f.o || []).map((o: string) => <option key={o} value={o}>{o}</option>)}
       </select>
     );
   if (f.t === 'checkbox') return <>{f.yn ? f.yn[v ? 0 : 1] : v ? '✅' : '—'}</>;
@@ -2771,11 +2842,11 @@ const NOUNS: Record<string, string> = {
 };
 
 // lists that open in the List view until another view is picked
-const LIST_FIRST = ['sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn', 'todo', 'idea', 'plog', 'activityAchievementLog'];
+const LIST_FIRST = ['sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn', 'todo', 'idea', 'plog', 'activityAchievementLog', 'edu'];
 // 🦉 the night-owl ideal schedule looks and is set up as the early-morning one: its view, ℹ️ info and sort are the same
 const PREFS_OF: Record<string, string> = { scho: 'schi', scha: 'schi', schs: 'schi', schos: 'schi', schsn: 'schi' };
 // 📱 on a phone / in the app these open as a ¶ List rather than ▦ Gallery (e.g. ⏱️ time entries)
-const MOBILE_LIST_FIRST = ['tt', 'plog', 'activityAchievementLog'];
+const MOBILE_LIST_FIRST = ['tt', 'plog', 'activityAchievementLog', 'edu'];
 // lists that open as cards (photos / covers / posters) unless you've picked the table
 // lists whose gallery starts with ℹ️ Info off (just photo and name) until you switch it
 const NOINFO_FIRST = ['val', 'word'];
@@ -2784,7 +2855,7 @@ const NOINFO_RESET: Record<string, string> = { word: 'off' };
 const EMPTY_FILTERS: Record<string, string> = {};
 const NO_ROWS: any[] = [];
 // Reset earlier view preferences once when a list changes its default.
-const VIEW_RESET: Record<string, string> = { feat: 'gallery-1', prob: 'gallery-1', bnat: 'gallery-1', plog: 'list-1', activityAchievementLog: 'list-1', word: 'gallery-1' };
+const VIEW_RESET: Record<string, string> = { feat: 'gallery-1', prob: 'gallery-1', bnat: 'gallery-1', plog: 'list-1', activityAchievementLog: 'list-1', word: 'gallery-1', edu: 'list-1' };
 const GALLERY_FIRST = ['word', 'goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'wser', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val', 'bank', 'feat', 'prob', 'bnat'];
 
 /* ---------- Sorting ---------- */
@@ -2901,6 +2972,7 @@ export function Crud({
   lockTicks,
   subRows,
   listDetails,
+  listLineMeta,
   parentField,
   inheritFromParent,
   noSubBox,
@@ -3001,6 +3073,8 @@ export function Crud({
   reorderable?: boolean | string;
   lockTicks?: boolean; // 🔒 sub-items show but can't be ticked (e.g. a schedule's ideal list outside Yesterday / Today)
   listDetails?: (row: any) => ReactNode; // additional details in List view
+  /** List view only: per-field chip override — undefined keeps the default chip, null hides it, anything else is shown in its place (e.g. 📅 2018 ~ 📅 2022 in the From slot) */
+  listLineMeta?: (f: Field, row: any) => ReactNode | null | undefined;
   subRows?: (row: any) => ReactNode; // shown under a row: indented in the list and table views, inside its card in Cards (a gallery's own card shows its own)
   /** a field holding the id of another row of this list: rows show indented under that parent (sub-tasks, sub-habits) */
   parentField?: string;
@@ -3343,9 +3417,21 @@ export function Crud({
   // without one it is typed in as before
   const autoCalc = (form: HTMLFormElement, name?: string) => {
     const el = form.elements as any;
-    c.f.filter((f) => f.mul && (!name || f.mul.includes(name) || !!f.mulAvg?.includes(name) || (k === 'bud' && f.n === 'lim' && ['payType', 'emiTotal', 'emiAmount'].includes(name)))).forEach((f) => {
+    c.f.filter((f) => f.calc || (f.mul && (!name || f.mul.includes(name) || !!f.mulAvg?.includes(name) || (k === 'bud' && f.n === 'lim' && ['payType', 'emiTotal', 'emiAmount'].includes(name))))).forEach((f) => {
       const t = el[f.n];
       if (!t) return;
+      if (f.calc) {
+        const vals: Record<string, any> = {};
+        for (const x of c.f) { const box = el[x.n]; if (box && box.value !== undefined) vals[x.n] = box.value; }
+        const n = f.calc(vals);
+        const locked = n !== null && Number.isFinite(n);
+        if (locked) t.value = String(Math.round(n * 100) / 100);
+        else if (f.hide) t.value = '';
+        t.readOnly = locked;
+        t.classList.toggle('calc', locked);
+        t.title = locked ? 'Worked out from Current price (price of 1 purchase unit) and the base / purchase units.' : '';
+        return;
+      }
       if (k === 'bud' && f.n === 'lim' && el.payType?.value === 'Free') {
         t.value = '';
         t.readOnly = true;
@@ -4456,7 +4542,7 @@ export function Crud({
             <div className="mf" key={f.n} data-f={f.n}>{body}</div>
           ) : (
             // a checklist holds several boxes, so it isn't a <label> (a click on its blank space would tick the first one)
-            f.t === 'checklist' ? <div key={f.n} data-f={f.n} className="mf fchk">{body}</div>
+            f.t === 'checklist' || (f.t === 'links' && f.amounts) ? <div key={f.n} data-f={f.n} className={f.t === 'checklist' ? 'mf fchk' : 'mf fchk links-amt-wrap'}>{body}</div>
             : <label key={f.n} data-f={f.n} className={f.t === 'phone' ? 'fphone' : f.wide || f.para ? 'fnotes fwide' : f.n === 'notes' || f.maps ? 'fnotes' : f.t === 'file' ? 'ffile' : f.full ? 'ffull' : undefined}>{body}</label>
           );
         })();
@@ -4640,9 +4726,10 @@ export function Crud({
                 <div className="line-body">
                   {line ? <><span className="line-t">{line(r)}</span>{listFields.filter((f) => visible(f.n) && (checkItems(r[f.n]).length || (f.n === 'sub' && scheduleSubArchive(r).length))).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titlePrefix?.(r)}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}{nameNote(r)}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
                   {listFields
-                    .filter((f) => visible(f.n) && !(f.t === 'checkbox' && !fieldVal(f, r)) && fieldVal(f, r) !== undefined && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
-                    .map((f) => (
-                      <span key={f.n} className={'line-m' + (f.para ? ' line-para' : '') + (c.keepInfo?.includes(f.n) ? ' line-keep' : '')} title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></>}</span>
+                    .map((f) => ({ f, over: listLineMeta?.(f, r) }))
+                    .filter(({ f, over }) => visible(f.n) && over !== null && (over !== undefined || (!(f.t === 'checkbox' && !fieldVal(f, r)) && fieldVal(f, r) !== undefined && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))))
+                    .map(({ f, over }) => (
+                      <span key={f.n} className={'line-m' + (f.para ? ' line-para' : '') + (c.keepInfo?.includes(f.n) ? ' line-keep' : '')} title={f.l}>{over !== undefined ? over : f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></>}</span>
                     ))}</>}
                   {listDetails?.(r)}
                   {!notesUnderName && visible('notes') && r.notes ? <RichText className="line-n" text={r.notes} /> : null}
@@ -4690,7 +4777,7 @@ export function Crud({
                 {c.done || doneTick ? <th className="donecol" title={doneTick ? 'Completed' : undefined}>{doneTick ? '✓' : null}</th> : null}
                 {tblF.map((f, fi) => (
                   <Fragment key={f.n}>
-                    <th className={fi === 0 ? 'tname' : undefined}>{f.l}{copyNames && fi === 0 ? <span className="th-count"> ({rows.length.toLocaleString('en-IN')})</span> : null}{copyNames && fi === 0 && rows.length ? <span className="th-copy"><CopyBtn text={rows.map((r: any) => String(nameOf(r) ?? '').trim()).filter(Boolean).join('\n')} label={`Copy all ${rows.length.toLocaleString('en-IN')} names, top to bottom`} /></span> : null}{fieldTotals?.[f.n] ? <div className="thtot">Total: {fieldTotals[f.n](rows)}</div> : null}</th>
+                    <th className={f === nameF ? 'tname' : undefined}>{f.l}{copyNames && fi === 0 ? <span className="th-count"> ({rows.length.toLocaleString('en-IN')})</span> : null}{copyNames && fi === 0 && rows.length ? <span className="th-copy"><CopyBtn text={rows.map((r: any) => String(nameOf(r) ?? '').trim()).filter(Boolean).join('\n')} label={`Copy all ${rows.length.toLocaleString('en-IN')} names, top to bottom`} /></span> : null}{fieldTotals?.[f.n] ? <div className="thtot">Total: {fieldTotals[f.n](rows)}</div> : null}</th>
                     {tblAfter(f.n).map(extraTh)}
                   </Fragment>
                 ))}
@@ -4741,9 +4828,9 @@ export function Crud({
                         if (!editableCell) { onOpen(r); return; }
                         clearTimeout(tableOpenTimer.current);
                         tableOpenTimer.current = setTimeout(() => onOpen(r), 250);
-                      } : undefined} className={fi === 0 ? (onOpen && openInTable ? 'tname topen' : 'tname') : f.para ? 'twrap tnotes tpara' : f.n === 'notes' ? 'twrap tnotes' : f.wide || f.t === 'tags' || f.t === 'chips' || f.t === 'multi' || f.t === 'links' ? 'twrap' : undefined} style={fi === 0 && ind(r) ? { paddingLeft: 10 + ind(r) * 24 } : undefined}>
+                      } : undefined} className={f === nameF ? (onOpen && openInTable ? 'tname topen' : 'tname') : f.para ? 'twrap tnotes tpara' : f.n === 'notes' ? 'twrap tnotes' : f.wide || f.t === 'tags' || f.t === 'chips' || f.t === 'multi' || f.t === 'links' ? 'twrap' : undefined} style={fi === 0 && ind(r) ? { paddingLeft: 10 + ind(r) * 24 } : undefined}>
                       {active && editableCell ? form(cellEdit.row, f.n) : <>
-                      <span className={fi === 0 ? 'tname-in' : undefined}>
+                      <span className={f === nameF ? 'tname-in' : undefined}>
                         {fi === 0 && ind(r) ? <span className="subarrow" aria-hidden="true">↳</span> : null}
                         {visible('view:cover') && photoInTitle && f === titleF && photoF ? (
                           // the photo sits to the left of the name instead of in its own column

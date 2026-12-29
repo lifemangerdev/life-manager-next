@@ -1,4 +1,5 @@
 import { bothLim, budPrice, variableLim } from './budprice';
+import { budgetBaseUnitPrice } from './baseUnitPrice';
 import { bizIds, REPEAT } from './config';
 
 export function linkedBudgetRole(budget: any, roles: any[]) {
@@ -21,6 +22,7 @@ export function roleBudgetFields(role: any, budget: any, businesses: any[]) {
     ...fields,
     lim: Math.round(total * 100) / 100,
     buyPrice: budget.kind === 'Service' ? 0 : Math.round((Number(budget.buyQty) || 0) * fields.cur * 100) / 100,
+    basePrice: budget.kind === 'Service' ? 0 : (budgetBaseUnitPrice(next) ?? 0),
   };
 }
 
