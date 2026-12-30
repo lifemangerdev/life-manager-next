@@ -716,7 +716,8 @@ const SCHEDULE_ASSIGNED_TO: Field = {
     { ref: 'ven', noun: 'organization', defaults: { share: 'Personal', orgType: 'N/A' } },
   ],
 };
-const SCH_F: Field[] = [f('title', 'Activity', '🗓️', 'combo', { opts: ACT_NAMES, oHint: '🧩 Activity list', from: [], create: 'activity', ph: 'Pick from your Activity list, or type a new one' }), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Places', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, many: true, search: true, addNew: 'place', refExtra: ROOM_OPTS }), ROOM_F, SCHEDULE_ASSIGNED_TO, SOUND_F, ACTIVITY_USING, f('why', 'Why', '💭', 'text', { opt: true, ph: 'To… e.g. start the day early' }), f('sub', 'Sub', '☑️', 'checklist', { opt: true, reset: true, miss: true, budLink: true, subCat: true, subWhy: true }), f('notes', 'Notes', '🗒️')];
+const SCH_MORE_INFO_F: Field = f('moreInfo', 'More info', 'ℹ️', 'text', { opt: true, para: true, noShow: true, ph: 'Anything extra about this activity on this schedule…' });
+const SCH_F: Field[] = [f('title', 'Activity', '🗓️', 'combo', { opts: ACT_NAMES, oHint: '🧩 Activity list', from: [], create: 'activity', ph: 'Pick from your Activity list, or type a new one' }), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Places', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, many: true, search: true, addNew: 'place', refExtra: ROOM_OPTS }), ROOM_F, SCHEDULE_ASSIGNED_TO, SOUND_F, ACTIVITY_USING, f('why', 'Why', '💭', 'text', { opt: true, ph: 'To… e.g. start the day early' }), f('sub', 'Sub', '☑️', 'checklist', { opt: true, reset: true, miss: true, budLink: true, subCat: true, subWhy: true }), f('notes', 'Notes', '🗒️'), SCH_MORE_INFO_F];
 
 const DOC_FILES = (scan?: Field['scan']): Field[] => [
   f('docImage', 'Photo / image', '🖼️', 'file', { opt: true, fileKind: 'image', scan }),
@@ -1459,13 +1460,13 @@ export const C: Record<string, Collection> = {
     // 🔖 still to come, or it happened (✅ Done) or didn't (❌ Missed); set on the event's page too
     f('status', 'Status', '🔖', 'select', { o: EV_STATUS, inline: true, filter: true }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date', asc: true },
   // 👥 Related to (personal, a business's, or both) and ⏳ a duration, as the Ideal schedule has
-  sch: { f: [IDEAL_F(['title'], false), ...SIDE_F(), ...SCH_F.slice(0, -2).flatMap((x) => (x.n === 'to' ? [x, MIN_DUR_F] : [x])), f('isHab', 'Also a habit?', '🎯', 'checkbox'), f('isTodo', 'Also a todo?', '✅', 'checkbox'), ...SCH_F.slice(-2)].flatMap(withSteps('sch')), sort: 'from', asc: true,
+  sch: { f: [IDEAL_F(['title'], false), ...SIDE_F(), ...SCH_F.slice(0, -3).flatMap((x) => (x.n === 'to' ? [x, MIN_DUR_F] : [x])), f('isHab', 'Also a habit?', '🎯', 'checkbox'), f('isTodo', 'Also a todo?', '✅', 'checkbox'), ...SCH_F.slice(-3)].flatMap(withSteps('sch')), sort: 'from', asc: true,
     // the add / edit form in four boxes: what it is, when, its sub-activities, and the rest
     sections: [
       ['📝 Main', ['ideal', 'title', 'share', 'biz', 'photo', 'why', 'cat', 'wcat', 'deleg']],
       ['⏱️ Time', ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'minDur', 'tod']],
       ['☑️ Sub-activities', ['stepsOf', 'sub']],
-      ['🗂️ Other', ['notes', '__pics', 'plc', 'room', 'sound', 'uses', 'isHab', 'isTodo']],
+      ['🗂️ Other', ['notes', '__pics', 'plc', 'room', 'sound', 'uses', 'isHab', 'isTodo', 'moreInfo']],
     ],
   },
   hab: { f: [f('isBud', 'Make it a budget also?', '💰', 'checkbox', { last: true }), f('cost', 'Cost each time', '💵', 'number', { m: true, opt: true, showWhen: ['isBud', ['on']], noCol: true }), IDEAL_F(), ...SIDE_F(), f('name', 'Name', '🎯', 'combo', { opts: ACT_NAMES, oHint: '🧩 Activity list', from: [], ph: 'Pick from your Activity list or type a habit name' }), f('why', 'Why', '💭', 'text', { noCol: true, ph: 'To… e.g. stay calm' }), f('plc', 'Places', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, many: true, search: true, addNew: 'place', noCol: true, refExtra: ROOM_OPTS }), ROOM_F, { ...ACTIVITY_USING, noCol: true }, f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this habit' }), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true, sameAs: ['toSame', 'from'] }), f('toSame', 'Same as start time', '🟰', 'checkbox', { noCol: true, noShow: true }), f('todSet', 'Time of day', '🕰️', 'multi', { o: TIMES_OF_DAY, opt: true, noCol: true, noShow: true, todOf: ['from', 'to'] }), MIN_DUR_F, f('idealDur', 'Ideal duration', '⏳', 'number', { opt: true, noCol: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), { ...TOD_F('from'), t: 'multi', derive: (r) => habTimes(r), profileDerive: (r, profile) => habTimes(r, profile?.dayHorizon) },
@@ -1492,7 +1493,7 @@ export const C: Record<string, Collection> = {
       ['📝 Main', ['title', 'share', 'biz', 'photo', 'why', 'cat', 'wcat', 'deleg']],
       ['⏱️ Time', ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'minDur', 'tod']],
       ['☑️ Sub-activities', ['stepsOf', 'sub']],
-      ['🗂️ Other', ['notes', '__pics', 'plc', 'room', 'sound', 'uses', 'isHab']],
+      ['🗂️ Other', ['notes', '__pics', 'plc', 'room', 'sound', 'uses', 'isHab', 'moreInfo']],
     ],
   },
 

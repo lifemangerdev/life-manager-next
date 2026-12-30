@@ -3605,6 +3605,8 @@ export function Crud({
   const tblBase = showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(notesUnderName && f.n === 'notes') && !(photoInTitle && f === photoF));
   const galleryFields = showF.filter((f) => f !== titleF && f !== photoF && f.n !== 'notes' && !f.noShow && !f.mini && !hideCols?.includes(f.n) && !galleryHide?.includes(f.n));
   const listFields = showF.filter((f) => f !== titleF && f.t !== 'file' && f.n !== 'notes' && !f.noShow && !hideCols?.includes(f.n) && (!line || f.t === 'checklist'));
+  // ℹ️ a schedule activity's own "More info" is shown below its notes in the List view
+  const moreInfoF = c.f.find((f) => f.n === 'moreInfo' && !f.hide);
   const minis = c.f.filter((f) => f.mini);
   const tableExtras = (extra || []).filter((column) => !tableHideExtras?.includes(column.l));
   const defaultTableOrder = tableOrder ? orderColumns(tblBase, tableExtras, tableOrder) : null;
@@ -3657,6 +3659,7 @@ export function Crud({
     const notes = c.f.find((f) => f.n === 'notes' && !f.hide && !f.noShow);
     if (notes) properties.set(notes.n, notes.l);
   }
+  if (moreInfoF && view === 'list') properties.set(moreInfoF.n, moreInfoF.l);
   if (hasPics) properties.set('view:photos', 'Additional photos');
   if (view === 'table') properties.set('view:timestamps', 'Added / edited');
   const setProperty = (key: string) => {
@@ -4733,6 +4736,7 @@ export function Crud({
                     ))}</>}
                   {listDetails?.(r)}
                   {!notesUnderName && visible('notes') && r.notes ? <RichText className="line-n" text={r.notes} /> : null}
+                  {moreInfoF && visible('moreInfo') && r.moreInfo ? <div className="line-n line-moreinfo"><b>{moreInfoF.ic} {moreInfoF.l}:</b> <RichText text={r.moreInfo} /></div> : null}
                   {visible('view:photos') ? <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} /> : null}
                 </div>
                 <span className="ract">

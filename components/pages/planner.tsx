@@ -3590,6 +3590,19 @@ export function IdealBothTimes({ mine = () => true }: { mine?: (r: any) => boole
     <td><input type="time" key={`${k}-${row?.id || 'new'}-${row?.[f] || ''}`} defaultValue={row?.[f] || ''} aria-label={label} className={row ? (row.off ? 'ib-dim' : '') : 'ib-new'} title={row ? undefined : 'Not in this schedule yet: setting a time adds it'}
       onBlur={(e) => set(k, row, other, f, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></td>
   );
+  // ℹ️ More info is specific to each schedule: set it here per schedule, like its times
+  const setInfo = (k: IdealK, row: any, other: any, name: string, w: string, v: string) => {
+    const text = v.trim();
+    if (row) { if ((row.moreInfo || '') !== text) patch(k, row.id, { moreInfo: text, edited: new Date().toISOString() }); return; }
+    if (!text || !other) return;
+    const { id: _id, done: _d, missed: _m, ticks: _t, times: _tm, skip: _s, edited: _e, stepsOf: _so, isHab: _h, off: _o, ...rest } = other;
+    add(k, { ...rest, id: Date.now(), sub: untick(other.sub), moreInfo: text, created: new Date().toISOString() });
+  };
+  const infoCell = (k: IdealK, row: any, other: any, name: string, w: string) => (
+    <td><textarea rows={1} key={`${k}-${row?.id || 'new'}-mi`} defaultValue={row?.moreInfo || ''} placeholder="More info…" aria-label={`${name}: ${w} more info`} className={'ib-more' + (row ? (row.off ? ' ib-dim' : '') : ' ib-new')}
+      title={row ? undefined : 'Not in this schedule yet: writing more info adds it'}
+      onBlur={(e) => setInfo(k, row, other, name, w, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }} /></td>
+  );
   const span = (r: any) => (r?.from && r?.to ? fmtSpan(spanMins(r.from, r.to)) : '');
   // ⏸️ on / off in each schedule: off keeps it (and its times) but leaves it out of that schedule; on for one it isn't
   // in yet adds it there, at another one's times
@@ -3606,13 +3619,13 @@ export function IdealBothTimes({ mine = () => true }: { mine?: (r: any) => boole
   );
   return (
     <>
-      <Hint>Every activity of your ideal schedules, once each, with its start and end time on an 🌅 early-morning day, a 🦉 night-owl day, an ✨ assisted day (when someone helps you), a 💪 self-dependent day (no help), a 🦉 night-owl self-dependent day, a 🌙 night-shift self-dependent day and an ⏱️ temporary day. Change them here; a time set where the activity isn’t yet adds it to that schedule. Turn one Off for a schedule to leave it out of that schedule (its times are kept for when you turn it On again).</Hint>
+      <Hint>Every activity of your ideal schedules, once each, with its start and end time and ℹ️ More info on an 🌅 early-morning day, a 🦉 night-owl day, an ✨ assisted day (when someone helps you), a 💪 self-dependent day (no help), a 🦉 night-owl self-dependent day, a 🌙 night-shift self-dependent day and an ⏱️ temporary day. Change them here; a time or more info set where the activity isn’t yet adds it to that schedule. Each schedule has its own More info, shown below Notes in its 📋 Activities list. Turn one Off for a schedule to leave it out of that schedule (its times are kept for when you turn it On again).</Hint>
       {rows.length ? (
         <div className="card tw">
           <table className="ideal-both">
             <thead>
-              <tr><th rowSpan={2}>Activity</th>{BOTH_COLS.map(([k, c, l]) => <th key={k} colSpan={4} className={c}>{l}</th>)}</tr>
-              <tr>{BOTH_COLS.map(([k, c]) => <Fragment key={k}><th className={c}>On?</th><th className={c}>Start</th><th className={c}>End</th><th className={c}>⏱️</th></Fragment>)}</tr>
+              <tr><th rowSpan={2}>Activity</th>{BOTH_COLS.map(([k, c, l]) => <th key={k} colSpan={5} className={c}>{l}</th>)}</tr>
+              <tr>{BOTH_COLS.map(([k, c]) => <Fragment key={k}><th className={c}>On?</th><th className={c}>Start</th><th className={c}>End</th><th className={c}>⏱️</th><th className={c}>ℹ️ More info</th></Fragment>)}</tr>
             </thead>
             <tbody>
               {rows.map(({ n, by, any }) => {
@@ -3620,7 +3633,7 @@ export function IdealBothTimes({ mine = () => true }: { mine?: (r: any) => boole
                 return (
                   <tr key={n} className={(onIn(by.schi) ? '' : ' ib-off-e') + (onIn(by.scho) ? '' : ' ib-off-o') + (onIn(by.scha) ? '' : ' ib-off-a') + (onIn(by.schs) ? '' : ' ib-off-s') + (onIn(by.schos) ? '' : ' ib-off-os') + (onIn(by.schsn) ? '' : ' ib-off-shiftself') + (onIn(by.scht) ? '' : ' ib-off-temp')}>
                     <th scope="row">{any.photo ? <AttImg att={any.photo} alt="" className="logo" /> : null} {name}</th>
-                    {BOTH_COLS.map(([k, , , w]) => { const row = by[k], other = BOTH_COLS.map(([o]) => (o === k ? null : by[o])).find(Boolean); return <Fragment key={k}>{tog(k, row, other, `${name}: in ${w.replace('-', ' ')}`)}{cell(k, row, other, 'from', `${name}: ${w} start`)}{cell(k, row, other, 'to', `${name}: ${w} end`)}<td className="mu">{span(row)}</td></Fragment>; })}
+                    {BOTH_COLS.map(([k, , , w]) => { const row = by[k], other = BOTH_COLS.map(([o]) => (o === k ? null : by[o])).find(Boolean); return <Fragment key={k}>{tog(k, row, other, `${name}: in ${w.replace('-', ' ')}`)}{cell(k, row, other, 'from', `${name}: ${w} start`)}{cell(k, row, other, 'to', `${name}: ${w} end`)}<td className="mu">{span(row)}</td>{infoCell(k, row, other, name, w)}</Fragment>; })}
                   </tr>
                 );
               })}
