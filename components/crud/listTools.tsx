@@ -294,7 +294,7 @@ export function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF
             value={flt[f.n] || ''} onPick={(v) => pick(f.n, v)}
             none="All" label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : undefined}
           /> : (
-          <select data-cost-type={f.n === 'ctype' ? '' : undefined} data-season-filter={f.n === 'season' && f.search ? '' : undefined} value={flt[f.n] || ''} onChange={(e) => (f.split ? setFlt({ ...flt, [f.n]: e.target.value, [f.n + SUBK]: '' }) : pick(f.n, e.target.value))} aria-label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : ''}>
+          <select data-cost-type={f.n === 'ctype' ? '' : undefined} data-season-filter={f.n === 'season' && f.search ? '' : undefined} data-respect={f.n === 'respect' ? '' : undefined} value={flt[f.n] || ''} onChange={(e) => (f.split ? setFlt({ ...flt, [f.n]: e.target.value, [f.n + SUBK]: '' }) : pick(f.n, e.target.value))} aria-label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : ''}>
             <option value="">All</option>
             {opts.map(([v, l]) => <option key={v} value={v} data-season={f.n === 'season' && f.search ? v : undefined}>{l}</option>)}
           </select>

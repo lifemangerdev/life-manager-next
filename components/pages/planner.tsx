@@ -1637,7 +1637,7 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
   }, []);
   const setView = (v: CalView) => { setViewState(v); try { localStorage.setItem('lifemgr-cal-view', v); } catch {} };
   const [yearsMore, setYearsMore] = useState(0);
-  const [yearNotesOpen, setYearNotesOpen] = useState<number | null>(null);
+  const [yearPage, setYearPage] = useState<number | null>(null);
   const [yearTplOpen, setYearTplOpen] = useState(false);
   useEffect(() => {
     if (typeof add === 'function' && !list('yeartpl').length) add('yeartpl', { id: Date.now(), name: 'Year', html: DEFAULT_YEAR_TEMPLATE, def: true, created: new Date().toISOString() });
@@ -1774,6 +1774,8 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
     );
   };
 
+  if (yearPage != null) return <YearPage year={yearPage} onBack={() => setYearPage(null)}
+    onCalendar={() => { setSel(iso(yearPage, 0, 1)); setView('year'); setYearPage(null); }} />;
   const selItems = items(sel);
   return (
     <>
@@ -1838,9 +1840,12 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
           <>
             <div className="yr cal-years" aria-label="All years">
               {years.map((yr) => (
-                <div key={yr} className="cal-year">
-                  <button type="button" className={'yrt' + (yr === y ? ' on' : '') + (yr === currentYear ? ' t' : '')} onClick={() => { setSel(iso(yr, 0, 1)); setView('year'); }}>{yr}</button>
-                  <button type="button" className={'cal-year-note' + (yearNoteOf(yr) ? ' has' : '')} aria-label={`Notes for ${yr}`} title={`Add or open notes for ${yr}`} onClick={() => setYearNotesOpen(yr)}>{yearNoteOf(yr) ? '📝' : '🗒️'}</button>
+                <div key={yr} className={'cal-year cal-year-page' + (yr === currentYear ? ' t' : '')} data-past={yr < currentYear || undefined}>
+                  <button type="button" className={'cal-year-open' + (yr === y ? ' on' : '') + (yearNoteOf(yr) ? ' has' : '')} aria-label={`Open ${yr} page`} title={`Open ${yr} page`} onClick={() => setYearPage(yr)}>
+                    <span className="cal-year-num">{yr}</span>
+                    <span className="cal-year-note-label">{yearNoteOf(yr) ? '📝 Notes added' : '🗒️ Add notes'}</span>
+                  </button>
+                  <button type="button" className="cal-year-cal" aria-label={`Open ${yr} calendar`} title={`Open ${yr} calendar`} onClick={() => { setSel(iso(yr, 0, 1)); setView('year'); }}>📅</button>
                 </div>
               ))}
             </div>
@@ -1874,7 +1879,6 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
         controller={(api) => (evApi.current = api)}
       />
       {openEv != null ? <EventPage id={openEv.id} occurrence={openEv.date} onClose={() => setOpenEv(null)} onEdit={() => { const r = list('ev').find((x: any) => String(x.id) === String(openEv.id)); if (r) evApi.current?.edit(r); }} /> : null}
-      {yearNotesOpen != null ? <YearNotes key={yearNotesOpen} year={yearNotesOpen} onClose={() => setYearNotesOpen(null)} /> : null}
     </>
   );
 }
@@ -4622,6 +4626,11 @@ export function YearNotesTemplates() {
 
 /** 📄 Notes for one year in All years: rich text, starting from the year notes template; saved in `yearnote`. */
 export function YearNotes({ year, onClose }: { year: number; onClose: () => void }) {
+  return <Popup title={<>🗒️ {year} notes</>} onClose={onClose} expandable><YearNotesBody year={year} done={onClose} /></Popup>;
+}
+
+/** The year's notes editor, shared by the pop-up and the full year page. */
+function YearNotesBody({ year, done }: { year: number; done?: () => void }) {
   const { list, add, patch, readOnly } = useStore();
   const existing = list('yearnote').find((x: any) => String(x.year) === String(year));
   const templates = list('yeartpl');
@@ -4648,7 +4657,7 @@ export function YearNotes({ year, onClose }: { year: number; onClose: () => void
     if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml(existing?.html || fromTemplate(pickTpl)); opened.current = el.innerHTML; }
   };
   return (
-    <Popup title={<>🗒️ {year} notes</>} onClose={onClose} expandable>
+    <>
       <div className="tb">
         {TOOLBAR.map(([cmd, label, title, arg]) => (
           <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); runTool(cmd, arg); }}>{label}</button>
@@ -4665,9 +4674,156 @@ export function YearNotes({ year, onClose }: { year: number; onClose: () => void
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = fromTemplate(pickTpl); changed(); } }}>↺ Start from template</button>
         {wrote ? <span className="mu" role="status" style={{ fontSize: 13, alignSelf: 'center' }}>{saving ? 'Saving…' : '✓ Saved'}</span> : null}
         {wrote ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Go back to how it was when you opened it" onClick={() => { if (ed.current) { ed.current.innerHTML = opened.current; changed(); } }}>↩ Undo changes</button> : null}
-        <button type="button" className="btn" onClick={() => { saver.flush(); onClose(); }}>Done</button>
+        {done ? <button type="button" className="btn" onClick={() => { saver.flush(); done(); }}>Done</button> : null}
       </div>
-    </Popup>
+    </>
+  );
+}
+
+/** 📊 One year's reflections, worked out from what's logged: diet, relationships, goals, time, fitness and money. */
+export function YearReflection({ year }: { year: number }) {
+  const { list } = useStore();
+  const yr = String(year);
+  const inYear = (d: any) => String(d || '').startsWith(yr);
+  const countBy = (rows: any[], key: (r: any) => string) => {
+    const o: Record<string, number> = {};
+    rows.forEach((r) => { const k = key(r) || '—'; o[k] = (o[k] || 0) + 1; });
+    return o;
+  };
+  const sumBy = (rows: any[], key: (r: any) => string, n: string) => {
+    const o: Record<string, number> = {};
+    rows.forEach((r) => { const k = key(r) || '—'; o[k] = (o[k] || 0) + (+r[n] || 0); });
+    return o;
+  };
+
+  // 🥗 Diet
+  const meals = list('meal').filter((r: any) => inYear(r.date));
+  const kcal = sumOf(meals, 'cal');
+  const byHealth = countBy(meals, (m) => m.health === '🟢 Healthy' ? 'Healthy' : m.health === '🔴 Unhealthy' ? 'Unhealthy' : 'Unclassified');
+  const bySource = countBy(meals, (m) => m.source || 'Not said');
+  const daysWithMeals = new Set(meals.map((m: any) => m.date)).size;
+
+  // 👥 Relationships: people whose first meeting (online or in person) was this year
+  const firstMet = (c: any) => [c.metOnline, c.met].filter(Boolean).sort()[0];
+  const met = list('con').filter((c: any) => inYear(firstMet(c)));
+  const peopleLog = list('peopleLog').filter((r: any) => inYear(r.date));
+  const meetings = list('mt').filter((r: any) => inYear(r.date));
+  const metByMonth = countBy(met, (c) => MONTH_NAMES[Number(String(firstMet(c)).slice(5, 7)) - 1] || '—');
+
+  // 🏔️ Goals: those started, targeted or created in this year
+  const goals = list('goal').filter((g: any) => !g.arch && (inYear(g.by) || inYear(g.start) || inYear(g.created)));
+  const goalStatus = countBy(goals, (g) => String(g.status || 'Not set'));
+  const goalArea = countBy(goals, (g) => String(g.area || g.wcat || '—'));
+  const goalsDone = goals.filter((g: any) => g.status === 'Completed').length;
+
+  // ⏱️ Time: tracked minutes by category
+  const tt = list('tt').filter((r: any) => inYear(r.date));
+  const mins = sumOf(tt, 'mins');
+  const timeByCat = sumBy(tt, (r) => String(r.cat || '—'), 'mins');
+
+  // 🏋️ Physical fitness
+  const hday = list('hday').filter((r: any) => inYear(r.date));
+  const stp = list('stp').filter((r: any) => inYear(r.date));
+  const wt = list('wt').filter((r: any) => inYear(r.date)).sort((a: any, b: any) => String(a.date).localeCompare(String(b.date)));
+  const exMinByMonth = sumBy(hday, (r) => MONTH_NAMES[Number(String(r.date).slice(5, 7)) - 1] || '—', 'exMin');
+  const firstW = +(wt[0]?.w || 0), lastW = +(wt.at(-1)?.w || 0);
+
+  // 💰 Money: the same cash-basis totals as a journal day, summed over the year
+  const inc = list('inc').filter((r: any) => inYear(r.date));
+  const exp = list('exp').filter((r: any) => inYear(r.date));
+  const debt = list('debt').filter((r: any) => inYear(r.date));
+  const inv = list('inv').filter((r: any) => inYear(r.date));
+  const buds = list('bud'), banks = list('bank');
+  const dates = [...new Set([...inc, ...exp, ...debt, ...inv].map((r: any) => String(r.date || r.created || '').slice(0, 10)).filter(inYear))];
+  const m = { in: 0, out: 0, spent: 0, earning: 0, invested: 0, taken: 0, cleared: 0, lent: 0, donated: 0, got: 0 };
+  for (const d of dates) {
+    const day = dayMoney(d, { inc, exp, debt, inv, bank: banks }, (r: any) => needOrWant(r, buds));
+    for (const k of Object.keys(m) as (keyof typeof m)[]) m[k] += day[k] || 0;
+  }
+
+  return (
+    <div className="year-reflections">
+      <Card title="🥗 Diet reflection">
+        <Stats>
+          <Stat l="Meals logged" v={meals.length} s={`on ${daysWithMeals} day${daysWithMeals === 1 ? '' : 's'}`} />
+          <Stat l="🥦 Healthy" v={`${byHealth.Healthy || 0} / ${meals.length}`} s={meals.length ? `${Math.round(((byHealth.Healthy || 0) / meals.length) * 100)}% of meals` : undefined} />
+          <Stat l="🍳 Homemade" v={`${bySource.Homemade || 0} / ${meals.length}`} s={`${bySource.Outside || 0} from outside`} />
+          <Stat l="🔥 Calories a day" v={kcal ? `${Math.round(kcal / Math.max(daysWithMeals, 1)).toLocaleString('en-IN')} kcal` : '—'} />
+        </Stats>
+        <div className="pie-grid">
+          <Pie title="🥦 Healthy vs Unhealthy" data={byHealth} mode="bar" colors={{ Healthy: 'var(--gn)', Unhealthy: 'var(--rd)', Unclassified: 'var(--mu)' }} />
+          <Pie title="🍳 Homemade or outside" data={bySource} mode="bar" />
+        </div>
+      </Card>
+
+      <Card title="👥 Relationship reflection">
+        <Stats>
+          <Stat l="👋 People met (first time)" v={met.length} />
+          <Stat l="🤝 People logged" v={peopleLog.length} />
+          <Stat l="🗓️ Meetings" v={meetings.length} />
+        </Stats>
+        <Pie title="🗓️ People met (first time) by month" data={metByMonth} mode="bar" />
+        {met.length ? <div className="year-reflection-list"><h4>👋 People met (first time)</h4><div className="tags">{met.map((c: any) => <span key={c.id} className="tag">{c.name}</span>)}</div></div> : null}
+      </Card>
+
+      <Card title="🏔️ Goals reflection">
+        <Stats>
+          <Stat l="Goals" v={goals.length} />
+          <Stat l="✅ Completed" v={goalsDone} />
+        </Stats>
+        <div className="pie-grid">
+          <Pie title="🔖 By status" data={goalStatus} mode="bar" />
+          <Pie title="🧭 By area" data={goalArea} mode="bar" />
+        </div>
+      </Card>
+
+      <Card title="⏱️ Time reflection">
+        <Stats><Stat l="⏱️ Time tracked" v={fmtMins(mins)} s={`${tt.length} entr${tt.length === 1 ? 'y' : 'ies'}`} /></Stats>
+        <Pie title="🧩 By category" data={timeByCat} mode="bar" fmt={fmtMins} />
+      </Card>
+
+      <Card title="🏋️ Physical fitness reflection">
+        <Stats>
+          <Stat l="🏋️ Workouts" v={sumOf(hday, 'exN')} />
+          <Stat l="🏃 Exercise" v={fmtMins(sumOf(hday, 'exMin'))} />
+          <Stat l="🛣️ Distance" v={`${Math.round(sumOf(hday, 'dist') * 10) / 10} km`} />
+          <Stat l="👟 Average steps" v={stp.length ? Math.round(sumOf(stp, 'steps') / stp.length).toLocaleString('en-IN') : '—'} />
+          <Stat l="⚖️ Weight" v={firstW || lastW ? `${firstW || '—'} → ${lastW || '—'} kg` : '—'} s={wt.length ? `${wt.length} weigh-in${wt.length === 1 ? '' : 's'}` : undefined} />
+        </Stats>
+        <Pie title="🏃 Exercise minutes by month" data={exMinByMonth} mode="bar" fmt={(v) => fmtMins(v)} />
+      </Card>
+
+      <Card title="💰 Money reflection">
+        <Stats>
+          <Stat l="💸 Money out" v={money(m.out)} c="var(--rd)" />
+          <Stat l="💰 Money in" v={money(m.in)} c="var(--ac)" />
+          <Stat l="🧾 Money spent" v={money(m.spent)} />
+          <Stat l="📈 Money earned" v={money(m.earning)} />
+          <Stat l="💹 Money invested" v={money(m.invested)} />
+          <Stat l="🤝 Debt taken" v={money(m.taken)} />
+          <Stat l="✅ Debt cleared" v={money(m.cleared)} />
+        </Stats>
+        <p className="mu" style={{ fontSize: 12, margin: '8px 0 0' }}>cash basis: money out = expenses + money lent + investments; debt taken is money borrowed, debt cleared is loan repayments.</p>
+      </Card>
+    </div>
+  );
+}
+
+/** 📖 A year's page in All years: its notes and all its reflections, once clicked. */
+export function YearPage({ year, onBack, onCalendar }: { year: number; onBack: () => void; onCalendar: () => void }) {
+  const [tplOpen, setTplOpen] = useState(false);
+  return (
+    <div className="year-page">
+      <div className="cn" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+        <button type="button" className="fclear" onClick={onBack}>← All years</button>
+        <b style={{ fontSize: 20 }}>{year}</b>
+        <button type="button" className="fclear" onClick={onCalendar}>📅 Open {year} calendar</button>
+        <button type="button" className="fclear" aria-expanded={tplOpen} onClick={() => setTplOpen((v) => !v)} style={{ marginLeft: 'auto' }}>📄 Notes templates</button>
+      </div>
+      {tplOpen ? <YearNotesTemplates /> : null}
+      <Card title={`🗒️ ${year} notes`}><YearNotesBody year={year} /></Card>
+      <YearReflection year={year} />
+    </div>
   );
 }
 

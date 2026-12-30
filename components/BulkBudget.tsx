@@ -27,7 +27,7 @@ export function bulkChanges(v: Record<string, string>) {
   if (v.use && v.use !== 'Weekly') out.useDays = [];
   if (v.payType === 'Free') {
     Object.assign(out, {
-      min: '', cur: '', ideal: '', lim: 0, buyPrice: '',
+      min: '', cur: '', ideal: '', lim: 0, buyPrice: '', basePrice: '',
       minName: '', minUrl: '', minBrand: [], curName: '', curUrl: '', curBrand: [], idealName: '', idealUrl: '', idealBrand: [],
       ctype: '', cdir: '', emiDownPayment: '', emiTotal: '', emiAmount: '', rec: '', days: [], mday: '', ymon: '', due: '',
     });

@@ -389,5 +389,5 @@ export function VisionBoard({ owner }: { owner: string }) {
       </div>
     </section>
   );
-  return fullPage && typeof document !== 'undefined' ? createPortal(content, document.body) : content;
+  return content;
 }

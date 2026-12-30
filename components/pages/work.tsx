@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { WorkPage } from '../WorkPage';
 import { isBizRel } from './people';
 import { WorkShareSettings } from '../WorkShare';
+import { Scratchpad } from '../Scratchpad';
 // 👥 Relationships › Leads / Customers (loaded with the Work pages)
 export { RelCustomers, RelLeads } from '../WorkPage';
 
@@ -45,6 +46,7 @@ export function Jobs() {
           {open ? <WorkPage bizKey={`wk:${open.id}`} title={jobLabel(open)} onClose={() => setOpen(null)} /> : null}
         </>
       }
+      more={[['Job hunting', <div key="job-hunting"><Scratchpad storageKey="jobHuntingScratchpad" /><Crud k="jh" empty="No job applications added yet." editable confirmDelete="job application" /></div>]]}
     />
   );
 }

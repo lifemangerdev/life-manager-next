@@ -84,7 +84,7 @@ export function CategoryPage({ cat, kind, groups, onBack }: { cat: any; kind: st
           <section key={g.k} id={`cat-${g.k}`} className="catpage-sec">
             <h3><button type="button" className="catpage-fold" aria-expanded={!shut.has(g.k)} onClick={() => flip(g.k)} title={shut.has(g.k) ? 'Show this section' : 'Hide this section'}>{shut.has(g.k) ? '▸' : '▾'} {g.label} <span className="mu">({n})</span></button></h3>
             {/* the usual list, just this category's; one added here starts in it */}
-            {shut.has(g.k) ? null : <Crud k={g.k} filter={(r: any) => inScope(r) && matches(r, g, name, list)} editable freeze
+            {shut.has(g.k) ? null : <Crud k={g.k} filter={(r: any) => inScope(r) && matches(r, g, name, list)} editable freeze photoInTitle={g.k === 'idea' ? true : undefined}
               tableHide={g.cols ? (C[g.k]?.f || []).map((f) => f.n).filter((n) => !g.cols!.includes(n)) : undefined}
               defaults={{ ...g.defaults, ...(scope ? { share: 'Work', biz: [scope] } : {}), [first]: name }}
               empty={`Nothing in ${name} yet: ＋ add one here and it’s filed under ${name}.`} />}

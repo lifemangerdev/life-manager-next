@@ -18,10 +18,13 @@ it('shares item details while keeping sizing independent', async () => {
   }
 });
 
-it('uses a variation current price for purchase price, falling back for legacy variations', async () => {
-  const { variationBuyPrice, preserveBudgetVariationDetails } = await import('@/components/pages/finance');
+it('uses a variation current price for base and purchase price, falling back for legacy variations', async () => {
+  const { variationBuyPrice, variationBasePrice, preserveBudgetVariationDetails } = await import('@/components/pages/finance');
   expect(variationBuyPrice({ cur: 125, buyQty: 2 }, { cur: 80 })).toBe(250);
   expect(variationBuyPrice({ cur: '', buyQty: 2 }, { cur: 80 })).toBe(160);
+  expect(variationBasePrice({ cur: 125, baseQty: 3 }, { cur: 80 })).toBe(375);
+  expect(variationBasePrice({ cur: '', baseQty: 3 }, { cur: 80 })).toBe(240);
+  expect(variationBasePrice({ cur: 125, baseQty: 3 }, { cur: 80, kind: 'Service' })).toBe('');
   expect(preserveBudgetVariationDetails({ color: ['Black'], material: ['Cotton'], dimL: 42 })).toEqual({
     color: ['Black'], material: ['Cotton'], dimL: 42,
   });
