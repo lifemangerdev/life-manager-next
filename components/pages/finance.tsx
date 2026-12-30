@@ -72,14 +72,82 @@ export function EarningGoal() {
   const [tab, setTab] = useState(0);
   // 💼 Work mode adds a sales forecast for a subscription business
   const work = useScope() === 'work';
-  const forecasting = work && tab === GOALS.length;
+  const earningsTab = GOALS.length;
+  const salesTab = GOALS.length + 1;
+  const analyticsTab = GOALS.length + 2;
+  const forecasting = work && tab === salesTab;
+  const earnings = tab === earningsTab;
+  const analytics = tab === analyticsTab;
   return (
     <>
       <div className="sub">
         {GOALS.map(([, l], i) => <button key={l} className={tab === i ? 'on' : ''} onClick={() => setTab(i)}>{l}</button>)}
-        {work ? <button className={forecasting ? 'on' : ''} onClick={() => setTab(GOALS.length)}>📈 Sales forecast</button> : null}
+        <button className={earnings ? 'on' : ''} onClick={() => setTab(earningsTab)}>💰 Earnings</button>
+        <button className={analytics ? 'on' : ''} onClick={() => setTab(analyticsTab)}>📊 Analytics</button>
+        {work ? <button className={forecasting ? 'on' : ''} onClick={() => setTab(salesTab)}>📈 Sales forecast</button> : null}
       </div>
-      {forecasting ? <SalesForecast /> : <GoalBreakdown key={tab} goalKey={GOALS[Math.min(tab, GOALS.length - 1)][0]} title={GOALS[Math.min(tab, GOALS.length - 1)][1]} ask={GOALS[Math.min(tab, GOALS.length - 1)][2]} />}
+      {analytics ? <EarningsAnalytics /> : forecasting ? <SalesForecast /> : earnings ? <EarningsTab /> : <GoalBreakdown key={tab} goalKey={GOALS[Math.min(tab, GOALS.length - 1)][0]} title={GOALS[Math.min(tab, GOALS.length - 1)][1]} ask={GOALS[Math.min(tab, GOALS.length - 1)][2]} />}
+    </>
+  );
+}
+
+function EarningsTab() {
+  const { list: all } = useStore();
+  const scope = useScope();
+  const side: Side = scope === 'all' ? '*' : scope;
+  return (
+    <Crud key={side} k="inc" filter={(r: any) => onSide(r, side) && r.type === 'Earning'} defaults={{ ...sideDefaults(side), type: 'Earning' }} formHide={['type']} empty="No earnings yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'con']} />
+  );
+}
+
+export function EarningsAnalytics() {
+  const scope = useScope();
+  const side: Side = scope === 'all' ? '*' : scope;
+  const list = useScopedList();
+  const { list: every, S } = useStore();
+  const transfers = scope !== 'work' ? workIncomeRows(every, S.me?.name) : [];
+  const all = [...list('inc').filter((r: any) => String(r.type || '').startsWith('Earning')), ...transfers];
+  const [chart, setChart] = useChartMode('earnings', 'pie');
+  const [p, setP] = useState('month');
+  const [from, to] = periodRange(p);
+  const inRange = (r: any) => (!from || r.date >= from) && (!to || r.date <= to);
+  const rows = all.filter(inRange);
+  const total = sumOf(rows, 'amt');
+  const out = sumOf(list('exp').filter(inRange), 'amt');
+  const refunds = sumOf(list('rfd').filter(inRange), 'amt');
+  const biggest = rows.reduce((a: any, r: any) => (!a || +r.amt > +a.amt ? r : a), null);
+  const typeOf = (r: any) => String(r.type || 'Not set');
+  const bankLabel = (r: any) => {
+    if (r.pay === 'Cash') return '💵 Cash';
+    const b = r.bank && every('bank').find((x: any) => String(x.id) === String(r.bank));
+    return b ? `🏦 ${b.bank || 'Bank'}${b.acc ? ' ••' + String(b.acc).slice(-4) : ''}` : '❔ No account set';
+  };
+  const payLabel = (pp: string) => (pp ? `${PAY_ICONS[pp] || '💳'} ${pp}` : '❔ Not set');
+  return (
+    <>
+      <TxCurve rows={all} what="Earnings" />
+      <div className="an-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <div className="sub" role="group" aria-label="Period" style={{ margin: 0 }}>
+          {PERIODS.map(([k, l]) => <button key={k} className={p === k ? 'on' : ''} onClick={() => setP(k)}>{l}</button>)}
+        </div>
+        <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <span className="mu" style={{ fontSize: 13 }}>Show charts as</span>
+          <ChartModeToggle mode={chart} setMode={setChart} />
+        </span>
+      </div>
+      <Stats>
+        <Stat l="💰 Earnings" v={money(total)} c="var(--ac)" s={`${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`} />
+        <Stat l="💸 Money out" v={money(out)} c="var(--rd)" s="expenses in the same period" />
+        <Stat l="↩️ Refunds given" v={money(refunds)} s="in the same period" />
+        <Stat l={total - out - refunds < 0 ? '⚠️ Shortfall' : '🐖 Left over'} v={money(Math.abs(total - out - refunds))} c={total - out - refunds < 0 ? 'var(--rd)' : undefined} s={total ? `${Math.round(((total - out - refunds) / total) * 100)}% of earnings` : undefined} />
+        <Stat l="🏆 Biggest" v={biggest ? money(biggest.amt) : '—'} s={biggest ? `${typeOf(biggest)} · ${fmtDate(biggest.date)}` : undefined} />
+      </Stats>
+      <div className="an-grid">
+        <Breakdown mode={chart} title="🧩 By type" rows={groupSum(rows, (r) => topCat(typeOf(r)))} total={total} />
+        <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r))} total={total} />
+        <Breakdown mode={chart} title="👤 By received from" rows={groupSum(rows, (r) => r.receivedFrom || receivedFromName(every, r.con) || 'No one set')} total={total} />
+        <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
+      </div>
     </>
   );
 }
@@ -111,6 +179,9 @@ function AmountInput({ value, onChange, placeholder }: { value: string; onChange
 
 function GoalBreakdown({ goalKey, title, ask }: { goalKey: string; title: string; ask: string }) {
   const { S, setKey, list } = useStore();
+  const [view, setViewState] = useState<'gallery' | 'table' | 'list'>('gallery');
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-view-earnings') as any; if (v === 'gallery' || v === 'table' || v === 'list') setViewState(v); } catch {} }, []);
+  const setView = (v: 'gallery' | 'table' | 'list') => { setViewState(v); try { localStorage.setItem('lifemgr-view-earnings', v); } catch {} };
   const goal = +S[goalKey] || 0;
   const [draft, setDraft] = useState(goal ? withCommas(String(goal)) : '');
   const t = today(), y = +t.slice(0, 4), mo = +t.slice(5, 7) - 1;
@@ -159,24 +230,44 @@ function GoalBreakdown({ goalKey, title, ask }: { goalKey: string; title: string
       </Card>
       {goal ? (
         <>
-          <div className="eg-grid">
-            {rows.map(([i, l, v, how, got, gotL]) => {
-              const diff = v !== null && got !== null ? got - v : null;
-              return (
-                <div key={l} className="card eg">
-                  <small>{i} {l}</small>
-                  <b>{v === null ? '—' : fm(v)}</b>
-                  <span className="mu">{how}</span>
-                  {diff !== null ? (
-                    <div className="eg-vs">
-                      <span>{fm(got!)} {gotL}</span>
-                      <span className={diff >= 0 ? 'eg-up' : 'eg-down'}>{diff >= 0 ? `✓ You're ${fm(diff)} higher` : `You're short of ${fm(-diff)}`}</span>
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
+          <div className="vtog" role="group" aria-label="Earnings view" style={{ margin: '0 0 8px' }}>
+            {(['gallery', 'table', 'list'] as const).map((vv) => (
+              <button key={vv} type="button" className={view === vv ? 'on' : ''} aria-pressed={view === vv} onClick={() => setView(vv)}>{vv === 'gallery' ? '▦ Gallery' : vv === 'table' ? '☰ Table' : '¶ List'}</button>
+            ))}
           </div>
+          {view === 'gallery' ? (
+            <div className="eg-grid">
+              {rows.map(([i, l, v, how, got, gotL]) => {
+                const diff = v !== null && got !== null ? got - v : null;
+                return (
+                  <div key={l} className="card eg">
+                    <small>{i} {l}</small>
+                    <b>{v === null ? '—' : fm(v)}</b>
+                    <span className="mu">{how}</span>
+                    {diff !== null ? (
+                      <div className="eg-vs">
+                        <span>{fm(got!)} {gotL}</span>
+                        <span className={diff >= 0 ? 'eg-up' : 'eg-down'}>{diff >= 0 ? `✓ You're ${fm(diff)} higher` : `You're short of ${fm(-diff)}`}</span>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : view === 'table' ? (
+            <div className="tw"><table>
+              <thead><tr><th></th><th>Period</th><th>Target</th><th>How</th><th>Earned so far</th></tr></thead>
+              <tbody>{rows.map(([i, l, v, how, got, gotL]) => (
+                <tr key={l}>
+                  <td>{i}</td><td>{l}</td><td>{v === null ? '—' : fm(v)}</td><td className="mu">{how}</td><td>{got === null ? '—' : `${fm(got)} ${gotL}`}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          ) : (
+            <ul className="eg-list">{rows.map(([i, l, v, how, got, gotL]) => (
+              <li key={l} className="row"><span>{i} {l}</span><b>{v === null ? '—' : fm(v)}</b><small className="mu">{how}</small><span>{got === null ? '' : `${fm(got!)} ${gotL}`}</span></li>
+            ))}</ul>
+          )}
           <Card title={`📈 ${monthName} so far`}>
             <div className="row"><span>Earned (Money In marked “Earning”)</span><b>{money(earned)} of {money(goal)}</b></div>
             <Bar pct={(earned / goal) * 100} />
@@ -3681,3 +3772,6 @@ function MoneyOutSide({ side }: { side: Side }) {
     />
   );
 }
+
+export { EarningsAnalytics as EarningAnalytics };
+export { EarningsAnalytics as EarningsTabAnalytics };

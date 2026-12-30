@@ -875,7 +875,8 @@ function EditActivity({ a, cats, catLabel, inBudget, recurring, roleIds, inWords
   const repeatOptions = hasHabit ? REPEAT : ACTIVITY_REPEATS;
   const [repeat, setRepeat] = useState(() => {
     const saved = a.repeat || a.inheritedRepeat;
-    return activityRepeat(saved && repeatOptions.includes(saved.rec) ? saved : undefined);
+    const savedRec = Array.isArray(saved?.rec) ? saved.rec[0] : saved?.rec;
+    return activityRepeat(saved && repeatOptions.includes(savedRec) ? { ...saved, rec: savedRec } : undefined);
   });
   const [mins, setMins] = useState(a.mins == null ? '' : String(a.mins));
   const [photo, setPhoto] = useState<any>(a.photo);
@@ -900,8 +901,9 @@ function EditActivity({ a, cats, catLabel, inBudget, recurring, roleIds, inWords
     if (addToBudget && !RECUR.includes(paymentRecurring)) return;
     const rule = activityRepeat(repeat);
     const repeatChanged = !inheritedRepeat && (create || JSON.stringify(rule) !== JSON.stringify(a.repeat));
-    if (repeatChanged && (!repeatOptions.includes(rule.rec) || (rule.rec === 'Once' && !rule.start)
-      || (!hasHabit && rule.rec === 'Weekly' && !rule.days.length && !rule.start)
+    const ruleRec = Array.isArray(rule.rec) ? (rule.rec[0] || '') : rule.rec;
+    if (repeatChanged && (!repeatOptions.includes(ruleRec) || (ruleRec === 'Once' && !rule.start)
+      || (!hasHabit && ruleRec === 'Weekly' && !rule.days.length && !rule.start)
       || (rule.mby && (!rule.mnth || !rule.mwd)))) {
       setError('Complete the repeat schedule before saving.');
       return;

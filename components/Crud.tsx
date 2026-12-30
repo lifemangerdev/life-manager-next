@@ -21,6 +21,7 @@ import { budgetPayType, emiCount } from '@/lib/budgetEmi';
 import { budgetAreaChanges } from '@/lib/budgetAreaSync';
 import { budgetRoleFields, linkedBudgetRole, roleBudgetFields } from '@/lib/roleBudget';
 import { placeManyIn, usePointerSort } from './PointerSort';
+import { resetTableSizes } from './TableResize';
 import { useGroupedRowDrag } from './GroupedRowDrag';
 import { isWordDocument } from '@/lib/docWord';
 import { WORD_BUDGET_LABEL, wordBudgetAttachmentIds } from '@/lib/wordBudget';
@@ -4269,9 +4270,10 @@ export function Crud({
       const catalogs = actLists(listNow.current);
       const repeatTouched = form.dataset.repeatTouched === '1';
       const linkedNameChanged = k === 'hab' && key !== actKey(latestEdit?.name);
-      const saved = (!edit || linkedNameChanged) && !repeatTouched && key && !(row.rec === 'Once' && row.start)
+      const recIsOnce = (v: any) => (Array.isArray(v) ? v.includes('Once') : v === 'Once');
+      const saved = (!edit || linkedNameChanged) && !repeatTouched && key && !(recIsOnce(row.rec) && row.start)
         ? activityNamed(catalogs, key)?.repeat : undefined;
-      if (saved && (k !== 'hab' || saved.rec !== 'Once')) Object.assign(row, saved);
+      if (saved && (k !== 'hab' || !recIsOnce(saved.rec))) Object.assign(row, saved);
       const repeat = activityRepeat(row);
       const changedRepeat = edit
         ? (repeatTouched || !!inlineField) && JSON.stringify(repeat) !== JSON.stringify(activityRepeat(latestEdit))
@@ -4491,20 +4493,22 @@ export function Crud({
           if (k === 'hab' && name === 'name' && !defs.parent && form.dataset.repeatTouched !== '1') {
             const key = actKey(e.target.value);
             const linked = key && key !== actKey(ed?.name) ? activityNamed(actLists(listNow.current), key)?.repeat : undefined;
-            if (linked && linked.rec !== 'Once' && !form.dataset.habitRepeatDraft) {
+            const recIsOnce = (v: any) => (Array.isArray(v) ? v.includes('Once') : v === 'Once');
+            if (linked && !recIsOnce(linked.rec) && !form.dataset.habitRepeatDraft) {
               const fields = new FormData(form);
               form.dataset.habitRepeatDraft = JSON.stringify(activityRepeat({
-                rec: String(fields.get('rec') || ''), days: fields.getAll('days').map(String),
+                rec: fields.getAll('rec').map(String).filter(Boolean), days: fields.getAll('days').map(String),
                 start: String(fields.get('start') || ''), mby: String(fields.get('mby') || ''),
                 mnth: String(fields.get('mnth') || ''), mwd: String(fields.get('mwd') || ''),
               }));
             }
             if (form.dataset.habitRepeatDraft) {
-              const repeat = linked && linked.rec !== 'Once' ? linked : JSON.parse(form.dataset.habitRepeatDraft) as ReturnType<typeof activityRepeat>;
+              const repeat = linked && !recIsOnce(linked.rec) ? linked : JSON.parse(form.dataset.habitRepeatDraft) as ReturnType<typeof activityRepeat>;
               const { days, ...fields } = repeat;
               for (const [field, value] of Object.entries(fields)) {
+                if (field === 'rec' && Array.isArray(value)) { setChipValues(form, 'rec', value.map(String)); continue; }
                 const input = form.elements.namedItem(field) as HTMLInputElement | HTMLSelectElement | null;
-                if (input) input.value = value;
+                if (input) input.value = String(value ?? '');
               }
               setChipValues(form, 'days', days);
             }
@@ -4656,6 +4660,7 @@ export function Crud({
             <button type="button" className={view === 'gallery' ? 'on' : ''} aria-pressed={view === 'gallery'} onClick={() => setView('gallery')}>▦ {t('Gallery')}</button>
             <button type="button" className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} onClick={() => setView('list')}>¶ {t('List')}</button>
             {owns.map((o, i) => <button key={ownKey(i)} type="button" className={view === ownKey(i) ? 'on' : ''} aria-pressed={view === ownKey(i)} onClick={() => setView(ownKey(i))}>{o.ic} {o.label}</button>)}
+            {view === 'table' ? <button type="button" className="fclear" title="Reset resized column widths and row heights in this table" onClick={() => resetTableSizes(pk)}>↺ Reset sizes</button> : null}
           </div>}
           </div>
         ) : null}
@@ -4774,7 +4779,7 @@ export function Crud({
       ) : (
       <div className="card tw">
         {rows.length ? (
-          <table className={freeze ? 'freeze' + (c.done || doneTick ? ' has-done' : '') : undefined}>
+          <table data-resize-key={pk} className={freeze ? 'freeze' + (c.done || doneTick ? ' has-done' : '') : undefined}>
             <thead>
               <tr>
                 <th className="selcol"><SelAll on={pick.allOn} some={pick.some} onChange={(v) => (v ? pick.all() : pick.clear())} /></th>

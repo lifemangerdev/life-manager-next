@@ -83,7 +83,7 @@ function Delegated({ contact, vendor }: { contact: any; vendor?: boolean }) {
             return (
               <div key={'h' + h.id} className="row">
                 <span>{h.icon ? h.icon + ' ' : ''}{h.name}</span>
-                <span className="mu" style={{ whiteSpace: 'nowrap' }}>{h.rec || 'Daily'} · {done.includes(today()) ? '✓ done today' : 'not done today'}</span>
+                <span className="mu" style={{ whiteSpace: 'nowrap' }}>{(Array.isArray(h.rec) ? h.rec.join(', ') : (h.rec || 'Daily'))} · {done.includes(today()) ? '✓ done today' : 'not done today'}</span>
               </div>
             );
           })}

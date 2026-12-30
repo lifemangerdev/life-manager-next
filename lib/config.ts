@@ -529,7 +529,7 @@ export function isNthWeekday(d: Date, nth: string, day: string) {
   return Math.ceil(d.getDate() / 7) === NTH.indexOf(nth) + 1;
 }
 /** "4th Sunday of the month", for showing how a monthly one repeats. */
-export const monthlyLabel = (r: any) => (r?.rec === 'Monthly' && r?.mby === MONTH_WD && r?.mnth && r?.mwd ? `${r.mnth} ${r.mwd} of the month` : '');
+export const monthlyLabel = (r: any) => ((Array.isArray(r?.rec) ? r.rec.includes('Monthly') : r?.rec === 'Monthly') && r?.mby === MONTH_WD && r?.mnth && r?.mwd ? `${r.mnth} ${r.mwd} of the month` : '');
 const REPEAT_F: Field[] = [
   f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
   f('rec', 'Repeats', '🔁', 'select', { o: REPEAT }),
@@ -537,7 +537,7 @@ const REPEAT_F: Field[] = [
   f('mby', 'Monthly on', '📆', 'select', { o: [MONTH_WD], none: 'Same date each month', opt: true, noCol: true, showWhen: ['rec', ['Monthly']] }),
   f('mnth', 'Which', '#️⃣', 'select', { o: NTH, opt: true, noCol: true, inline: true, showWhen: ['mby', [MONTH_WD]] }),
   f('mwd', 'Day', '📆', 'select', { o: DAYS, opt: true, noCol: true, inline: true, showWhen: ['mby', [MONTH_WD]] }),
-  f('days', 'Days (for weekly)', '📆', 'multi', { o: DAYS, opt: true, hideWhen: ['rec', ['Daily', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years']] }),
+  f('days', 'Days (for weekly)', '📆', 'multi', { o: DAYS, opt: true, showWhen: ['rec', ['Weekly']] }),
   f('start', 'Starts on (sets the day for monthly / quarterly / yearly)', '📅', 'date', { blank: true, hideWhen: ['rec', ['Daily']], noCol: true }),
 ];
 // what a workout day / exercise works on (pick one, or type your own)
@@ -982,6 +982,7 @@ export const C: Record<string, Collection> = {
       // also a habit (e.g. Beard trimming, ₹50 each time): the two share their repeat, days, life area and photo; Qty = times per period
       f('hab', 'Habit', '🎯', 'ref', { ref: 'hab', rl: (r) => r.name, none: '—', hide: true }),
       f('payType', 'Payment type', '💳', 'select', { o: ['Cash', 'Free', 'EMI'], default: 'Cash', filter: true, fallback: budgetPayType }),
+      f('autopay', 'Autopay', '💳', 'select', { o: ['Yes', 'No'], default: 'No', filter: true }),
       // how often you pay (due dates, bills, totals) and how often you use it (cost per use, a linked habit): a recharge paid quarterly, used daily
       f('rec', 'Payment recurring', '🔁', 'select', { o: RECUR, none: 'Select payment frequency…', must: true, hideWhen: ['payType', ['Free']] }),
       f('due', 'Purchase due date', '📅', 'date', { blank: true, opt: true, hideWhen: ['payType', ['Free']] }),
@@ -1469,7 +1470,7 @@ export const C: Record<string, Collection> = {
       ['🗂️ Other', ['notes', '__pics', 'plc', 'room', 'sound', 'uses', 'isHab', 'isTodo', 'moreInfo']],
     ],
   },
-  hab: { f: [f('isBud', 'Make it a budget also?', '💰', 'checkbox', { last: true }), f('cost', 'Cost each time', '💵', 'number', { m: true, opt: true, showWhen: ['isBud', ['on']], noCol: true }), IDEAL_F(), ...SIDE_F(), f('name', 'Name', '🎯', 'combo', { opts: ACT_NAMES, oHint: '🧩 Activity list', from: [], ph: 'Pick from your Activity list or type a habit name' }), f('why', 'Why', '💭', 'text', { noCol: true, ph: 'To… e.g. stay calm' }), f('plc', 'Places', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, many: true, search: true, addNew: 'place', noCol: true, refExtra: ROOM_OPTS }), ROOM_F, { ...ACTIVITY_USING, noCol: true }, f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this habit' }), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true, sameAs: ['toSame', 'from'] }), f('toSame', 'Same as start time', '🟰', 'checkbox', { noCol: true, noShow: true }), f('todSet', 'Time of day', '🕰️', 'multi', { o: TIMES_OF_DAY, opt: true, noCol: true, noShow: true, todOf: ['from', 'to'] }), MIN_DUR_F, f('idealDur', 'Ideal duration', '⏳', 'number', { opt: true, noCol: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), { ...TOD_F('from'), t: 'multi', derive: (r) => habTimes(r), profileDerive: (r, profile) => habTimes(r, profile?.dayHorizon) },
+  hab: { f: [f('isBud', 'Make it a budget also?', '💰', 'checkbox', { last: true }), f('cost', 'Cost each time', '💵', 'number', { m: true, opt: true, showWhen: ['isBud', ['on']], noCol: true }), IDEAL_F(), ...SIDE_F(), f('name', 'Name', '🎯', 'combo', { opts: ACT_NAMES, oHint: '🧩 Activity list', from: [], ph: 'Pick from your Activity list or type a habit name' }), f('why', 'Why', '💭', 'text', { noCol: true, ph: 'To… e.g. stay calm' }), f('plc', 'Places', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, many: true, search: true, addNew: 'place', noCol: true, refExtra: ROOM_OPTS }), ROOM_F, { ...ACTIVITY_USING, noCol: true }, f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this habit' }), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F.filter((field) => field.n !== 'rec'), f('rec', 'Repeats', '🔁', 'multi', { o: REPEAT }), f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true, sameAs: ['toSame', 'from'] }), f('toSame', 'Same as start time', '🟰', 'checkbox', { noCol: true, noShow: true }), f('todSet', 'Time of day', '🕰️', 'multi', { o: TIMES_OF_DAY, opt: true, noCol: true, noShow: true, todOf: ['from', 'to'] }), MIN_DUR_F, f('idealDur', 'Ideal duration', '⏳', 'number', { opt: true, noCol: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), { ...TOD_F('from'), t: 'multi', derive: (r) => habTimes(r), profileDerive: (r, profile) => habTimes(r, profile?.dayHorizon) },
     // 🔗 habit stacking: done right after / before another habit, or an activity of your Ideal or Current schedule
     ...(['after', 'before'] as const).map((n) => f(n, n === 'after' ? 'After' : 'Before', n === 'after' ? '⏮️' : '⏭️', 'combo', { opt: true, noCol: true, from: [['hab', 'name', '🎯 Habit'], ['schi', 'title', '✨ Ideal schedule'], ['sch', 'title', '🗓️ Current schedule']], logoFrom: ['hab', 'name', 'photo'], ph: n === 'after' ? 'Right after… e.g. Brushing teeth' : 'Right before… e.g. Breakfast' })),
     f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), { ...WORK_F, l: 'Which business or job', opt: true }, WCAT_F, f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('arch', 'Archived', '🗄️', 'checkbox', { addHide: true }),
@@ -2308,7 +2309,7 @@ export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: s
 
 export const NAV: NavItem[] = [
   { k: 'home', t: 'Overview', i: '🏠', subs: [{ k: 'x', t: 'Overview' }], hrAfter: true },
-  { k: 'fin', t: 'Finance', i: '💰', group: 'Areas', subs: [{ k: 'overview', t: 'Overview' }, { k: 'stmt', t: 'Statements', hideIn: 'life' }, { k: 'exp', t: 'Expenses' }, { k: 'inc', t: 'Money In' }, { k: 'out', t: 'Money Out' }, { k: 'banks', t: 'Banks' }, { k: 'cash', t: 'Cash' }, { k: 'budget', t: 'Budget' }, { k: 'sav', t: 'Savings' }, { k: 'cats', t: 'Categories' }, { k: 'debt', t: 'Debt' }, { k: 'invest', t: 'Investments' }, { k: 'goal', t: 'Earning Goal' }, { k: 'salesForecast', t: 'Sales Forecast' }] },
+  { k: 'fin', t: 'Finance', i: '💰', group: 'Areas', subs: [{ k: 'overview', t: 'Overview' }, { k: 'stmt', t: 'Statements', hideIn: 'life' }, { k: 'exp', t: 'Expenses' }, { k: 'inc', t: 'Money In' }, { k: 'out', t: 'Money Out' }, { k: 'banks', t: 'Banks' }, { k: 'cash', t: 'Cash' }, { k: 'budget', t: 'Budget' }, { k: 'sav', t: 'Savings' }, { k: 'cats', t: 'Categories' }, { k: 'debt', t: 'Debt' }, { k: 'invest', t: 'Investments' }, { k: 'goal', t: 'Earnings' }, { k: 'salesForecast', t: 'Sales Forecast' }] },
   { k: 'diet', t: 'Diet', i: '🥗', scope: 'life', subs: [{ k: 'x', t: 'Diet' }] },
   { k: 'health', t: 'Physical', i: '🏃', scope: 'life', subs: [{ k: 'x', t: 'Physical' }] },
   { k: 'work', t: 'Work', i: '💼', scope: 'work', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },

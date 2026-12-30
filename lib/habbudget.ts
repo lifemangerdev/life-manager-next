@@ -7,7 +7,7 @@ import { budgetPayType } from './budgetEmi';
 import { budPrice } from './budprice';
 export function habBudgetPatch(b: any, h: any): Record<string, any> | null {
   if (!h) return null;
-  const rec = h.rec || 'Daily';
+  const rec = (Array.isArray(h.rec) ? (h.rec[0] || 'Daily') : (h.rec || 'Daily')) as string;
   // paid on its own schedule or free: the habit is how it's used, so only usage follows it
   if (b.use || budgetPayType(b) === 'Free') {
     // used on demand has no schedule for a habit to set
@@ -28,9 +28,10 @@ export const habitFromBudget = (b: any, h?: any) => {
   // a habit is doing the thing, so it follows how often it's used (the payment's repeat when that's not set)
   const free = budgetPayType(b) === 'Free';
   const rec = b.use || b.rec;
+  const normRec = Array.isArray(rec) ? (rec[0] || '') : rec;
   return {
-    rec: HABIT_REPEATS.includes(rec) ? rec : h?.rec || 'Daily',
-    days: rec === 'Weekly' ? ([] as string[]).concat((b.use ? b.useDays : b.days) || []) : [],
+    rec: HABIT_REPEATS.includes(normRec) ? normRec : (Array.isArray(h?.rec) ? (h?.rec[0] || 'Daily') : (h?.rec || 'Daily')),
+    days: normRec === 'Weekly' ? ([] as string[]).concat((b.use ? b.useDays : b.days) || []) : [],
     cat: b.area || '',
     cost: free ? '' : b.use ? Math.round(costPerUse(b) * 100) / 100 || b.ideal || '' : b.ideal || '',
     isBud: true,

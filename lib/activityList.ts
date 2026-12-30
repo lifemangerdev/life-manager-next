@@ -9,7 +9,7 @@ export const ACTIVITY_SCHEDULE_KEYS = [...SCHED_KEYS, 'workScheduleActivity'] as
 export const REMOVED_ACTIVITY_KEYS = 'activityListRemoved';
 export const ACTIVITY_REPEATS = ['Once', 'Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
 export const MONTH_WD = 'A weekday of the month';
-export type ActivityRepeat = { rec: string; days: string[]; start: string; mby: string; mnth: string; mwd: string };
+export type ActivityRepeat = { rec: string | string[]; days: string[]; start: string; mby: string; mnth: string; mwd: string };
 export type SchedKey = typeof ACTIVITY_SCHEDULE_KEYS[number];
 export type Lists = Partial<Record<SchedKey | 'hab' | 'act' | 'sk', any[]>>;
 /** The lists the Activity list reads, from the store. */
@@ -51,9 +51,11 @@ export function withBudgetActivityDetails(activity: Activity, budget: any): Acti
 export function activityRepeat(row: Partial<ActivityRepeat> | null | undefined): ActivityRepeat {
   const days = ([] as string[]).concat(row?.days || []);
   const rec = row?.rec || (days.length ? 'Weekly' : 'Daily');
-  const mby = rec === 'Monthly' && row?.mby === MONTH_WD ? MONTH_WD : '';
+  const isWeekly = Array.isArray(rec) ? rec.includes('Weekly') : rec === 'Weekly';
+  const isMonthly = Array.isArray(rec) ? rec.includes('Monthly') : rec === 'Monthly';
+  const mby = isMonthly && row?.mby === MONTH_WD ? MONTH_WD : '';
   return {
-    rec, days: rec === 'Weekly' ? DAYS.filter((day) => days.some((value) => String(value).toLowerCase().startsWith(day.toLowerCase()))) : [],
+    rec, days: isWeekly ? DAYS.filter((day) => days.some((value) => String(value).toLowerCase().startsWith(day.toLowerCase()))) : [],
     start: row?.start || '',
     mby, mnth: mby ? row?.mnth || '' : '', mwd: mby ? row?.mwd || '' : '',
   };
@@ -63,7 +65,7 @@ export function activityRepeat(row: Partial<ActivityRepeat> | null | undefined):
 export function activityRepeatTargets(lists: Lists, key: string, repeat: ActivityRepeat) {
   return ACTIVITY_LIST_KEYS.flatMap((k) =>
     (lists[k] || []).filter((row: any) => !row.arch
-      && (k !== 'hab' || (!row.parent && repeat.rec !== 'Once'))
+      && (k !== 'hab' || (!row.parent && !(Array.isArray(repeat.rec) ? repeat.rec.includes('Once') : repeat.rec === 'Once')))
       && norm(k === 'act' || k === 'hab' ? row.name : row.title) === key
       && (!row.rec || JSON.stringify(activityRepeat(row)) !== JSON.stringify(repeat)))
       .map((row: any) => ({ k, row })),
@@ -138,9 +140,11 @@ export function activities(lists: Lists): Activity[] {
     if (!a.cat && String(cat ?? '').trim()) a.cat = String(cat).trim();
     if (!a.share && details.share) a.share = details.share;
     const hasMainHabit = a.uses.some((item) => item.k === 'hab' && item.main);
-    if (use.main && ((!a.repeat && (details.rec || (ACTIVITY_SCHEDULE_KEYS as readonly string[]).includes(use.k))) ||
-      (use.k === 'hab' && (!a.repeat || a.repeat.rec === 'Once')) ||
-      (use.k === 'act' && details.rec && hasMainHabit && details.rec !== 'Once'))) a.repeat = activityRepeat(details);
+    const recIsOnce = (v: any) => Array.isArray(v) ? v.includes('Once') : v === 'Once';
+    const recHas = (v: any) => Array.isArray(v) ? v.length > 0 : !!v;
+    if (use.main && ((!a.repeat && (recHas(details.rec) || (ACTIVITY_SCHEDULE_KEYS as readonly string[]).includes(use.k))) ||
+      (use.k === 'hab' && (!a.repeat || recIsOnce(a.repeat.rec))) ||
+      (use.k === 'act' && recHas(details.rec) && hasMainHabit && !recIsOnce(details.rec)))) a.repeat = activityRepeat(details);
     if (!a.inheritedRepeat && parentRepeat) a.inheritedRepeat = parentRepeat;
     for (const [key, field] of [['biz', 'biz'], ['plc', 'plc'], ['deleg', 'deleg'], ['using', 'uses']] as const) {
       const values = ids(details[field]);

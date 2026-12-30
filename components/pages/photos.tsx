@@ -460,6 +460,10 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
   const bgBusy = !!bg && !bg.startsWith('✓') && !bg.startsWith('Couldn');
   // thumbnail size, remembered in this browser
   const [size, setSizeState] = useState<'sm' | 'md' | 'lg'>('md');
+  // 🖼️ how the photos are shown: the justified gallery, a table, or a plain list
+  const [photoView, setPhotoViewState] = useState<'gallery' | 'table' | 'list'>('gallery');
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-view-photos') || localStorage.getItem('lifemgr-photo-view'); if (v === 'gallery' || v === 'table' || v === 'list') setPhotoViewState(v); } catch {} }, []);
+  const setPhotoView = (v: 'gallery' | 'table' | 'list') => { setPhotoViewState(v); try { localStorage.setItem('lifemgr-view-photos', v); localStorage.setItem('lifemgr-photo-view', v); } catch {} };
   // each photo's shape (width ÷ height), learned as its thumbnail loads, for the rows
   const [ratios, setRatios] = useState<Record<string, number>>({});
   useEffect(() => { try { const v = localStorage.getItem('lifemgr-photo-size'); if (v === 'sm' || v === 'lg') setSizeState(v); } catch {} }, []);
@@ -706,6 +710,11 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
               <button key={v} className={size === v ? 'on' : ''} aria-pressed={size === v} onClick={() => setSize(v)}>{l}</button>
             ))}
           </div>
+          <div className="vtog" role="group" aria-label="View" style={{ marginLeft: 'auto' }}>
+            {(['gallery', 'table', 'list'] as const).map((v) => (
+              <button key={v} type="button" className={photoView === v ? 'on' : ''} aria-pressed={photoView === v} onClick={() => setPhotoView(v)}>{v === 'gallery' ? '▦ Gallery' : v === 'table' ? '☰ Table' : '¶ List'}</button>
+            ))}
+          </div>
         </div>
       ) : null}
       {pool.length && tags.length && filtersOpen ? (
@@ -724,6 +733,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
       {pick.some ? <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><button type="button" className="fclear" onClick={async () => { for (const x of list.filter((p) => pick.has(p.id))) { await downloadPhoto(x); await new Promise((r) => setTimeout(r, 350)); } }}>⬇️ Download {list.filter((x) => pick.has(x.id)).length}</button></div> : null}
       <SelBar n={list.filter((x) => pick.has(x.id)).length} total={list.length} noun="photo" onAll={() => list.forEach((x) => { if (!pick.has(x.id)) pick.toggle(x.id); })} onClear={pick.clear} onDelete={removeMany} />
       {list.length ? (
+        photoView === 'gallery' ? (
         // 🖼️ like Google Photos / Apple Photos: by day, each photo whole (its own shape) in rows that fill the width
         <div className={`jg-wrap ${size}` + (pick.some ? ' selmode' : '')}>
           {(photoSort === 'az' || (photoSort === 'custom' && savedOrder?.length)
@@ -756,6 +766,45 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
             </section>
           ))}
         </div>
+        ) : photoView === 'table' ? (
+          <div className="card tw">
+            <table>
+              <thead>
+                <tr>
+                  <th>🖼️ Photo</th>
+                  <th>📅 Date</th>
+                  <th>📁 Album</th>
+                  <th>💬 Caption</th>
+                  <th>🏷️ Tags</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((x) => (
+                  <tr key={x.id} onClick={() => setOpen(x.id)} style={{ cursor: 'pointer' }}>
+                    <td>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={x.th || x.data || x.url} alt={x.caption} style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 6 }} loading="lazy" /></td>
+                    <td>{fmtDate(x.date)}</td>
+                    <td>{x.album}</td>
+                    <td>{x.caption}</td>
+                    <td>{(x.tags || []).join(', ')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div>
+            {list.map((x) => (
+              <div key={x.id} className="card" style={{ display: 'flex', gap: 10, alignItems: 'center', cursor: 'pointer' }} onClick={() => setOpen(x.id)}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={x.th || x.data || x.url} alt={x.caption} style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 6 }} loading="lazy" />
+                <div>
+                  <b>{x.caption || fmtDate(x.date)}</b>
+                  <div className="mu" style={{ fontSize: 12 }}>{fmtDate(x.date)} · 📁 {x.album}{(x.tags || []).length ? ` · ${(x.tags || []).join(', ')}` : ''}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
       ) : (
         scanning ? null : <div className="card empty">{terms.length ? 'No photos match your search.' : album ? `No photos in “${album}” yet — add some with the button above.` : 'No photos yet — upload your first one above.'}</div>
       )}

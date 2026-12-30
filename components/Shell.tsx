@@ -25,6 +25,7 @@ import { printView } from '@/lib/print';
 import { setMapsKey } from '@/lib/geo';
 import { watchBrokenPhotos } from '@/lib/photoFallback';
 import { VaultGate } from './Vault';
+import TableResize from './TableResize';
 
 // Non-critical UI: load on demand so the first page paints sooner.
 const PhotoZoom = lazy(() => import('./PhotoZoom').then((m) => ({ default: m.PhotoZoom })));
@@ -699,6 +700,7 @@ function AppShell() {
         </Suspense>
       )}
       <Suspense fallback={null}><PhotoZoom /></Suspense>
+      <TableResize />
       <ModalFocus />
       <a href="#main-content" className="skip-link">Skip to content</a>
       <header className="mbar">

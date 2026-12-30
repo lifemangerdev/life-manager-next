@@ -5,7 +5,7 @@ export const APP_LANGS: [string, string][] = [['en', 'English'], ['hi', 'हि�
 // keys are the English text; anything not listed stays in English
 const KEYS = [
   'Archive', 'Areas', 'Productivity', 'App Usage', 'Banks', 'Books', 'Budget', 'Business', 'Calendar', 'Categories', 'Contacts',
-  'Courses', 'Current Schedule', 'Debt', 'Diet', 'Docs', 'Documentaries', 'Earning Goal', 'Expenses', 'Favourite Music', 'Feedback',
+  'Courses', 'Current Schedule', 'Debt', 'Diet', 'Docs', 'Documentaries', 'Earnings', 'Expenses', 'Favourite Music', 'Feedback',
   'Finance', 'Habits', 'Habit Tracker', 'Ideal Schedule', 'Ideas', 'Investments', 'Job', 'Journal', 'Lists', 'Money In', 'Movies', 'Not Met', 'Notes',
   'Overview', 'Passwords', 'Photos', 'Physical Logger', 'Physical', 'Places', 'Profession / Freelance', 'Profile', 'Relationships',
   'Report a Bug', 'Savings', 'Schedule', 'Settings', 'Software', 'Suggest a Feature', 'Time Logger', 'Todo', 'Tracker',

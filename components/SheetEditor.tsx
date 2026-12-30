@@ -189,7 +189,7 @@ export function SheetEditor({ sheet, onChange, name = 'sheet' }: { sheet?: Sheet
         </div>
       ) : null}
       <div className="sheet-wrap">
-        <table className="sheet" style={{ width: 38 + Array.from({ length: s.cols }, (_, c) => colW(c)).reduce((a, b) => a + b, 0) }}>
+        <table className="sheet" data-no-resize style={{ width: 38 + Array.from({ length: s.cols }, (_, c) => colW(c)).reduce((a, b) => a + b, 0) }}>
           <colgroup><col style={{ width: 38 }} />{Array.from({ length: s.cols }, (_, c) => <col key={c} style={{ width: colW(c) }} />)}</colgroup>
           <thead>
             <tr><th className="sheet-corner" />{Array.from({ length: s.cols }, (_, c) => <th key={c} className={(c === sel.c ? 'on' : '') + (line?.axis === 'c' && line.i === c ? ' line-on' : '')} onClick={(e) => { if (!(e.target as HTMLElement).closest('.sheet-cw')) setLine({ axis: 'c', i: c }); }} title={`Column ${colName(c)}: insert, delete or clear`} style={{ cursor: 'pointer' }}>{colName(c)}<span className="sheet-cw" role="separator" aria-orientation="vertical" aria-label={`Resize column ${colName(c)}`} title="Drag to resize · double-click to reset" {...sizer('w', c)} /></th>)}</tr>

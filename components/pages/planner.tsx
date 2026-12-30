@@ -706,8 +706,9 @@ export function TodoAnalytics({ only }: { only: (r: any) => boolean }) {
 function printSchedule(activities: any[], title: string, date: string, showRepeat = false) {
   const repeat = (x: any) => {
     const days = [].concat(x.days || []) as string[];
-    if (x.rec === 'Weekly' || (!x.rec && days.length)) return days.length === 7 || !days.length ? 'Every day' : days.join(', ');
-    if (x.rec && x.rec !== 'Daily') return x.rec + (x.start ? ` (from ${fmtDate(x.start)})` : '');
+    const rec = Array.isArray(x.rec) ? (x.rec[0] || '') : (x.rec || '');
+    if (rec === 'Weekly' || (!rec && days.length)) return days.length === 7 || !days.length ? 'Every day' : days.join(', ');
+    if (rec && rec !== 'Daily') return (Array.isArray(x.rec) ? x.rec.join(', ') : rec) + (x.start ? ` (from ${fmtDate(x.start)})` : '');
     return 'Every day';
   };
   const rows = activities.map((x: any) => [x.from ? fmtTime(x.from) + (x.to ? ' ~ ' + fmtTime(x.to) : '') : 'Anytime', fmtSpan(spanMins(x.from, x.to)), x.title || '', ...(showRepeat ? [repeat(x)] : []), x.cat || '']);
@@ -751,26 +752,31 @@ export function occursOn(x: any, d: string) {
     return dt.getDate() === Math.min(want, last);
   };
   const months = st ? (dt.getFullYear() - st.getFullYear()) * 12 + dt.getMonth() - st.getMonth() : dt.getMonth();
-  switch (x.rec) {
-    case 'Once': return !!x.start && d === x.start;
-    case 'Daily': return true;
-    case 'Weekly': return days.length ? days.includes(dn) : st ? (st.getDay() === dt.getDay()) : true;
-    // 📆 on a weekday of the month (e.g. the 4th Sunday), else the same date each month
-    case 'Monthly': {
-      const weekday = DAYS.find((day) => String(x.mwd || '').toLowerCase().startsWith(day.toLowerCase())) || x.mwd;
-      return x.mby === MONTH_WD ? isNthWeekday(dt, x.mnth, weekday) : sameDay();
+  const recs = [].concat(x.rec == null ? [] : x.rec).map(String).filter(Boolean);
+  if (!recs.length) recs.push('');
+  return recs.some((rec) => {
+    switch (rec) {
+      case 'Once': return !!x.start && d === x.start;
+      case 'Daily': return true;
+      case 'Weekly': return days.length ? days.includes(dn) : st ? (st.getDay() === dt.getDay()) : true;
+      // 📆 on a weekday of the month (e.g. the 4th Sunday), else the same date each month
+      case 'Monthly': {
+        const weekday = DAYS.find((day) => String(x.mwd || '').toLowerCase().startsWith(day.toLowerCase())) || x.mwd;
+        return x.mby === MONTH_WD ? isNthWeekday(dt, x.mnth, weekday) : sameDay();
+      }
+      case 'Quarterly': return months % 3 === 0 && sameDay();
+      case 'Yearly': return months % 12 === 0 && sameDay();
+      case 'Every 5 years': return months % 60 === 0 && sameDay();
+      default: return !days.length || days.includes(dn);
     }
-    case 'Quarterly': return months % 3 === 0 && sameDay();
-    case 'Yearly': return months % 12 === 0 && sameDay();
-    case 'Every 5 years': return months % 60 === 0 && sameDay();
-    default: return !days.length || days.includes(dn);
-  }
+  });
 }
 
 /** Times a week something repeats on average, for weekly-hours totals. */
 const perWeek = (x: any) => {
   const n = [].concat(x.days || []).length;
-  switch (x.rec) {
+  const rec = [].concat(x.rec || [])[0];
+  switch (rec) {
     case 'Daily': return 7;
     case 'Weekly': return n || 1;
     case 'Monthly': return 12 / 52;
@@ -982,8 +988,9 @@ const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
  */
 export const habSchedule = (h: any, all: any[]) => {
   const top = habTop(h, all);
-  if (top === h) return { ...h, rec: h.rec || 'Daily' };
-  return { ...h, rec: top.rec || 'Daily', days: top.days || [], start: top.start || '', mby: top.mby, mnth: top.mnth, mwd: top.mwd };
+  const recOf = (r: any) => (Array.isArray(r) && r.length ? r : (r || 'Daily'));
+  if (top === h) return { ...h, rec: recOf(h.rec) };
+  return { ...h, rec: recOf(top.rec), days: top.days || [], start: top.start || '', mby: top.mby, mnth: top.mnth, mwd: top.mwd };
 };
 /** Whether a habit is due on a day (a sub-habit when its main habit is). */
 export const habDueOn = (h: any, d: string, all: any[]) => occursOn(habSchedule(h, all), d);
@@ -1068,7 +1075,7 @@ export function Habits() {
   const archivedN = every.length - all.length;
   const habRec = (h: any) => (h.parent ? every.find((p: any) => String(p.id) === String(h.parent))?.rec : null) || h.rec || 'Daily';
   // "Every 5 years" gets a tab only when a habit uses it
-  const recTabs = ['All', 'Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', ...(every.some((h: any) => habRec(h) === 'Every 5 years') ? ['Every 5 years'] : [])];
+  const recTabs = ['All', 'Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', ...(every.some((h: any) => [].concat(habRec(h)).includes('Every 5 years')) ? ['Every 5 years'] : [])];
   const hDepth = new Map<any, number>();
   const hs = (() => {
     const ids = new Set(all.map((h: any) => String(h.id)));
@@ -1078,7 +1085,7 @@ export function Habits() {
     const out: any[] = [], seen = new Set<string>();
     const walk = (h: any, d: number) => { if (seen.has(String(h.id))) return; seen.add(String(h.id)); hDepth.set(h.id, d); out.push(h); (kids.get(String(h.id)) || []).forEach((c) => walk(c, d + 1)); };
     // daily habits first, then weekly, monthly, quarterly, yearly…, then the "No …" ones (sub-habits stay under their main habit)
-    const recAt = (h: any) => { const i = recTabs.indexOf(habRec(h)); return i < 0 ? 99 : i; };
+    const recAt = (h: any) => { const i = recTabs.indexOf([].concat(habRec(h))[0]); return i < 0 ? 99 : i; };
     const yes = tops.filter((h) => !isNoHabit(h)).map((h, i) => [h, i] as const).sort((x, z) => recAt(x[0]) - recAt(z[0]) || x[1] - z[1]).map(([h]) => h);
     [...yes, ...tops.filter(isNoHabit)].forEach((h) => walk(h, 0));
     all.forEach((h: any) => { if (!seen.has(String(h.id))) walk(h, 0); });
@@ -1107,7 +1114,7 @@ export function Habits() {
     // a sub-habit (at any depth) goes with its top habit
     let top: any = null;
     const grpRec = new Map<any, string>();
-    yes.forEach((h: any) => { if (!hDepth.get(h.id) || !top) top = h; grpRec.set(h, habRec(top)); });
+    yes.forEach((h: any) => { if (!hDepth.get(h.id) || !top) top = h;     grpRec.set(h, [].concat(habRec(top))[0]); });
     const later = recTabs.slice(2);
     const main = yes.filter((h: any) => !later.includes(grpRec.get(h)!));
     const others = later.map((r) => [r, yes.filter((h: any) => grpRec.get(h) === r)] as const).filter(([, g]) => g.length);
@@ -1235,7 +1242,7 @@ export function Habits() {
         : h.cat ? <span className="tag" style={{ marginLeft: 6 }}>{prodLabel(list(PROD_CATS_KEY), h.cat)}</span> : null}
       {h.deleg ? <span className="tag" style={{ marginLeft: 6 }} title="Delegated to">🤝 {delegName(list, h.deleg) || '—'}</span> : null}
       {list('bud').filter((b: any) => String(b.hab) === String(h.id)).map((b: any) => <span key={b.id} className="tag" style={{ marginLeft: 6 }} title={`Budget: ${b.name}`}>💰 {+b.ideal ? `${money(b.ideal)} each time` : b.name}</span>)}
-      <span className="mu" style={{ fontSize: 11, marginLeft: 6 }}>{h.rec || 'Daily'}{h.from ? ` · ${timeOfDay(h.from, S.prof?.dayHorizon)} · ${fmtTime(h.from)}${h.to ? ' ~ ' + fmtTime(h.to) : ''}` : [].concat(h.todSet || []).length ? ` · ${[].concat(h.todSet || []).join(', ')}` : ''}{h.isSch ? ' · 🗓️ in schedule' : ''}</span>
+      <span className="mu" style={{ fontSize: 11, marginLeft: 6 }}>{Array.isArray(h.rec) ? h.rec.join(', ') : (h.rec || 'Daily')}{h.from ? ` · ${timeOfDay(h.from, S.prof?.dayHorizon)} · ${fmtTime(h.from)}${h.to ? ' ~ ' + fmtTime(h.to) : ''}` : [].concat(h.todSet || []).length ? ` · ${[].concat(h.todSet || []).join(', ')}` : ''}{h.isSch ? ' · 🗓️ in schedule' : ''}</span>
     </>
   );
   const openDay = (d: string) => { setSel(d); setView('day'); };
@@ -1434,7 +1441,7 @@ export function Habits() {
           </div>
           <div className="sub" role="tablist" aria-label="Repeats">
             {recTabs.map((r) => (
-              <button key={r} role="tab" aria-selected={recTab === r} className={recTab === r ? 'on' : ''} onClick={() => setRecTab(r)}>{r} ({every.filter((h: any) => habArchived(h, every) === showArch && (r === 'All' || habRec(h) === r)).length})</button>
+              <button key={r} role="tab" aria-selected={recTab === r} className={recTab === r ? 'on' : ''} onClick={() => setRecTab(r)}>{r} ({every.filter((h: any) => habArchived(h, every) === showArch && (r === 'All' || [].concat(habRec(h)).includes(r))).length})</button>
             ))}
           </div>
           <Hint>{showArch
@@ -1456,7 +1463,7 @@ export function Habits() {
             // a copy starts with no history and isn't tied to the original's schedule activity or budget
             dupReset={{ log: {}, isSch: false, sch: null, isBud: false, cost: '', arch: false }}
             // added on a tab, it repeats as that tab says (All: daily)
-            defaults={{ rec: recTab === 'All' ? 'Daily' : recTab }}
+            defaults={{ rec: recTab === 'All' ? 'Daily' : [recTab === 'All' ? 'Daily' : recTab] }}
             onChange={actFill.onChange}
             onAdded={(r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); problemFollow(r); actFill.onAdded(r); }}
             onEdited={(_, r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); problemFollow(r); }}
@@ -1471,7 +1478,7 @@ export function Habits() {
             // the table shows only these, in this order (Added / edited is always last)
             tableOrder={HAB_COLS}
             tableHide={C.hab.f.map((x) => x.n).filter((n) => !HAB_COLS.includes(n))}
-            filter={(r) => habArchived(r, every) === showArch && (recTab === 'All' || habRec(r) === recTab)}
+            filter={(r) => habArchived(r, every) === showArch && (recTab === 'All' || [].concat(habRec(r)).includes(recTab))}
             empty={showArch ? 'No archived habits.' : 'No habits yet.'}
             extra={[{ l: 'Duration', ic: '⏳', cell: (r) => fmtSpan(spanMins(r.from, r.to)) || null }, { l: 'Timer', ic: '⏱️', cell: (r) => <span className="ttime">{fmtDur(totalMins(tracked(r)))}{habArchived(r, every) ? null : play(r)}</span> }, { l: 'Archive', cell: (r) => (
               r.arch ? <button type="button" className="fclear" onClick={() => patch('hab', r.id, { arch: false, edited: new Date().toISOString() })}>♻️ Restore</button>
@@ -1494,7 +1501,7 @@ export function Habits() {
               ['Category', habitPage.cat ? prodLabel(list(PROD_CATS_KEY), habitPage.cat) : null],
               ['Assigned to', delegName(list, habitPage.deleg)],
               ['Related to', habitPage.share],
-              ['Repeats', habRec(habitPage)],
+              ['Repeats', Array.isArray(habRec(habitPage)) ? habRec(habitPage).join(', ') : habRec(habitPage)],
               ['Place', habitPage.plc ? placeTitle(list, habitPage.plc) : null],
               ['Purpose', habitPage.why],
               ['Notes', habitPage.notes ? <RichText text={habitPage.notes} /> : null],
@@ -1623,17 +1630,17 @@ export function EventPage({ id, occurrence, onClose, onEdit }: { id: unknown; oc
   );
 }
 
-type CalView = 'week' | 'month' | 'quarter' | 'year' | 'years';
+type CalView = 'week' | 'month' | 'quarter' | 'year' | 'years' | 'months';
 const iso = (y: number, m: number, d: number) => ld(new Date(y, m, d));
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const CAL_VIEW_LABEL: Record<CalView, string> = { week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year', years: 'All years' };
+const CAL_VIEW_LABEL: Record<CalView, string> = { week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year', years: 'All years', months: 'All months' };
 
 export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOnly?: boolean; contentOwner?: string } = {}) {
-  const { S, list, add } = useStore();
+  const { S, list, add, patch } = useStore();
   const nav = useContext(NavCtx);
   const [view, setViewState] = useState<CalView>('month');
   useEffect(() => {
-    try { const v = localStorage.getItem('lifemgr-cal-view'); if (v === 'month' || v === 'week' || v === 'quarter' || v === 'year' || v === 'years') setViewState(v); } catch {}
+    try { const v = localStorage.getItem('lifemgr-cal-view'); if (v === 'month' || v === 'week' || v === 'quarter' || v === 'year' || v === 'years' || v === 'months' || v === 'allmonths' || v === 'all-months' || v === 'all months') setViewState(v === 'allmonths' || v === 'all-months' || v === 'all months' ? 'months' : v); } catch {}
   }, []);
   const setView = (v: CalView) => { setViewState(v); try { localStorage.setItem('lifemgr-cal-view', v); } catch {} };
   const [yearsMore, setYearsMore] = useState(0);
@@ -1644,6 +1651,8 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const yearNotes = list('yearnote');
   const yearNoteOf = (yr: number) => yearNotes.find((x: any) => String(x.year) === String(yr) && cleanHtml(x.html || '').trim());
+  const monthNotes = list('monthnote');
+  const monthNoteOf = (yr: number, mo: number) => monthNotes.find((x: any) => String(x.year) === String(yr) && String(x.month) === String(mo));
   const [sel, setSel] = useState(today());
   const currentDay = today();
   const evApi = useRef<{ add: (d?: Record<string, string>) => void; edit: (r: any) => void } | null>(null);
@@ -1694,13 +1703,20 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
       ];
   const showHijri = S.prof?.islamicCal !== 'off';
   const s = new Date(sel + 'T12:00'), y = s.getFullYear(), m = s.getMonth();
+  const [monthTheme, setMonthTheme] = useState('');
+  useEffect(() => { const n = monthNoteOf(y, m); setMonthTheme(n?.theme || ''); }, [y, m, monthNotes]);
+  const saveMonthTheme = (v: string) => {
+    const existing = monthNoteOf(y, m);
+    if (existing) patch('monthnote', existing.id, { theme: v, edited: new Date().toISOString() });
+    else add('monthnote', { id: Date.now(), year: y, month: m, theme: v, created: new Date().toISOString(), edited: new Date().toISOString() });
+  };
   const q = Math.floor(m / 3);
   // move the selected day by a week, a month, a quarter or a year, depending on the view
   const move = (n: number) => {
     if (view === 'week') setSel(iso(y, m, s.getDate() + 7 * n));
     else if (view === 'year') setSel(iso(y + n, m, 1));
     else if (view === 'quarter') setSel(iso(y, q * 3 + 3 * n, 1));
-    else if (view === 'years') return;
+    else if (view === 'years' || view === 'months') return;
     else setSel(iso(y, m + n, 1));
   };
   const monday = new Date(y, m, s.getDate() - weekPos(s)); // the week's first day (Settings › Start week on)
@@ -1709,8 +1725,12 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
   const yearsStart = currentYear - 90;
   const yearsEnd = currentYear + 100 + yearsMore * 100;
   const years = Array.from({ length: yearsEnd - yearsStart + 1 }, (_, i) => yearsStart + i);
+  const allMonthsList = Array.from({ length: 24 }, (_, i) => {
+    const d = new Date(s.getFullYear(), s.getMonth() + i, 1);
+    return { year: d.getFullYear(), month: d.getMonth(), label: `${MONTH_NAMES[d.getMonth()]} (${d.getFullYear()})`, alt: `${MONTH_NAMES[d.getMonth()]} ( ${d.getFullYear()} )` };
+  });
   const title =
-    view === 'years' ? `All years (${yearsStart} – ${yearsEnd})` : view === 'year' ? String(y) : view === 'quarter' ? `Q${q + 1} ${y}` : view === 'week' ? `${fmtDate(week[0])} – ${fmtDate(week[6])}` : `${MONTH_NAMES[m]} ${y}`;
+    view === 'years' ? `All years (${yearsStart} – ${yearsEnd})` : view === 'months' ? 'All months' : view === 'year' ? String(y) : view === 'quarter' ? `Q${q + 1} ${y}` : view === 'week' ? `${fmtDate(week[0])} – ${fmtDate(week[6])}` : `${MONTH_NAMES[m]} ${y}`;
 
   // days left in the week / month / quarter / year on screen, counted from today
   const [pStart, pEnd] =
@@ -1718,10 +1738,11 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
     : view === 'month' ? [iso(y, m, 1), iso(y, m + 1, 0)]
     : view === 'quarter' ? [iso(y, q * 3, 1), iso(y, q * 3 + 3, 0)]
     : view === 'years' ? [iso(y, 0, 1), iso(y, 11, 31)]
+    : view === 'months' ? [iso(allMonthsList[0]?.year ?? y, allMonthsList[0]?.month ?? m, 1), iso(allMonthsList[allMonthsList.length - 1]?.year ?? y, (allMonthsList[allMonthsList.length - 1]?.month ?? m) + 1, 0)]
     : [iso(y, 0, 1), iso(y, 11, 31)];
   const dayN = (d: string) => Math.round(new Date(d + 'T12:00').getTime() / 864e5);
   const tn = dayN(today()), total = dayN(pEnd) - dayN(pStart) + 1;
-  const unit = view === 'week' ? 'this week' : view === 'month' ? MONTH_NAMES[m] : view === 'quarter' ? `Q${q + 1} ${y}` : view === 'years' ? 'Years' : String(y);
+  const unit = view === 'week' ? 'this week' : view === 'month' ? MONTH_NAMES[m] : view === 'quarter' ? `Q${q + 1} ${y}` : view === 'years' ? 'Years' : view === 'months' ? 'Months' : String(y);
   const plural = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
   const st = tn > dayN(pEnd) ? 'over' : tn < dayN(pStart) ? 'ahead' : 'now';
   const leftN = dayN(pEnd) - tn, doneN = Math.min(total, Math.max(0, tn - dayN(pStart) + 1));
@@ -1781,13 +1802,13 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
     <>
       <div className="card">
         <div className="cn">
-          {view !== 'years' ? <button onClick={() => move(-1)} aria-label="Previous">‹</button> : <span />}
+          {view !== 'years' && view !== 'months' ? <button onClick={() => move(-1)} aria-label="Previous">‹</button> : <span />}
           <b>{title}</b>
-          {view !== 'years' ? <button onClick={() => move(1)} aria-label="Next">›</button> : <span />}
+          {view !== 'years' && view !== 'months' ? <button onClick={() => move(1)} aria-label="Next">›</button> : <span />}
           <button onClick={() => { setSel(today()); setYearsMore(0); }}>Today</button>
           <button type="button" className="btn addbtn" onClick={() => evApi.current?.add({ date: sel })} title={`Add ${contentOnly ? 'content' : 'an event'} on ${fmtDate(sel)}`}>＋ {contentOnly ? 'Add content' : 'Add event'}</button>
           <div className="vtog" role="group" aria-label="Calendar view" style={{ marginLeft: 'auto' }}>
-            {(['week', 'month', 'quarter', 'year', 'years'] as CalView[]).map((v) => (
+            {(['week', 'month', 'quarter', 'year', 'years', 'months'] as CalView[]).map((v) => (
               <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{CAL_VIEW_LABEL[v]}</button>
             ))}
           </div>
@@ -1856,12 +1877,25 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
             {yearTplOpen ? <YearNotesTemplates /> : null}
           </>
         ) : null}
+        {view === 'months' ? (
+          <div className="yr cal-months" aria-label="All months">
+            {allMonthsList.map((mo) => (
+              <div key={mo.label} className="cal-month">
+                <button type="button" className="cal-month-open" aria-label={`Open ${mo.label}`} onClick={() => { setSel(iso(mo.year, mo.month, 1)); setView('month'); }}>
+                  <span className="cal-month-label">{mo.label}</span>
+                  <span className="cal-month-alt" style={{ display: 'none' }}>{mo.alt}</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
         {!contentOnly && (
           <div className="clegend">
             {Object.entries(KINDS).map(([k, [l, c]]) => <span key={k}><i style={{ background: c }} />{l}</span>)}
           </div>
         )}
       </div>
+      {view === 'month' ? <div className="row" style={{ margin: '0 0 8px', alignItems: 'center', gap: 8 }}><span>🎨 {MONTH_NAMES[m]} {y} theme</span><input type="text" value={monthTheme} onChange={(e) => setMonthTheme(e.target.value)} onBlur={(e) => saveMonthTheme(e.target.value)} placeholder="e.g. Fitness" style={{ width: 200 }} /></div> : null}
       <Card title={<>{fmtDate(sel)}{showHijri ? <span className="mu" style={{ fontWeight: 400, marginLeft: 8, fontSize: 13 }}>☪ {hijri(sel)}</span> : null}</>}>{selItems.length ? selItems.map((x, i) => <div key={i} style={{ margin: '3px 0' }}>{x.k === 'wp' ? <button type="button" className="lk cal-go" title="Open the workout plan" onClick={() => nav('health', 'x')}><Chip x={x} /></button> : <Chip x={x} onOpen={setOpenEv} />}</div>) : <span className="mu">Nothing on this day.</span>}</Card>
       <Crud
         k="ev"
@@ -3622,7 +3656,7 @@ export function IdealBothTimes({ mine = () => true }: { mine?: (r: any) => boole
       <Hint>Every activity of your ideal schedules, once each, with its start and end time and ℹ️ More info on an 🌅 early-morning day, a 🦉 night-owl day, an ✨ assisted day (when someone helps you), a 💪 self-dependent day (no help), a 🦉 night-owl self-dependent day, a 🌙 night-shift self-dependent day and an ⏱️ temporary day. Change them here; a time or more info set where the activity isn’t yet adds it to that schedule. Each schedule has its own More info, shown below Notes in its 📋 Activities list. Turn one Off for a schedule to leave it out of that schedule (its times are kept for when you turn it On again).</Hint>
       {rows.length ? (
         <div className="card tw">
-          <table className="ideal-both">
+          <table className="ideal-both" data-resize-key="ideal-both">
             <thead>
               <tr><th rowSpan={2}>Activity</th>{BOTH_COLS.map(([k, c, l]) => <th key={k} colSpan={5} className={c}>{l}</th>)}</tr>
               <tr>{BOTH_COLS.map(([k, c]) => <Fragment key={k}><th className={c}>On?</th><th className={c}>Start</th><th className={c}>End</th><th className={c}>⏱️</th><th className={c}>ℹ️ More info</th></Fragment>)}</tr>
@@ -4252,11 +4286,20 @@ function ScheduleIdealContent() {
           defaults={{ ...dv.defaults, ...(biz && biz !== '*' ? { biz, cat: 'Work', share: 'Work' } : biz === '' ? { share: 'Personal' } : {}) }}
           editable
           confirmDelete="activity"
+          delAs={{ label: 'Remove from this schedule (stays in the ideal schedule)', run: (rs: any[]) => rs.forEach((r: any) => patch('schi', r.id, { off: true, edited: new Date().toISOString() })) }}
           extra={DURATION_COL}
           {...activityEditor('schi')}
           onAdded={(r) => { workIfBiz(r); sameSteps(r); idealToAlbum(r); ideal.idealHabit(r); actFill.onAdded(r); }}
           onDeleted={ideal.idealGone}
         />
+        {list('schi').filter((r: any) => mine(r) && r.off).length ? (
+          <div className="day-removed removed-ones" style={{ margin: '8px 0' }}>
+            <span>Removed ones: </span>
+            {list('schi').filter((r: any) => mine(r) && r.off).map((r: any) => (
+              <button key={r.id} type="button" className="fclear" title={`Put “${r.title}” back in this schedule`} onClick={() => patch('schi', r.id, { off: false, edited: new Date().toISOString() })}>↺ {r.title}</button>
+            ))}
+          </div>
+        ) : null}
         </>}
       </>
     );
@@ -4313,10 +4356,19 @@ function ScheduleIdealContent() {
           defaults={{ ...dvO_.defaults, ...(biz && biz !== '*' ? { biz, cat: 'Work', share: 'Work' } : biz === '' ? { share: 'Personal' } : {}) }}
           editable
           confirmDelete="activity"
+          delAs={{ label: 'Remove from this schedule (stays in the ideal schedule)', run: (rs: any[]) => rs.forEach((r: any) => patch(k, r.id, { off: true, edited: new Date().toISOString() })) }}
           extra={DURATION_COL}
           {...activityEditor(k)}
           onAdded={(r) => { workIfBiz(r, k); sameStepsO_(r); actFillO_.onAdded(r); }}
         />
+        {list(k).filter((r: any) => mine(r) && r.off).length ? (
+          <div className="day-removed removed-ones" style={{ margin: '8px 0' }}>
+            <span>Removed ones: </span>
+            {list(k).filter((r: any) => mine(r) && r.off).map((r: any) => (
+              <button key={r.id} type="button" className="fclear" title={`Put “${r.title}” back in this schedule`} onClick={() => patch(k, r.id, { off: false, edited: new Date().toISOString() })}>↺ {r.title}</button>
+            ))}
+          </div>
+        ) : null}
         </>}
       </>
     );
@@ -4661,6 +4713,7 @@ function YearNotesBody({ year, done }: { year: number; done?: () => void }) {
   const existing = list('yearnote').find((x: any) => String(x.year) === String(year));
   const templates = list('yeartpl');
   const [pickTpl, setPickTpl] = useState(() => String((templates.find((t: any) => String(t.id) === String(existing?.tpl)) || templates.find((t: any) => t.def) || templates[0])?.id ?? ''));
+  const [theme, setTheme] = useState(existing?.theme || '');
   const ed = useRef<HTMLDivElement | null>(null);
   const fromTemplate = (id: string) => {
     const t = templates.find((x: any) => String(x.id) === String(id));
@@ -4672,8 +4725,8 @@ function YearNotesBody({ year, done }: { year: number; done?: () => void }) {
   const saveTo = useRef((_: string) => {});
   saveTo.current = (html) => {
     const clean = cleanHtml(html), now = new Date().toISOString();
-    if (existing) patch('yearnote', existing.id, { html: clean, tpl: pickTpl, edited: now });
-    else add('yearnote', { id: Date.now(), year, html: clean, tpl: pickTpl, created: now, edited: now });
+    if (existing) patch('yearnote', existing.id, { html: clean, tpl: pickTpl, theme, edited: now });
+    else add('yearnote', { id: Date.now(), year, html: clean, tpl: pickTpl, theme, created: now, edited: now });
   };
   const saver = useRef(autoSaver<string>((html) => saveTo.current(html), 800, setSaving)).current;
   useEffect(() => saver.flush, [saver]);
@@ -4700,6 +4753,7 @@ function YearNotesBody({ year, done }: { year: number; done?: () => void }) {
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = fromTemplate(pickTpl); changed(); } }}>↺ Start from template</button>
         {wrote ? <span className="mu" role="status" style={{ fontSize: 13, alignSelf: 'center' }}>{saving ? 'Saving…' : '✓ Saved'}</span> : null}
         {wrote ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Go back to how it was when you opened it" onClick={() => { if (ed.current) { ed.current.innerHTML = opened.current; changed(); } }}>↩ Undo changes</button> : null}
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>🎨 Theme<input type="text" value={theme} onChange={(e) => setTheme(e.target.value)} placeholder="e.g. Consistency" style={{ width: 180 }} onBlur={() => { const clean = ed.current ? cleanHtml(ed.current.innerHTML) : ''; saveTo.current(clean); }} /></label>
         {done ? <button type="button" className="btn" onClick={() => { saver.flush(); done(); }}>Done</button> : null}
       </div>
     </>
@@ -4837,12 +4891,15 @@ export function YearReflection({ year }: { year: number }) {
 
 /** 📖 A year's page in All years: its notes and all its reflections, once clicked. */
 export function YearPage({ year, onBack, onCalendar }: { year: number; onBack: () => void; onCalendar: () => void }) {
+  const { list } = useStore();
+  const note = list('yearnote').find((x: any) => String(x.year) === String(year));
   const [tplOpen, setTplOpen] = useState(false);
   return (
     <div className="year-page">
       <div className="cn" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
         <button type="button" className="fclear" onClick={onBack}>← All years</button>
         <b style={{ fontSize: 20 }}>{year}</b>
+        {note?.theme ? <span className="tag">🎨 {note.theme}</span> : null}
         <button type="button" className="fclear" onClick={onCalendar}>📅 Open {year} calendar</button>
         <button type="button" className="fclear" aria-expanded={tplOpen} onClick={() => setTplOpen((v) => !v)} style={{ marginLeft: 'auto' }}>📄 Notes templates</button>
       </div>
