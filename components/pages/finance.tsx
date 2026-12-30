@@ -31,7 +31,7 @@ import { syncBackLinks } from '@/lib/backlinks';
 import { useBizAreas } from '../useBizAreas';
 import { BudgetImport } from '../BudgetImport';
 import { BulkBudget } from '../BulkBudget';
-import { SalesForecast } from '../SalesForecast';
+
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { sizeText, netWeightText, cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekDays, weekPos, weekStartOf } from '@/lib/util';
 import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, FullView, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
@@ -73,9 +73,7 @@ export function EarningGoal() {
   // 💼 Work mode adds a sales forecast for a subscription business
   const work = useScope() === 'work';
   const earningsTab = GOALS.length;
-  const salesTab = GOALS.length + 1;
-  const analyticsTab = GOALS.length + 2;
-  const forecasting = work && tab === salesTab;
+  const analyticsTab = GOALS.length + 1;
   const earnings = tab === earningsTab;
   const analytics = tab === analyticsTab;
   return (
@@ -84,9 +82,8 @@ export function EarningGoal() {
         {GOALS.map(([, l], i) => <button key={l} className={tab === i ? 'on' : ''} onClick={() => setTab(i)}>{l}</button>)}
         <button className={earnings ? 'on' : ''} onClick={() => setTab(earningsTab)}>💰 Earnings</button>
         <button className={analytics ? 'on' : ''} onClick={() => setTab(analyticsTab)}>📊 Analytics</button>
-        {work ? <button className={forecasting ? 'on' : ''} onClick={() => setTab(salesTab)}>📈 Sales forecast</button> : null}
       </div>
-      {analytics ? <EarningsAnalytics /> : forecasting ? <SalesForecast /> : earnings ? <EarningsTab /> : <GoalBreakdown key={tab} goalKey={GOALS[Math.min(tab, GOALS.length - 1)][0]} title={GOALS[Math.min(tab, GOALS.length - 1)][1]} ask={GOALS[Math.min(tab, GOALS.length - 1)][2]} />}
+      {analytics ? <EarningsAnalytics /> : earnings ? <EarningsTab /> : <GoalBreakdown key={tab} goalKey={GOALS[Math.min(tab, GOALS.length - 1)][0]} title={GOALS[Math.min(tab, GOALS.length - 1)][1]} ask={GOALS[Math.min(tab, GOALS.length - 1)][2]} />}
     </>
   );
 }

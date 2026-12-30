@@ -27,8 +27,10 @@ describe('Finance Overview in Work mode', () => {
 });
 
 describe('Earning Goal in Work mode', () => {
-  it('offers the sales forecast', async () => {
+  it('offers earnings analytics instead of the sales forecast', async () => {
     const { EarningGoal } = await import('@/components/pages/finance');
-    expect(renderToString(h(EarningGoal))).toContain('Sales forecast');
+    const html = renderToString(h(EarningGoal));
+    expect(html).toContain('Analytics');
+    expect(html).not.toContain('Sales forecast');
   });
 });
