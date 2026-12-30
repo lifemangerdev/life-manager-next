@@ -666,13 +666,13 @@ nav .nsub{font-size:11px;letter-spacing:.04em;color:var(--mu);margin:10px 8px 2p
 .vision-board-heading h3, .vision-board-caption h4 { margin: 0; }
 .vision-board-help { margin: 0 0 10px; font-size: .875rem; }
 .vision-board-viewport { max-height: min(74vh, 800px); overflow: auto; border: 0; border-radius: 12px; }
-.vision-board-canvas { position: relative; background: transparent; }
+.vision-board-canvas { position: relative; background: #fff; }
 .vision-board-hand[aria-pressed="true"] { color: var(--ac); background: var(--sf); box-shadow: inset 0 0 0 1px var(--ac); }
 .vision-board-canvas.hand { cursor: grab; touch-action: none; user-select: none; }
 .vision-board-canvas.hand.panning { cursor: grabbing; }
 .vision-board-canvas.hand .vision-board-card { pointer-events: none; }
 .vision-board-canvas:focus-visible { outline: 2px solid var(--ac); outline-offset: -2px; }
-.vision-board-card.card { position: absolute; box-sizing: border-box; margin: 0; padding: 0; overflow: hidden; background: transparent; border: 0; box-shadow: none; }
+.vision-board-card.card { position: absolute; box-sizing: border-box; margin: 0; padding: 0; overflow: hidden; background: #fff; border: 0; box-shadow: none; }
 .vision-board-card:focus-within, .vision-board-card.moving { z-index: 1; }
 .vision-board-card-tools { position: absolute; z-index: 2; top: 6px; left: 6px; right: 6px; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 4px; border-radius: 8px; background: color-mix(in srgb, var(--sf) 92%, transparent); box-shadow: 0 2px 10px rgba(0,0,0,.12); opacity: 0; pointer-events: none; transition: opacity .12s ease; }
 .vision-board-card:hover .vision-board-card-tools, .vision-board-card:focus-within .vision-board-card-tools { opacity: 1; pointer-events: auto; }
@@ -681,7 +681,7 @@ nav .nsub{font-size:11px;letter-spacing:.04em;color:var(--mu);margin:10px 8px 2p
 .vision-board-move:active { cursor: grabbing; }
 .vision-board-resize { position: absolute; z-index: 2; right: 3px; bottom: 3px; cursor: ew-resize; opacity: 0; pointer-events: none; transition: opacity .12s ease; }
 .vision-board-card:hover .vision-board-resize, .vision-board-card:focus-within .vision-board-resize { opacity: 1; pointer-events: auto; }
-.vision-board-image { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: transparent; }
+.vision-board-image { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #fff; }
 .vision-board-caption { padding: 10px 28px 12px 12px; overflow-wrap: anywhere; }
 .vision-board-caption h4, .vision-board-caption p { max-height: 72px; overflow: auto; }
 .vision-board-caption p { white-space: pre-wrap; margin-block: 6px 0; }

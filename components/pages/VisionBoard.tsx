@@ -376,7 +376,7 @@ export function VisionBoard({ owner }: { owner: string }) {
                   event.currentTarget.closest('article')?.querySelector<HTMLImageElement>('.vision-board-image')?.click();
                 }}>⛶</button>}
               </div>}
-              {card.photo && <AttImg att={card.photo} alt={card.title} className="vision-board-image" />}
+              {card.photo && <AttImg att={card.photo} alt={card.title} className="vision-board-image" eager />}
               <div className="vision-board-caption">
                 <h4>{card.title}</h4>
                 {card.notes && <p>{card.notes}</p>}

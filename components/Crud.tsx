@@ -808,11 +808,11 @@ export async function copyAtt(att: any, id: string, old?: any) {
 }
 
 /** Shows a photo attachment: a linked one straight from its URL, an uploaded one from the attachment store. */
-export function AttImg({ att, alt, className, style }: { att: any; alt: string; className?: string; style?: React.CSSProperties }) {
+export function AttImg({ att, alt, className, style, eager = false }: { att: any; alt: string; className?: string; style?: React.CSSProperties; eager?: boolean }) {
   const [src, setSrc] = useState(att.url || (att.id ? fullInMemory(String(att.id)) : ''));
   const [bad, setBad] = useState(false);
   // fetched once it's near the screen: first a small copy, then the full image
-  const [near, setNear] = useState(false);
+  const [near, setNear] = useState(eager);
   const spot = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (near || att.url || !spot.current) return;
