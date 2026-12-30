@@ -9,7 +9,7 @@ import { copyAtt, setSplitValue } from './Crud';
  * was added; the Time tracker has no photo), and for a schedule its delegatability, notes and duration too. Nothing
  * already chosen is changed.
  */
-export function useActivityFill(k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'schsn' | 'workScheduleActivity' | 'hab' | 'tt', nameField: string) {
+export function useActivityFill(k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'schsn' | 'scht' | 'workScheduleActivity' | 'hab' | 'tt', nameField: string) {
   const { list, patch } = useStore();
   const find = (name: any) => activityNamed(actLists(list), name);
   const onChange = (form: HTMLFormElement, name: string) => {

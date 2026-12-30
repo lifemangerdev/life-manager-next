@@ -68,19 +68,19 @@ export function startTimerForCourse(c: any, run: any, add: (k: string, row: any)
 }
 
 /** A schedule activity's value in a timer's / entry's link (`todoId`): "sch:<id>" (current) or "schi:<id>" (ideal). */
-export const schLink = (k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'schsn' | 'workScheduleActivity', r: any) => `${k}:${r.id}`;
+export const schLink = (k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'schsn' | 'scht' | 'workScheduleActivity', r: any) => `${k}:${r.id}`;
 /** One of its ☑️ Sub items: "schsub:<id>:<name>" / "schisub:<id>:<name>" (by name, so moving items around keeps the link). */
-export const schSubLink = (k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'schsn' | 'workScheduleActivity', r: any, t: string) => `${k}sub:${r.id}:${encodeURIComponent(String(t).trim())}`;
+export const schSubLink = (k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'schsn' | 'scht' | 'workScheduleActivity', r: any, t: string) => `${k}sub:${r.id}:${encodeURIComponent(String(t).trim())}`;
 
 /** Match the activity's own timer while allowing legacy sub-activity timers to share its link. */
 export const scheduleMainTimerMatches = (run: any, k: Parameters<typeof schLink>[0], r: any) =>
   run?.todoId === schLink(k, r) && !String(run.task || '').startsWith(`${String(r.title || '').trim()} › `);
 
 /** ☑️ A timer (or time entry) for a sub-activity of a schedule activity: no "time's up" alarm for it. */
-export const isSchSubRun = (run: any) => !!run && (/^sch(?:i|o|a|s|os|sn)?sub:/.test(String(run.todoId || '')) || (/^sch(?:i|o|a|s|os|sn)?:/.test(String(run.todoId || '')) && String(run.task || '').includes(' › ')));
+export const isSchSubRun = (run: any) => !!run && (/^sch(?:i|o|a|s|os|sn|t)?sub:/.test(String(run.todoId || '')) || (/^sch(?:i|o|a|s|os|sn|t)?:/.test(String(run.todoId || '')) && String(run.task || '').includes(' › ')));
 
 /** ⏰ a timer started for a schedule activity (or one of its sub-activities): its end is the activity's, so no "time's up" rings */
-export const isSchRun = (run: any) => !!run && /^(?:sch(?:i|o|a|s|os|sn)?(?:sub)?|workScheduleActivity):/.test(String(run.todoId || ''));
+export const isSchRun = (run: any) => !!run && /^(?:sch(?:i|o|a|s|os|sn|t)?(?:sub)?|workScheduleActivity):/.test(String(run.todoId || ''));
 
 /** Stop the running timer and save its entry. */
 export function stopTimer(run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
@@ -99,7 +99,7 @@ export const entryFor = (run: any) => {
 
 
 /** Match a schedule timer, including sub-activities stored against their parent activity. */
-export function scheduleTimerMatches(run: any, k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'schsn' | 'workScheduleActivity', r: any, sub?: string) {
+export function scheduleTimerMatches(run: any, k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'schsn' | 'scht' | 'workScheduleActivity', r: any, sub?: string) {
   if (!run) return false;
   const link = schLink(k, r);
   if (sub !== undefined) return run.todoId === schSubLink(k, r, sub)

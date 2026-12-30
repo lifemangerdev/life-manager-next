@@ -33,6 +33,8 @@ it('🗺️ Schedule › Overview: a card per schedule tab, each opening its tab
     'Divider',
     ['Self-dependent', '💪 Ideal schedule (early morning) (self-dependent)', '🌙 Ideal schedule (night owl) (self-dependent)', '🌙 Ideal schedule (night shift) (self-dependent)'],
     'Divider',
+    ['Temporary', '⏱️ Temporary schedule'],
+    'Divider',
     ['⚙️ Settings'],
   ]);
   const early = [...el.querySelectorAll('.hg .hc')].find((c) => /Ideal schedule \(early morning\)$/.test(c.querySelector('h3')?.textContent || '')) as HTMLElement;
@@ -72,6 +74,6 @@ it('ℹ️ Schedule › Overview has Info on / off: off shows just each card’s
   await act(async () => { tog().click(); });
   expect(tog().textContent).toBe('ℹ️ Info off');
   expect(el.querySelectorAll('.hg .hc .row').length).toBe(0);
-  expect(el.querySelectorAll('.hg .hc h3').length).toBe(10);
+  expect(el.querySelectorAll('.hg .hc h3').length).toBe(11);
   expect(localStorage.getItem('lifemgr-noinfo-schedov')).toBe('1');
 });

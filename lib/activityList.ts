@@ -4,7 +4,7 @@
  */
 import { DAYS } from './util';
 
-export const SCHED_KEYS = ['sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn'] as const;
+export const SCHED_KEYS = ['sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn', 'scht'] as const;
 export const ACTIVITY_SCHEDULE_KEYS = [...SCHED_KEYS, 'workScheduleActivity'] as const;
 export const REMOVED_ACTIVITY_KEYS = 'activityListRemoved';
 export const ACTIVITY_REPEATS = ['Once', 'Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
@@ -113,7 +113,7 @@ const num = (v: any) => (v === '' || v == null || Number.isNaN(+v) || +v <= 0 ? 
 const toM = (t: any) => { const [h, m] = String(t || '').split(':').map(Number); return Number.isNaN(h) ? -1 : h * 60 + (m || 0); };
 /** A main activity's length: its minimum duration, else start to end. */
 const span = (r: any) => num(r.minDur) ?? (r.from && r.to && toM(r.from) >= 0 && toM(r.to) >= 0 ? ((toM(r.to) - toM(r.from) + 1440) % 1440) || null : null);
-const LABEL = { sch: ['🗓️', 'Current schedule'], schi: ['✨', 'Ideal schedule (early morning)'], scho: ['🦉', 'Ideal schedule (night owl)'], scha: ['🤝', 'Ideal schedule (assisted)'], schs: ['💪', 'Ideal schedule (self-dependent)'], schos: ['🌙', 'Ideal schedule (night owl) (self-dependent)'], schsn: ['🌙', 'Ideal schedule (night shift) (self-dependent)'], workScheduleActivity: ['💼', 'Work schedule'], hab: ['🎯', 'Habit'] } as const;
+const LABEL = { sch: ['🗓️', 'Current schedule'], schi: ['✨', 'Ideal schedule (early morning)'], scho: ['🦉', 'Ideal schedule (night owl)'], scha: ['🤝', 'Ideal schedule (assisted)'], schs: ['💪', 'Ideal schedule (self-dependent)'], schos: ['🌙', 'Ideal schedule (night owl) (self-dependent)'], schsn: ['🌙', 'Ideal schedule (night shift) (self-dependent)'], scht: ['⏱️', 'Temporary schedule'], workScheduleActivity: ['💼', 'Work schedule'], hab: ['🎯', 'Habit'] } as const;
 
 /** Every activity, sub-activity, habit and sub-habit, once each (by name), A–Z. */
 export function activities(lists: Lists): Activity[] {

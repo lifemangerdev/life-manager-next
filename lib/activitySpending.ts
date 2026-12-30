@@ -61,7 +61,7 @@ export function activitySpendingLinks(activity: Activity, lists: Lists) {
     const task = norm(entry.task);
     if (!link) return task === activity.key;
     if (timerLinks.has(link)) return true;
-    const sub = /^(sch(?:i|o|a|s|os)?|workScheduleActivity)sub:([^:]+):(.*)$/.exec(link);
+    const sub = /^(sch(?:i|o|a|s|os|sn|t)?|workScheduleActivity)sub:([^:]+):(.*)$/.exec(link);
     if (sub) {
       try { return norm(decodeURIComponent(sub[3])) === activity.key; }
       catch { return false; }

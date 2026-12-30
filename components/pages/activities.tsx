@@ -20,7 +20,7 @@ import { activityMinutes, activitySpendingLinks } from '@/lib/activitySpending';
 import { fmtDate, moneyFine, weekDays } from '@/lib/util';
 import { budFamily, budgetOf, periodRange } from './finance';
 
-const OPEN: Record<string, [string, string]> = { sch: ['sched', 'ideal'], schi: ['sched', 'ideal'], scho: ['sched', 'ideal'], scha: ['sched', 'ideal'], schs: ['sched', 'ideal'], schos: ['sched', 'ideal'], schsn: ['sched', 'ideal'], workScheduleActivity: ['sched', 'ideal'], hab: ['habits', 'x'], sk: ['study', 'sk'] };
+const OPEN: Record<string, [string, string]> = { sch: ['sched', 'ideal'], schi: ['sched', 'ideal'], scho: ['sched', 'ideal'], scha: ['sched', 'ideal'], schs: ['sched', 'ideal'], schos: ['sched', 'ideal'], schsn: ['sched', 'ideal'], scht: ['sched', 'ideal'], workScheduleActivity: ['sched', 'ideal'], hab: ['habits', 'x'], sk: ['study', 'sk'] };
 const placesField = C.sch.f.find((field) => field.n === 'plc')!;
 const businessField = { ...C.role.f.find((field) => field.n === 'biz')!, search: true };
 const rolesField = { ...C.role.f.find((field) => field.n === 'reportsTo')!, n: 'roles', l: 'Roles / designations', many: true, none: 'No roles yet', rimg: 'photo' };

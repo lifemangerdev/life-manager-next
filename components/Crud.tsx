@@ -2498,7 +2498,7 @@ const LockTicksCtx = createContext(false);
 function SubTimer({ r, x }: { r: any; x: { t: string; c?: string } }) {
   const { S, add, setKey } = useStore();
   const { k } = useContext(ListCtx);
-  if (k !== 'sch' && k !== 'schi' && k !== 'scho' && k !== 'scha' && k !== 'schs' && k !== 'schos' && k !== 'schsn') return null;
+  if (k !== 'sch' && k !== 'schi' && k !== 'scho' && k !== 'scha' && k !== 'schs' && k !== 'schos' && k !== 'schsn' && k !== 'scht') return null;
   const task = `${String(r.title || '').trim()} › ${String(x.t || '').trim()}`, link = `${k}:${r.id}`;
   const run = S.ttRun;
   const on = scheduleTimerMatches(run, k, r, x.t);
@@ -2832,7 +2832,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
 }
 
 // lists whose rows get a picture found by name when saved without one (not people or documents)
-const AUTO_PIC = ['goal', 'word', 'bud', 'todo', 'hab', 'sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn', 'bag', 'plc', 'sw', 'ven', 'biz', 'crs', 'bk', 'mv', 'wser', 'dcm', 'mus', 'video', 'pod', 'blog', 'sav'];
+const AUTO_PIC = ['goal', 'word', 'bud', 'todo', 'hab', 'sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn', 'scht', 'bag', 'plc', 'sw', 'ven', 'biz', 'crs', 'bk', 'mv', 'wser', 'dcm', 'mus', 'video', 'pod', 'blog', 'sav'];
 
 // what one row is called, for "+ Add …" and the delete confirmation on lists that don't pass `confirmDelete`
 const NOUNS: Record<string, string> = {
@@ -2842,9 +2842,9 @@ const NOUNS: Record<string, string> = {
 };
 
 // lists that open in the List view until another view is picked
-const LIST_FIRST = ['sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn', 'todo', 'idea', 'plog', 'activityAchievementLog', 'edu'];
+const LIST_FIRST = ['sch', 'schi', 'scho', 'scha', 'schs', 'schos', 'schsn', 'scht', 'todo', 'idea', 'plog', 'activityAchievementLog', 'edu'];
 // 🦉 the night-owl ideal schedule looks and is set up as the early-morning one: its view, ℹ️ info and sort are the same
-const PREFS_OF: Record<string, string> = { scho: 'schi', scha: 'schi', schs: 'schi', schos: 'schi', schsn: 'schi' };
+const PREFS_OF: Record<string, string> = { scho: 'schi', scha: 'schi', schs: 'schi', schos: 'schi', schsn: 'schi', scht: 'schi' };
 // 📱 on a phone / in the app these open as a ¶ List rather than ▦ Gallery (e.g. ⏱️ time entries)
 const MOBILE_LIST_FIRST = ['tt', 'plog', 'activityAchievementLog', 'edu'];
 // lists that open as cards (photos / covers / posters) unless you've picked the table
@@ -3675,7 +3675,7 @@ export function Crud({
     if (asOf) return asOf.save(r, { [f.n]: v });
     const after = { ...r, [f.n]: v, edited: new Date().toISOString() };
     patch(k, r.id, after);
-    if ((k === 'sch' || k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs' || k === 'schos' || k === 'schsn') && f.n === 'sub') {
+    if ((k === 'sch' || k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs' || k === 'schos' || k === 'schsn' || k === 'scht') && f.n === 'sub') {
       const before = checkItems(r.sub);
       const completed = checkItems(v).some((x, i) => x.d && !before[i]?.d && scheduleTimerMatches(S[RUN_KEY], k, r, x.t));
       if (completed) stopTimer(S[RUN_KEY], add, setKey);
