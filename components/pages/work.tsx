@@ -29,6 +29,7 @@ export function Jobs() {
     const s = new Date(j.start), e = new Date(j.end || today());
     months += Math.max(0, (e.getFullYear() - s.getFullYear()) * 12 + e.getMonth() - s.getMonth());
   });
+  if (open) return <WorkPage fullPage bizKey={`wk:${open.id}`} title={jobLabel(open)} onClose={() => setOpen(null)} />;
   return (
     <Tabbed
       label="Job"
@@ -43,7 +44,6 @@ export function Jobs() {
         <>
           <Hint>Leave the end date empty for your current job.</Hint>
           <Crud k="wk" empty="No jobs added yet." editable confirmDelete="job" onAdded={addVendor} onEdited={(_, j) => addVendor(j)} onOpen={(j) => setOpen(j)} />
-          {open ? <WorkPage bizKey={`wk:${open.id}`} title={jobLabel(open)} onClose={() => setOpen(null)} /> : null}
         </>
       }
       more={[['Job hunting', <div key="job-hunting"><Scratchpad storageKey="jobHuntingScratchpad" /><Crud k="jh" empty="No job applications added yet." editable confirmDelete="job application" /></div>]]}
@@ -95,6 +95,7 @@ export function Business() {
   // 🛒 the same test as Relationships › Customers
   const customersOf = (b: any) => list('con').filter((c: any) => !c.arch && inBiz(c, b.id) && isBizRel(c, 'Customer'));
   const active = r.filter((b: any) => b.status === 'Active');
+  const opened = open ? r.find((b: any) => String(b.id) === String(open.id)) || open : null;
   return (
     <Tabbed
       label="Business"
@@ -106,13 +107,14 @@ export function Business() {
         </Stats>
       }
       main={
-        <>
-          <Hint>Businesses you own, run or have invested in. Leave “Closed / sold on” empty while it’s running.</Hint>
-          <Crud k="biz" empty="No businesses added yet." editable reorderable onOpen={(b) => setOpen(b)} confirmDelete="business" defaults={{ status: 'Active' }}
-            // contacts marked "Also a customer?" of this business
-            extra={[{ l: 'Customers', ic: '🛒', cell: (b) => { const cs = customersOf(b); return cs.length ? <span title={cs.map((c: any) => c.name).join(', ')}>🛒 {cs.length} · {cs.slice(0, 3).map((c: any) => c.nick || c.name).join(', ')}{cs.length > 3 ? '…' : ''}</span> : null; } }]} />
-          {open ? <WorkPage bizKey={String(open.id)} title={`🏢 ${open.name || 'Business'}`} onClose={() => setOpen(null)} /> : null}
-        </>
+        opened ? <WorkPage fullPage bizKey={String(opened.id)} title={`🏢 ${opened.name || 'Business'}`} onClose={() => setOpen(null)} /> : (
+          <>
+            <Hint>Businesses you own, run or have invested in. Leave “Closed / sold on” empty while it’s running.</Hint>
+            <Crud k="biz" empty="No businesses added yet." editable reorderable onOpen={(b) => setOpen(b)} confirmDelete="business" defaults={{ status: 'Active' }}
+              // contacts marked "Also a customer?" of this business
+              extra={[{ l: 'Customers', ic: '🛒', cell: (b) => { const cs = customersOf(b); return cs.length ? <span title={cs.map((c: any) => c.name).join(', ')}>🛒 {cs.length} · {cs.slice(0, 3).map((c: any) => c.nick || c.name).join(', ')}{cs.length > 3 ? '…' : ''}</span> : null; } }]} />
+          </>
+        )
       }
       more={[['🔐 Access', <WorkShareSettings key="access" />]]}
     />

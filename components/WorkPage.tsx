@@ -172,7 +172,7 @@ export function useWorkTabs(): [string, string][] {
   ];
 }
 
-export function WorkPage({ bizKey, title, photo, onClose }: { bizKey: string; title: string; photo?: React.ReactNode; onClose: () => void }) {
+export function WorkPage({ bizKey, title, photo, onClose, fullPage }: { bizKey: string; title: string; photo?: React.ReactNode; onClose: () => void; fullPage?: boolean }) {
   const { list } = useStore();
   const [tab, setTab] = useState<Tab>('leads');
   const conPage = useContactPage();
@@ -185,20 +185,45 @@ export function WorkPage({ bizKey, title, photo, onClose }: { bizKey: string; ti
   const isBiz = list('biz').some((x: any) => String(x.id) === String(bizKey));
   const planDone = (() => { const p = list('biz').find((x: any) => String(x.id) === String(bizKey))?.plan || {}; return PLAN_SECTIONS.filter(([k]) => String(p[k] || '').trim()).length; })();
   const tabs: [Tab, string, number][] = [['leads', '🎯 Leads', leadOrgs.length + leadPeople.length], ['cust', '🛒 Customers', custOrgs.length + custPeople.length], ['ven', '🏪 Vendors', venOrgs.length], ['team', '👥 Team', team.length], ['goods', '🛍️ Goods & Services', goodsCount], ...(isBiz ? [['plan', '📝 Business plan', planDone] as [Tab, string, number]] : [])];
+  const body = (
+    <div className={fullPage ? 'workbiz-page' : undefined}>
+      <div className="workbiz-layout">
+        <aside className="workbiz-side">
+          <div className="workbiz-side-top">
+            <button type="button" className="fclear" onClick={onClose}>← Back</button>
+            <div className="workbiz-side-title"><span className="withpic">{photo}{title}</span></div>
+            <div className="mu">{tabs.map(([, l, n]) => `${l.split(' ')[0]} ${n}`).join(' · ')}</div>
+          </div>
+          <nav className="workbiz-nav" role="tablist" aria-label="Business page" aria-orientation="vertical">
+            {tabs.map(([k, l, n]) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} className={`workbiz-nav-btn${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>
+                <span>{l}</span><b>{k === 'plan' ? `${n}/${PLAN_SECTIONS.length}` : n}</b>
+              </button>
+            ))}
+          </nav>
+        </aside>
+        <main className="workbiz-main">
+          <div className="workbiz-main-head">
+            <h3 style={{ margin: 0 }}>{tabs.find(([k]) => k === tab)?.[1]}</h3>
+          </div>
+          {tab === 'plan' ? <BizPlan bizKey={bizKey} /> : tab === 'leads' ? <LeadsView bizKey={bizKey} /> : tab === 'cust' ? <CustomersView bizKey={bizKey} /> : tab === 'ven' ? (
+            <Crud key="ven-ven" k="ven" anySide editable confirmDelete="organization" filter={(v) => mine(v) && !isLeadOrg(v) && !isCustOrg(v)} defaults={orgNew(bizKey, { lstat: 'Not a lead' })} addLabel="Add vendor" empty="No vendors yet for this one." />
+          ) : tab === 'goods' ? (
+            <GoodsServicesView bizKey={bizKey} />
+          ) : (
+            <Crud key="con-team" k="con" anySide editable confirmDelete="contact" {...conPage.props} filter={(c) => mine(c) && hasWorkRole(c, 'Team')} defaults={conNew(bizKey, 'Team')} addLabel="Add team member" empty="No team members yet." />
+          )}
+          {conPage.page}
+        </main>
+      </div>
+    </div>
+  );
+
+  if (fullPage) return body;
   return (
     <FullView title={<span className="withpic">{photo}{title}</span>} onClose={onClose}
       meta={<span className="mu">{tabs.map(([, l, n]) => `${l.split(' ')[0]} ${n}`).join(' · ')}</span>}>
-      <div className="sub" role="tablist" aria-label="Business page">
-        {tabs.map(([k, l, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l} ({k === 'plan' ? `${n}/${PLAN_SECTIONS.length}` : n})</button>)}
-      </div>
-      {tab === 'plan' ? <BizPlan bizKey={bizKey} /> : tab === 'leads' ? <LeadsView bizKey={bizKey} /> : tab === 'cust' ? <CustomersView bizKey={bizKey} /> : tab === 'ven' ? (
-        <Crud key="ven-ven" k="ven" anySide editable confirmDelete="organization" filter={(v) => mine(v) && !isLeadOrg(v) && !isCustOrg(v)} defaults={orgNew(bizKey, { lstat: 'Not a lead' })} addLabel="Add vendor" empty="No vendors yet for this one." />
-      ) : tab === 'goods' ? (
-        <GoodsServicesView bizKey={bizKey} />
-      ) : (
-        <Crud key="con-team" k="con" anySide editable confirmDelete="contact" {...conPage.props} filter={(c) => mine(c) && hasWorkRole(c, 'Team')} defaults={conNew(bizKey, 'Team')} addLabel="Add team member" empty="No team members yet." />
-      )}
-      {conPage.page}
+      {body}
     </FullView>
   );
 }
