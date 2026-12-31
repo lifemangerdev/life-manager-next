@@ -1303,7 +1303,7 @@ export const C: Record<string, Collection> = {
   mt: { f: [f('title', 'Meeting title', '🤝'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), f('who', 'Attendees', '👥', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'date', asc: true },
   // Lists › Skills: what you can do (or want to), how well, and where you learned it
   sk: { f: [
-    f('title', 'Skill name', '🛠️', 'combo', { opts: ACT_NAMES, oHint: '🧩 Activity list', from: [], ph: 'Pick from your Activity list or type a skill name' }), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }), f('stype', 'Skill type', '🏷️', 'select', { o: ['Technical', 'Soft skill', 'Language', 'Tool', 'Creative', 'Sport', 'Certification', 'Other'], filter: true }),
+    f('title', 'Skill name', '🛠️', 'combo', { opts: ACT_NAMES, oHint: '🧩 Activity list', from: [], ph: 'Pick from your Activity list or type a skill name' }), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }), f('isSubj', 'Is it subject also?', '🎓', 'checkbox', { opt: true, filter: true, mini: true }), f('stype', 'Skill type', '🏷️', 'select', { o: ['Technical', 'Soft skill', 'Language', 'Tool', 'Creative', 'Sport', 'Certification', 'Other'], filter: true }),
     f('skillGroup', 'Skill group', '🗂️', 'combo', { from: [['sk', 'skillGroup']], opt: true, filter: true, ph: 'Choose or type a group' }),
     f('status', 'Status', '🔖', 'select', { o: ['Want to learn', 'Learning', 'Have it'] }),
     f('start', 'Started on', '🚀', 'date', { blank: true }),
@@ -1325,7 +1325,7 @@ export const C: Record<string, Collection> = {
   ], sort: 'title', asc: true, unique: 'title',
     // the add / edit form in two boxes: what it is and how far along, then the rest
     sections: [
-      ['📝 Main', ['title', 'stype', 'skillGroup', 'photo', 'lvl', 'respect', 'start', 'deadline']],
+      ['📝 Main', ['title', 'isSubj', 'stype', 'skillGroup', 'photo', 'lvl', 'respect', 'start', 'deadline']],
       ['🗂️ Other', ['status', 'from', 'cert', 'people', 'notes', '__pics']],
       ['🤔 Reflection', ['goodEnough', 'subSkills', 'whyWant', 'prereq', 'whyNow', 'avoidPassive', 'doingFor', 'quitPlan', 'timePerDay']],
     ],

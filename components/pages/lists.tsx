@@ -19,7 +19,7 @@ import { ArchivedFold, Card, ChartModeToggle, ListOrAnalytics, CopyBtn, MaskCell
 import { addInList, AddressInput, AttImg, PasswordInput, SearchPick, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, RefMany, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder, takeFindInList, useDropdown } from '../Crud';
 import { WordSubjectChips } from '../WordSubjectChips';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
-import { fillSubjectPhotos, syncSubjectSkills } from '@/lib/subjectSkill';
+import { changedRows, fillSubjectPhotos, syncSkillSubjects, syncSubjectSkills } from '@/lib/subjectSkill';
 import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
@@ -608,9 +608,13 @@ export function Skills() {
   const [open, setOpen] = useState<any>(null);
   useEffect(() => {
     if (typeof add === 'function' && !list('sktpl').length) add('sktpl', { id: Date.now(), name: 'Default', html: DEFAULT_SKILL_TEMPLATE, def: true, created: new Date().toISOString() });
-    // a subject's cover photo is the source of truth: bring matching skills up to date when Skills opens
-    const skills = syncSubjectSkills(list('sk'), list('wsub'));
-    if (skills !== list('sk')) setKey('sk', skills);
+    // a subject's cover photo is the source of truth: bring matching skills up to date when Skills opens,
+    // then bring any subjects marked on a skill into step
+    const currentSkills = list('sk'), currentSubs = list('wsub');
+    const skills = syncSubjectSkills(currentSkills, currentSubs);
+    if (changedRows(currentSkills, skills)) setKey('sk', (rows: any[] | undefined) => syncSubjectSkills(rows, currentSubs));
+    const subs = syncSkillSubjects(currentSubs, skills);
+    if (changedRows(currentSubs, subs)) setKey('wsub', (rows: any[] | undefined) => syncSkillSubjects(rows, skills));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = new Map<string, string>();
   for (const skill of list('sk')) {
@@ -641,7 +645,13 @@ export function Skills() {
     const now = new Date().toISOString();
     add('word', { id: Date.now(), word: title, photo: r.photo || null, notes: r.notes || '', meaning: r.notes || '', html: r.html || '', tpl: r.tpl || '', created: now, edited: now });
   };
-  const afterSave = (r: any, b?: any) => { sync(r, b); syncToWords(r); };
+  const afterSave = (r: any, b?: any) => {
+    sync(r, b);
+    syncToWords(r);
+    const currentSubs = list('wsub');
+    const subs = syncSkillSubjects(currentSubs, list('sk'), { after: r, before: b, create: true });
+    if (changedRows(currentSubs, subs)) setKey('wsub', (rows: any[] | undefined) => syncSkillSubjects(rows, list('sk'), { after: r, before: b, create: true }));
+  };
   // ⭐ one star per sub-tab: shown next to every skill in Table, List, Gallery and By group views
   const starBtn = (r: any, inTab?: (x: any) => boolean) => {
     const on = !!r.star;
@@ -1650,18 +1660,20 @@ export function Subjects() {
     setKey('wsub', [...list('wsub'), ...missing.map((name, i) => ({ id: now + i, name, created: new Date().toISOString() }))]);
   }, [missing.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const syncSkill = (after: any, before?: any) => {
-    const next = syncSubjectSkills(list('sk'), [], { after, before, create: true });
-    if (next !== list('sk')) setKey('sk', next);
+    const current = list('sk');
+    const next = syncSubjectSkills(current, [], { after, before, create: true });
+    if (changedRows(current, next)) setKey('sk', (rows: any[] | undefined) => syncSubjectSkills(rows, [], { after, before, create: true }));
   };
   // existing subjects (e.g. the built-in Mathematics) already have a cover photo: bring their Skills into step on open
   const didSync = useRef(false);
   useEffect(() => {
     if (didSync.current) return;
     didSync.current = true;
-    const skills = syncSubjectSkills(list('sk'), list('wsub'));
-    if (skills !== list('sk')) setKey('sk', skills);
-    const subs = fillSubjectPhotos(list('wsub'), skills);
-    if (subs !== list('wsub')) setKey('wsub', subs);
+    const currentSkills = list('sk'), currentSubs = list('wsub');
+    const skills = syncSubjectSkills(currentSkills, currentSubs);
+    if (changedRows(currentSkills, skills)) setKey('sk', (rows: any[] | undefined) => syncSubjectSkills(rows, currentSubs));
+    const subs = fillSubjectPhotos(currentSubs, skills);
+    if (changedRows(currentSubs, subs)) setKey('wsub', (rows: any[] | undefined) => fillSubjectPhotos(rows, skills));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const changeWords = (name: string, to: (subj: string[]) => string[]) => {
     const edited = new Date().toISOString();
