@@ -1396,7 +1396,7 @@ export function Workout() {
   const plan = [EVERY_DAY, td, COOL_DOWN].flatMap((day) => all.filter((r: any) => r.day === day).sort(compareWorkoutOrder));
   const planApi = useRef<{ add: (defaults?: Record<string, string>) => void; edit: (r: any) => void; remove: (r: any) => void } | null>(null);
   const [ptab, setPtab] = useState<'today' | 'tomorrow' | 'week' | 'muscle' | 'manage' | 'an'>('today');
-  const [weekOverview, setWeekOverview] = useState(false);
+  const [weekOverview, setWeekOverview] = useState(true);
   const emptyDays = weekDays().filter((day) => !all.some((row: any) => row.day === day));
   useExercisesFromPlan();
   const moveExercise = (source: number, target: number) => {
@@ -1462,7 +1462,7 @@ export function Workout() {
               </ul>
             </Card>
           ) : null}
-          {ptab === 'week' ? <button type="button" className="fclear" aria-pressed={weekOverview} onClick={() => setWeekOverview(!weekOverview)}>Week at a glance</button> : null}
+          {ptab === 'week' ? <button type="button" className="fclear" aria-pressed={!weekOverview} onClick={() => setWeekOverview(!weekOverview)}>{weekOverview ? 'Full plan' : 'Week at a glance'}</button> : null}
           {ptab === 'week' && weekOverview ? <WeekPlan
             onMove={moveExercise}
             onAdd={(day, mus) => planApi.current?.add({ day, phase: day === EVERY_DAY ? 'Warm-up' : day === COOL_DOWN ? 'Stretching' : 'Workout', ...(mus ? { mus } : {}) })}

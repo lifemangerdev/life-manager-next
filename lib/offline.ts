@@ -44,10 +44,17 @@ export const isRestricted = () => restricted;
 export const setRestricted = (v: boolean) => { restricted = v; };
 /** Asks Supabase whether the project is paused (one small request); remembers the answer. */
 export async function checkRestricted(url: string, key: string) {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 6000) : null;
   try {
-    const r = await fetch(`${url}/auth/v1/health`, { headers: { apikey: key }, cache: 'no-store' });
-    restricted = r.status === 402 || (r.status >= 400 && isRestrictedError(await r.text()));
-  } catch { /* offline: not known */ }
+    const r = await fetch(`${url}/auth/v1/health`, { headers: { apikey: key }, cache: 'no-store', ...(ctrl ? { signal: ctrl.signal } : {}) });
+    restricted = r.status === 402 || (r.status >= 400 && isRestrictedError(await r.text().catch(() => '')));
+    // a paused project answers with a 5xx/timeout from its gateway: treat that as restricted too
+    if (!restricted && r.status >= 500) restricted = true;
+  } catch {
+    // network failure while the browser thinks it's online: the project is most likely paused/down
+    if (typeof navigator === 'undefined' || navigator.onLine) restricted = true;
+  } finally { if (timer) clearTimeout(timer); }
   return restricted;
 }
 /** The user last signed in on this device (kept by the app itself, so a paused project's refused login can't lose it). */

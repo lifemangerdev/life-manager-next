@@ -3461,8 +3461,8 @@ export function Crud({
       const locked = p !== '';
       if (locked) t.value = String(Math.round((q === '' ? 1 : +q) * +p * 100) / 100);
       else if (f.hide) t.value = '';
-      t.readOnly = locked;
-      t.classList.toggle('calc', locked);
+      t.readOnly = locked || f.n === 'buyPrice';
+      t.classList.toggle('calc', locked || f.n === 'buyPrice');
       t.title = locked ? `Worked out from Qty × ${pn?.includes('+') ? `the average of ${pn.split('+').map((n) => c.f.find((x) => x.n === n)?.l).join(' and ')}` : c.f.find((x) => x.n === pn)?.l}. Clear the price to type the total yourself.` : '';
     });
   };

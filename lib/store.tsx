@@ -335,6 +335,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       setLoadError('');
       setS(null);
+      // ⛔ if Supabase is paused/down, open this device's copy instead of waiting forever
+      if (await checkRestricted(sbUrl, sbKey)) {
+        if (await openOffline(id)) return;
+        setLoadError(PAUSED_MSG);
+        setAuthReady(true);
+        return;
+      }
       // 📦 sections unchanged since this device last had them come from its own copy; only the rest are downloaded
       // (the words list alone is 8 MB). Not with the 🔒 vault on: its copy here may be in another form.
       const pre = await readSnapshot(id).catch(() => null);

@@ -36,7 +36,7 @@ it('📏 Base unit price is worked out from unit conversion in the form and lock
   expect(C.bud.f.find((x) => x.mul)!.n).toBe('lim');
   expect(C.bud.f.find((x) => x.n === 'buyPrice')!.mul).toEqual(['buyQty', 'cur']);
   const sec = C.bud.sections!.flatMap(([, ns]) => ns);
-  expect(sec.indexOf('basePrice')).toBe(sec.indexOf('buyPrice') + 1);
+  expect(sec.indexOf('basePrice')).toBe(sec.indexOf('baseQty') + 1);
   expect(BUD_VAR_OWN).toContain('basePrice');
 });
 

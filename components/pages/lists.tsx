@@ -1645,12 +1645,24 @@ export function Subjects() {
     const now = Date.now();
     setKey('wsub', [...list('wsub'), ...missing.map((name, i) => ({ id: now + i, name, created: new Date().toISOString() }))]);
   }, [missing.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const syncSkill = (r: any) => {
-    const name = String(r?.name || '').trim();
-    if (!r?.isSkill || !name) return;
-    const exists = list('sk').some((s: any) => String(s.title || '').trim().toLowerCase() === name.toLowerCase());
-    if (exists) return;
-    add('sk', { id: Date.now(), title: name, status: 'Want to learn', created: new Date().toISOString() });
+  const syncSkill = (after: any, before?: any) => {
+    const name = String(after?.name || '').trim();
+    if (!name) return;
+    const wasName = String(before?.name || '').trim();
+    const isSkill = !!after?.isSkill;
+    const match = (s: any) => {
+      const t = String(s.title || '').trim().toLowerCase();
+      return t === name.toLowerCase() || (!!wasName && t === wasName.toLowerCase());
+    };
+    const existing = list('sk').find(match);
+    if (!isSkill) return;
+    const now = new Date().toISOString();
+    const details = { title: name, photo: after.photo || null, notes: after.notes || '', edited: now };
+    if (existing) {
+      setKey('sk', (rows: any[] | undefined) => (rows || []).map((s: any) => match(s) ? { ...s, ...details } : s));
+    } else {
+      add('sk', { id: Date.now(), ...details, status: 'Want to learn', created: now });
+    }
   };
   const changeWords = (name: string, to: (subj: string[]) => string[]) => {
     const edited = new Date().toISOString();
@@ -1671,7 +1683,7 @@ export function Subjects() {
         onOpen={(r) => setOpenSub(r.name)}
         extra={[{ l: 'Words', ic: '🔤', cell: (r) => <button type="button" className="fclear" onClick={() => setOpenSub(r.name)}>🔤 {(counts.get(String(r.name).toLowerCase()) || 0).toLocaleString('en-IN')}</button> }]}
         onAdded={(r) => syncSkill(r)}
-        onEdited={(before, after) => { if (before.name !== after.name) changeWords(before.name, (l) => [...new Set(l.map((s) => (s.toLowerCase() === before.name.toLowerCase() ? after.name : s)))]); syncSkill(after); }}
+        onEdited={(before, after) => { if (before.name !== after.name) changeWords(before.name, (l) => [...new Set(l.map((s) => (s.toLowerCase() === before.name.toLowerCase() ? after.name : s)))]); syncSkill(after, before); }}
         onDeleted={(r) => changeWords(r.name, (l) => l.filter((s) => s.toLowerCase() !== String(r.name).toLowerCase()))}
       />
       {openSub && !openWord ? (
