@@ -5005,8 +5005,6 @@ export function YearReflection({ year }: { year: number }) {
       <Card title="👥 Relationship reflection">
         <Stats>
           <Stat l="👋 People met (first time)" v={met.length} />
-          <Stat l="🤝 People logged" v={peopleLog.length} />
-          <Stat l="🗓️ Meetings" v={meetings.length} />
         </Stats>
         <Pie title="🗓️ People met (first time) by month" data={metByMonth} mode="bar" />
         {met.length ? <div className="year-reflection-list"><h4>👋 People met (first time)</h4><div className="tags">{met.map((c: any) => <span key={c.id} className="tag">{c.name}</span>)}</div></div> : null}
@@ -5024,8 +5022,6 @@ export function YearReflection({ year }: { year: number }) {
 
       <Card title="🏋️ Physical fitness reflection">
         <Stats>
-          <Stat l="🏋️ Workouts" v={sumOf(hday, 'exN')} />
-          <Stat l="🏃 Exercise" v={fmtMins(sumOf(hday, 'exMin'))} />
           <Stat l="🛣️ Distance" v={`${Math.round(sumOf(hday, 'dist') * 10) / 10} km`} />
           <Stat l="👟 Average steps" v={stp.length ? Math.round(sumOf(stp, 'steps') / stp.length).toLocaleString('en-IN') : '—'} />
           <Stat l="⚖️ Weight" v={firstW || lastW ? `${firstW || '—'} → ${lastW || '—'} kg` : '—'} s={wt.length ? `${wt.length} weigh-in${wt.length === 1 ? '' : 's'}` : undefined} />
