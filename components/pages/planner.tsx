@@ -4875,6 +4875,7 @@ function YearNotesBody({ year, done }: { year: number; done?: () => void }) {
   const templates = list('yeartpl');
   const [pickTpl, setPickTpl] = useState(() => String((templates.find((t: any) => String(t.id) === String(existing?.tpl)) || templates.find((t: any) => t.def) || templates[0])?.id ?? ''));
   const [theme, setTheme] = useState(existing?.theme || '');
+  const [editing, setEditing] = useState(false);
   const ed = useRef<HTMLDivElement | null>(null);
   const fromTemplate = (id: string) => {
     const t = templates.find((x: any) => String(x.id) === String(id));
@@ -4896,25 +4897,29 @@ function YearNotesBody({ year, done }: { year: number; done?: () => void }) {
     ed.current = el;
     if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml(existing?.html || fromTemplate(pickTpl)); opened.current = el.innerHTML; }
   };
+  const canEdit = editing && !readOnly;
   return (
     <>
-      <div className="tb">
-        {TOOLBAR.map(([cmd, label, title, arg]) => (
-          <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); runTool(cmd, arg); }}>{label}</button>
-        ))}
-      </div>
-      <div className="ed rt" ref={edRef} contentEditable={!readOnly} suppressContentEditableWarning data-ph={`Write notes about ${year}…`} onInput={changed}
+      {canEdit ? (
+        <div className="tb">
+          {TOOLBAR.map(([cmd, label, title, arg]) => (
+            <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); runTool(cmd, arg); }}>{label}</button>
+          ))}
+        </div>
+      ) : null}
+      <div className="ed rt" ref={edRef} contentEditable={canEdit} suppressContentEditableWarning data-ph={`Write notes about ${year}…`} onInput={changed}
         onKeyDown={(e) => { if (ed.current) stampOnAt(e, ed.current); }} />
       <div className="modal-act">
-        {templates.length > 1 ? (
+        {!readOnly ? <button type="button" className="fclear" onClick={() => { if (editing) { saver.flush(); } setEditing((v) => !v); }}>{editing ? '👁️ View' : '✏️ Edit'}</button> : null}
+        {canEdit && templates.length > 1 ? (
           <select aria-label="Year notes template" value={pickTpl} onChange={(e) => setPickTpl(e.target.value)} title="The template ↺ Start from template uses" style={{ width: 'auto' }}>
             {templates.map((t: any) => <option key={t.id} value={String(t.id)}>{t.def ? '⭐ ' : ''}{t.name}</option>)}
           </select>
         ) : null}
-        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = fromTemplate(pickTpl); changed(); } }}>↺ Start from template</button>
+        {canEdit ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = fromTemplate(pickTpl); changed(); } }}>↺ Start from template</button> : null}
         {wrote ? <span className="mu" role="status" style={{ fontSize: 13, alignSelf: 'center' }}>{saving ? 'Saving…' : '✓ Saved'}</span> : null}
-        {wrote ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Go back to how it was when you opened it" onClick={() => { if (ed.current) { ed.current.innerHTML = opened.current; changed(); } }}>↩ Undo changes</button> : null}
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>🎨 Theme<input type="text" value={theme} onChange={(e) => setTheme(e.target.value)} placeholder="e.g. Consistency" style={{ width: 180 }} onBlur={() => { const clean = ed.current ? cleanHtml(ed.current.innerHTML) : ''; saveTo.current(clean); }} /></label>
+        {canEdit && wrote ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Go back to how it was when you opened it" onClick={() => { if (ed.current) { ed.current.innerHTML = opened.current; changed(); } }}>↩ Undo changes</button> : null}
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>🎨 Theme<input type="text" value={theme} disabled={!canEdit} onChange={(e) => setTheme(e.target.value)} placeholder="e.g. Consistency" style={{ width: 180 }} onBlur={() => { const clean = ed.current ? cleanHtml(ed.current.innerHTML) : ''; saveTo.current(clean); }} /></label>
         {done ? <button type="button" className="btn" onClick={() => { saver.flush(); done(); }}>Done</button> : null}
       </div>
     </>
@@ -5129,6 +5134,7 @@ function MonthNotesBody({ year, month, done }: { year: number; month: number; do
   const templates = list('monthtpl');
   const [pickTpl, setPickTpl] = useState(() => String((templates.find((t: any) => String(t.id) === String(existing?.tpl)) || templates.find((t: any) => t.def) || templates[0])?.id ?? ''));
   const [theme, setTheme] = useState(existing?.theme || '');
+  const [editing, setEditing] = useState(false);
   const ed = useRef<HTMLDivElement | null>(null);
   const fromTemplate = (id: string) => {
     const t = templates.find((x: any) => String(x.id) === String(id));
@@ -5150,25 +5156,29 @@ function MonthNotesBody({ year, month, done }: { year: number; month: number; do
     ed.current = el;
     if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml(existing?.html || fromTemplate(pickTpl)); opened.current = el.innerHTML; }
   };
+  const canEdit = editing && !readOnly;
   return (
     <>
-      <div className="tb">
-        {TOOLBAR.map(([cmd, label, title, arg]) => (
-          <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); runTool(cmd, arg); }}>{label}</button>
-        ))}
-      </div>
-      <div className="ed rt" ref={edRef} contentEditable={!readOnly} suppressContentEditableWarning data-ph={`Write notes about ${MONTH_NAMES[month]} ${year}…`} onInput={changed}
+      {canEdit ? (
+        <div className="tb">
+          {TOOLBAR.map(([cmd, label, title, arg]) => (
+            <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); runTool(cmd, arg); }}>{label}</button>
+          ))}
+        </div>
+      ) : null}
+      <div className="ed rt" ref={edRef} contentEditable={canEdit} suppressContentEditableWarning data-ph={`Write notes about ${MONTH_NAMES[month]} ${year}…`} onInput={changed}
         onKeyDown={(e) => { if (ed.current) stampOnAt(e, ed.current); }} />
       <div className="modal-act">
-        {templates.length > 1 ? (
+        {!readOnly ? <button type="button" className="fclear" onClick={() => { if (editing) { saver.flush(); } setEditing((v) => !v); }}>{editing ? '👁️ View' : '✏️ Edit'}</button> : null}
+        {canEdit && templates.length > 1 ? (
           <select aria-label="Month notes template" value={pickTpl} onChange={(e) => setPickTpl(e.target.value)} title="The template ↺ Start from template uses" style={{ width: 'auto' }}>
             {templates.map((t: any) => <option key={t.id} value={String(t.id)}>{t.def ? '⭐ ' : ''}{t.name}</option>)}
           </select>
         ) : null}
-        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = fromTemplate(pickTpl); changed(); } }}>↺ Start from template</button>
+        {canEdit ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = fromTemplate(pickTpl); changed(); } }}>↺ Start from template</button> : null}
         {wrote ? <span className="mu" role="status" style={{ fontSize: 13, alignSelf: 'center' }}>{saving ? 'Saving…' : '✓ Saved'}</span> : null}
-        {wrote ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Go back to how it was when you opened it" onClick={() => { if (ed.current) { ed.current.innerHTML = opened.current; changed(); } }}>↩ Undo changes</button> : null}
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>Theme<input type="text" value={theme} onChange={(e) => setTheme(e.target.value)} placeholder="e.g. Consistency" style={{ width: 180 }} onBlur={() => { const clean = ed.current ? cleanHtml(ed.current.innerHTML) : ''; saveTo.current(clean); }} /></label>
+        {canEdit && wrote ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Go back to how it was when you opened it" onClick={() => { if (ed.current) { ed.current.innerHTML = opened.current; changed(); } }}>↩ Undo changes</button> : null}
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>Theme<input type="text" value={theme} disabled={!canEdit} onChange={(e) => setTheme(e.target.value)} placeholder="e.g. Consistency" style={{ width: 180 }} onBlur={() => { const clean = ed.current ? cleanHtml(ed.current.innerHTML) : ''; saveTo.current(clean); }} /></label>
         {done ? <button type="button" className="btn" onClick={() => { saver.flush(); done(); }}>Done</button> : null}
       </div>
     </>
