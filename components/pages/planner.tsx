@@ -2086,6 +2086,10 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
 export const activeSched = (prof?: any): 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'schsn' | 'scht' => (prof?.schedOn === 'owl' ? 'scho' : prof?.schedOn === 'assist' ? 'scha' : prof?.schedOn === 'self' ? 'schs' : prof?.schedOn === 'owlself' ? 'schos' : prof?.schedOn === 'shiftself' ? 'schsn' : prof?.schedOn === 'temp' ? 'scht' : 'schi');
 /** The ideal schedules include early morning, night owl, assisted, and self-dependent day plans, plus a temporary one. */
 export const IDEAL_NAME: Record<'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'schsn' | 'scht', string> = { schi: '✨ Ideal schedule (early morning)', scho: '🦉 Ideal schedule (night owl)', scha: '✨ Ideal schedule (early morning) (assisted)', schs: '✨ Ideal schedule (early morning) (self-dependent)', schos: '🦉 Ideal schedule (night owl) (self-dependent)', schsn: '🌙 Ideal schedule (night shift) (self-dependent)', scht: '⏱️ Temporary schedule' };
+// The two base ideal schedules stay in stored data (Today/Tomorrow, comparisons and other variants use them),
+// but their tabs and selectors are hidden.
+export const HIDDEN_SCHED_TABS = new Set(['ideal', 'owl']);
+const HIDDEN_SCHED_ON = new Set(['early', 'owl']);
 const IDEAL_SHORT: Record<'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'schsn' | 'scht', string> = { schi: 'early morning', scho: 'night owl', scha: 'early morning, assisted', schs: 'early morning, self-dependent', schos: 'night owl, self-dependent', schsn: 'night shift, self-dependent', scht: 'temporary' };
 /**
  * 🔔 Which reminders are on (Settings › Reminders): each of the two schedules, habits, and to-dos & goals. Until a schedule's
@@ -2421,8 +2425,6 @@ function SchedOverview({ mine = () => true, open }: { mine?: (r: any) => boolean
       <hr />
       <div className="hg">
         <HomeCard bare={noInfo} onOpen={() => open('both')} icon="✨" title="Ideal schedule (all)" rows={[['Activities (once each)', allNames.size], ['Ideal days', 7]]} />
-        {idealCard('ideal', 'schi', '🌅')}
-        {idealCard('owl', 'scho', '🦉')}
       </div>
       <hr />
       <section aria-labelledby="schedule-assisted">
@@ -2445,7 +2447,7 @@ function SchedOverview({ mine = () => true, open }: { mine?: (r: any) => boolean
       </section>
       <hr />
       <div className="hg">
-        <HomeCard bare={noInfo} onOpen={() => open('set')} icon="⚙️" title="Settings" rows={[['Schedule that’s on', IDEAL_NAME[on].replace(/^\S+\s/, '')]]} />
+        <HomeCard bare={noInfo} onOpen={() => open('set')} icon="⚙️" title="Settings" rows={[['Schedule that’s on', HIDDEN_SCHED_ON.has(S.prof?.schedOn ?? 'early') ? '—' : IDEAL_NAME[on].replace(/^\S+\s/, '')]]} />
       </div>
     </div>
     </>
@@ -3914,7 +3916,8 @@ export function ScheduleSettings() {
     <>
       <Card title="⚙️ Which schedule is on?">
         <p className="mu" style={{ margin: '0 0 8px', fontSize: 13 }}>📅 Today’s and 🌅 Tomorrow’s schedule, its reminders and Now / Up next follow the one that’s on.</p>
-        {([['early', '🌅 Early bird', 'Ideal schedule (early morning)'], ['owl', '🦉 Night owl', 'Ideal schedule (night owl)'], ['assist', '🤝 Assisted', 'Ideal schedule (early morning) (assisted)'], ['self', '💪 Self-dependent', 'Ideal schedule (early morning) (self-dependent)'], ['owlself', '🦉 Night owl, self-dependent', 'Ideal schedule (night owl) (self-dependent)'], ['shiftself', '🌙 Night shift, self-dependent', 'Ideal schedule (night shift) (self-dependent)'], ['temp', '⏱️ Temporary', 'Temporary schedule']] as const).map(([v, l, d]) => (
+        {HIDDEN_SCHED_ON.has(S.prof?.schedOn ?? 'early') ? <p className="mu" style={{ margin: '0 0 8px', fontSize: 13 }}>Your saved schedule is still in use; pick one below to change it.</p> : null}
+        {([['early', '🌅 Early bird', 'Ideal schedule (early morning)'], ['owl', '🦉 Night owl', 'Ideal schedule (night owl)'], ['assist', '🤝 Assisted', 'Ideal schedule (early morning) (assisted)'], ['self', '💪 Self-dependent', 'Ideal schedule (early morning) (self-dependent)'], ['owlself', '🦉 Night owl, self-dependent', 'Ideal schedule (night owl) (self-dependent)'], ['shiftself', '🌙 Night shift, self-dependent', 'Ideal schedule (night shift) (self-dependent)'], ['temp', '⏱️ Temporary', 'Temporary schedule']] as const).filter(([v]) => !HIDDEN_SCHED_ON.has(v)).map(([v, l, d]) => (
           <label key={v} className="mini-tick" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0' }}>
             <input type="radio" name="sched-on" value={v} checked={on === v} onChange={() => pick(v)} /> <b>{l}</b> <small className="mu">· {d}</small>
           </label>
@@ -4220,7 +4223,8 @@ function ScheduleIdealContent() {
   const which: 'ov' | 'both' | 'ideal' | 'owl' | 'assist' | 'self' | 'owlself' | 'shiftself' | 'temp' | 'today' | 'tomorrow' | 'set' = workMode ? workTab : personalTab;
   // the tab picked here (it opens on 📅 Today's: see below)
   useEffect(() => {
-    try { const w = localStorage.getItem('lifemgr-sched-day'); if (w === 'ov' || w === 'both' || w === 'ideal' || w === 'owl' || w === 'assist' || w === 'self' || w === 'owlself' || w === 'shiftself' || w === 'temp' || w === 'today' || w === 'tomorrow' || w === 'set') setWhichState(w); } catch {}
+    try { const w = localStorage.getItem('lifemgr-sched-day'); if (HIDDEN_SCHED_TABS.has(w || '')) setWhichState('today');
+      else if (w === 'ov' || w === 'both' || w === 'assist' || w === 'self' || w === 'owlself' || w === 'shiftself' || w === 'temp' || w === 'today' || w === 'tomorrow' || w === 'set') setWhichState(w); } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const setWhich = (w: 'ov' | 'both' | 'ideal' | 'owl' | 'assist' | 'self' | 'owlself' | 'shiftself' | 'temp' | 'today' | 'tomorrow' | 'set') => {
     if (workMode) {
@@ -4263,7 +4267,7 @@ function ScheduleIdealContent() {
   const bizs = list('biz').filter((b: any) => !b.status || b.status === 'Active');
   const dayTabs = (
     <div className="sub sched-which" role="tablist" aria-label="Which schedule">
-      {([['ov', '🗺️ Overview'], ['both', '✨ Ideal schedule (all)'], ['ideal', '✨ Ideal schedule (early morning)'], ['owl', '🦉 Ideal schedule (night owl)'], ['assist', '✨ Ideal schedule (early morning) (assisted)'], ['self', '✨ Ideal schedule (early morning) (self-dependent)'], ['owlself', '🦉 Ideal schedule (night owl) (self-dependent)'], ['shiftself', '🌙 Ideal schedule (night shift) (self-dependent)'], ['temp', '⏱️ Temporary schedule'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule'], ['set', '⚙️ Settings']] as const).filter(([w]) => !workMode || w === 'both' || w === 'today' || w === 'tomorrow' || w === 'set').map(([w, l]) => (
+      {([['ov', '🗺️ Overview'], ['both', '✨ Ideal schedule (all)'], ['ideal', '✨ Ideal schedule (early morning)'], ['owl', '🦉 Ideal schedule (night owl)'], ['assist', '✨ Ideal schedule (early morning) (assisted)'], ['self', '✨ Ideal schedule (early morning) (self-dependent)'], ['owlself', '🦉 Ideal schedule (night owl) (self-dependent)'], ['shiftself', '🌙 Ideal schedule (night shift) (self-dependent)'], ['temp', '⏱️ Temporary schedule'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule'], ['set', '⚙️ Settings']] as const).filter(([w]) => !HIDDEN_SCHED_TABS.has(w) && (!workMode || w === 'both' || w === 'today' || w === 'tomorrow' || w === 'set')).map(([w, l]) => (
         <button key={w} type="button" role="tab" aria-selected={which === w} className={which === w ? 'on' : ''} onClick={() => setWhich(w)} title={w === 'set' ? 'Which schedule is on' : w === 'both' ? 'Every activity with its early-morning and night-owl times, side by side' : w === 'ideal' ? 'Every activity, at its ideal time (an early-morning day)' : w === 'owl' ? 'Your ideal day as a night owl: its own activities and times' : w === 'assist' ? 'Your ideal early-morning day when someone helps you (a helper, cook, driver, assistant): its own activities and times' : w === 'self' ? 'Your ideal early-morning day when you do everything yourself (no help): its own activities and times' : w === 'owlself' ? 'Your ideal night-owl day when you do everything yourself (no help): its own activities and times' : w === 'shiftself' ? 'Your ideal night-shift day when you do everything yourself (no help): its own activities and times' : w === 'temp' ? 'A temporary plan with its own activities and times, selectable in ⚙️ Settings for Today’s and Tomorrow’s schedule' : fmtDate(w === 'today' ? today() : tomorrow)}>{workMode && w === 'both' ? 'All' : l}</button>
       ))}
     </div>
@@ -4300,7 +4304,7 @@ function ScheduleIdealContent() {
         <>
           {dayTabs}
           {modeTog}
-          <Hint>{`The same activities as your ideal schedule (${IDEAL_SHORT[tk]}), for ${label} (${fmtDate(date)}). Change a start time, end time or duration here, or ✕ remove an activity, and only ${label} changes; your ideal schedule and Activity list stay as they are. Add activities in ${IDEAL_NAME[tk]}.`}</Hint>
+          <Hint>{`The same activities as your ideal schedule${tk === 'schi' || tk === 'scho' ? '' : ` (${IDEAL_SHORT[tk]})`}, for ${label} (${fmtDate(date)}). Change a start time, end time or duration here, or ✕ remove an activity, and only ${label} changes; your ideal schedule and Activity list stay as they are. Add activities in ${tk === 'schi' || tk === 'scho' ? '✨ Ideal schedule (all)' : IDEAL_NAME[tk]}.`}</Hint>
           <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             <FoldAllSubs rows={onIt} />
             {removed.length ? <span className="day-removed">🗑️ Removed from {label}: {removed.map((r: any) => <button key={r.id} type="button" className="fclear" title={`Put “${r.title}” back in ${label}’s schedule`} onClick={() => skip([r], false)}>↺ {r.title}</button>)}</span> : null}
@@ -4398,7 +4402,7 @@ function ScheduleIdealContent() {
     return (
       <>
         {dayTabs}
-        <Hint>Your schedule as you’d like it on an early-morning day, every activity at its ideal time. Today’s and Tomorrow’s schedule start from it, and you can change a day’s times there without changing this. Keep late hours some days? Plan that day in 🦉 Ideal schedule (night owl). 🔗 An activity in several ideal schedules is the same activity: edit its name, photo, category, notes or sub-activities in one and the others follow (each keeps its own times).</Hint>
+        <Hint>Your schedule as you’d like it on an early-morning day, every activity at its ideal time. Today’s and Tomorrow’s schedule start from it, and you can change a day’s times there without changing this. Early-morning and night-owl times are shown side by side below. 🔗 An activity in several ideal schedules is the same activity: edit its name, photo, category, notes or sub-activities in one and the others follow (each keeps its own times).</Hint>
         <div className="lbar" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
           <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <div className="vtog" role="group" aria-label="Schedule view">
@@ -4477,7 +4481,7 @@ function ScheduleIdealContent() {
     return (
       <>
         {dayTabs}
-        <Hint>{T ? 'Your temporary plan: its own activities and times, kept apart from your other schedules. Copy activities from early morning or add your own, and pick it in ⚙️ Settings for Today’s and Tomorrow’s schedule.' : Shift ? 'Your separate ideal schedule for night shifts when you do everything yourself (no helper, cook, driver or assistant). It has its own activities and times, starts from your night-owl schedule when you copy it, and can be selected in ⚙️ Settings for Today’s and Tomorrow’s schedule.' : N ? 'Your ideal day as a night owl when you do everything yourself (no helper, cook, driver or assistant): the activities and times for when you sleep late, wake late and do it all on your own. It’s a plan of its own, kept apart from 🦉 Ideal schedule (night owl); pick it in ⚙️ Settings for Today’s and Tomorrow’s schedule to follow it.' : A ? `Your ideal early-morning day ${S_ ? 'when you do everything yourself (no helper, cook, driver or assistant)' : 'when someone helps you (a helper, cook, driver or assistant does some of the work)'}: the activities and times for that day. It’s a plan of its own, kept apart from ✨ Ideal schedule (early morning); pick it in ⚙️ Settings for Today’s and Tomorrow’s schedule to follow it.` : 'Your ideal day as a night owl: the activities and times for when you sleep late and wake late. It’s a plan of its own, kept apart from ✨ Ideal schedule (early morning), which Today’s and Tomorrow’s schedule follow.'}</Hint>
+        <Hint>{T ? 'Your temporary plan: its own activities and times, kept apart from your other schedules. Copy activities from early morning or add your own, and pick it in ⚙️ Settings for Today’s and Tomorrow’s schedule.' : Shift ? 'Your separate ideal schedule for night shifts when you do everything yourself (no helper, cook, driver or assistant). It has its own activities and times, starts from your night-owl schedule when you copy it, and can be selected in ⚙️ Settings for Today’s and Tomorrow’s schedule.' : N ? 'Your ideal day as a night owl when you do everything yourself (no helper, cook, driver or assistant): the activities and times for when you sleep late, wake late and do it all on your own. It’s a plan of its own, kept apart from your other schedules; pick it in ⚙️ Settings for Today’s and Tomorrow’s schedule to follow it.' : A ? `Your ideal early-morning day ${S_ ? 'when you do everything yourself (no helper, cook, driver or assistant)' : 'when someone helps you (a helper, cook, driver or assistant does some of the work)'}: the activities and times for that day. It’s a plan of its own, kept apart from your other schedules; pick it in ⚙️ Settings for Today’s and Tomorrow’s schedule to follow it.` : 'Your ideal day as a night owl: the activities and times for when you sleep late and wake late. It’s a plan of its own, kept apart from your other schedules; pick one in ⚙️ Settings for Today’s and Tomorrow’s schedule to follow it.'}</Hint>
         <div className="lbar" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
           <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <div className="vtog" role="group" aria-label="Schedule view">
@@ -4571,7 +4575,8 @@ function ScheduleIdealContent() {
         if (which === 'both' || which === 'ov') return <IdealsCompare />;
         if (which === 'today' || which === 'tomorrow') return <><SchedAnalytics k={tk} date={date} label={which === 'today' ? 'today’s schedule' : 'tomorrow’s schedule'} />{which === 'today' ? <ScheduleCompletion k={tk} /> : null}</>;
         const k = which === 'owl' ? 'scho' : which === 'assist' ? 'scha' : which === 'self' ? 'schs' : which === 'owlself' ? 'schos' : which === 'shiftself' ? 'schsn' : which === 'temp' ? 'scht' : which === 'set' ? tk : 'schi';
-        return <>{which === 'set' ? <p className="mu" style={{ margin: '0 0 8px' }}>The schedule that’s on: {IDEAL_NAME[k]}</p> : null}<SchedAnalytics k={k} label={IDEAL_NAME[k]} /><ScheduleCompletion k={k} /></>;
+        const hidden = k === 'schi' || k === 'scho';
+        return <>{which === 'set' ? <p className="mu" style={{ margin: '0 0 8px' }}>The schedule that’s on: {hidden ? 'your saved schedule' : IDEAL_NAME[k]}</p> : null}<SchedAnalytics k={k} label={hidden ? 'Your saved schedule' : IDEAL_NAME[k]} /><ScheduleCompletion k={k} /></>;
       })()}</>}
     />
   );

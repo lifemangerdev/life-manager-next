@@ -8,18 +8,19 @@ import { today } from '@/lib/util';
 Element.prototype.scrollIntoView ||= () => {};
 const row = { id: 1, title: 'Morning routine', from: '10:00', to: '11:30', rec: 'Daily' };
 const night = { id: 2, title: 'Night shift', from: '22:00', to: '02:00', rec: 'Daily' };
-const data: Record<string, any[]> = { schi: [row, night] };
+const data: Record<string, any[]> = { schi: [row, night], scha: [row, night] };
 const patch = vi.fn();
 vi.mock('@/lib/store', async original => ({
   ...(await original<any>()),
   useStore: () => ({ S: { prof: {} }, list: (k: string) => data[k] || [], patch, add() {}, setKey() {} }),
 }));
 
-it.each(['today', 'ideal'])('resizes Schedule blocks in the %s Day view', async (tab) => {
+it.each(['today', 'assist'])('resizes Schedule blocks in the %s Day view', async (tab) => {
   window.matchMedia = vi.fn(() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as any;
   localStorage.clear();
   localStorage.setItem('lifemgr-sched-day', tab);
   localStorage.setItem('lifemgr-schi-mode', 'day');
+  const k = tab === 'today' ? 'schi' : 'scha';
   const { ScheduleIdeal } = await import('@/components/pages/planner');
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
@@ -49,19 +50,19 @@ it.each(['today', 'ideal'])('resizes Schedule blocks in the %s Day view', async 
     const expected = (from: string, to: string) => tab === 'today'
       ? { times: { [today()]: { from, to } } }
       : expect.objectContaining({ from, to });
-    expect(patch).toHaveBeenLastCalledWith('schi', row.id, expected('10:30', '11:30'));
+    expect(patch).toHaveBeenLastCalledWith(k, row.id, expected('10:30', '11:30'));
     expect(host.querySelector('.fullv')).toBeNull();
     const changes = patch.mock.lastCall![2];
-    data.schi[0] = { ...row, ...changes };
+    data[k][0] = { ...row, ...changes };
     await act(async () => root.render(h(ScheduleIdeal)));
     expect(card.querySelector('.dayv-sentence')?.textContent).toContain('for 60 min (1 hr)');
     expect(host.querySelector('.cn')?.textContent).toContain('2 timed · 300 min');
     expect(card.querySelector('.dayv-resize-duration')).toBeNull();
-    data.schi[0] = row;
+    data[k][0] = row;
     await act(async () => root.render(h(ScheduleIdeal)));
 
     await act(async () => end.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
-    expect(patch).toHaveBeenLastCalledWith('schi', row.id, expected('10:00', '11:35'));
+    expect(patch).toHaveBeenLastCalledWith(k, row.id, expected('10:00', '11:35'));
 
     await act(async () => { pointer('pointerdown', 100); pointer('pointermove', 130); pointer('pointercancel', 130); });
     expect(parseFloat(card.style.top)).toBeCloseTo(originalTop);
@@ -71,7 +72,7 @@ it.each(['today', 'ideal'])('resizes Schedule blocks in the %s Day view', async 
     const overnightEnd = handle('end', night.title);
     expect(overnightStart.closest('.dayv-card')).not.toBe(overnightEnd.closest('.dayv-card'));
     await act(async () => overnightEnd.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })));
-    expect(patch).toHaveBeenLastCalledWith('schi', night.id, expected('22:00', '01:55'));
+    expect(patch).toHaveBeenLastCalledWith(k, night.id, expected('22:00', '01:55'));
 
     patch.mockClear();
     card.setPointerCapture = vi.fn();
@@ -90,18 +91,18 @@ it.each(['today', 'ideal'])('resizes Schedule blocks in the %s Day view', async 
       drag('pointerup', 100 + hour / 2);
       card.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     });
-    expect(patch).toHaveBeenCalledExactlyOnceWith('schi', row.id, expected('10:30', '12:00'));
+    expect(patch).toHaveBeenCalledExactlyOnceWith(k, row.id, expected('10:30', '12:00'));
     expect(host.querySelector('.fullv')).toBeNull();
 
     const move = card.querySelector<HTMLButtonElement>('.dayv-move')!;
     await act(async () => move.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })));
-    expect(patch).toHaveBeenLastCalledWith('schi', row.id, expected('09:55', '11:25'));
+    expect(patch).toHaveBeenLastCalledWith(k, row.id, expected('09:55', '11:25'));
     await act(async () => card.click());
     expect(host.querySelector('.fullv')).toBeTruthy();
   } finally {
     await act(async () => root.unmount());
     host.remove();
-    data.schi[0] = row;
+    data[k][0] = row;
     localStorage.clear();
   }
 });

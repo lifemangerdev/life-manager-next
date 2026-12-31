@@ -54,8 +54,9 @@ it("📅 Today's schedule: the ideal activities with today's own times, and a st
   const tomorrowStart = el2.querySelector('input[aria-label="Gym: start"]');
   expect(tomorrowStart).not.toBeNull();
   expect(tomorrowStart?.closest('.daytime-today')).toBeNull();
-  // the ideal tab still lists the ideal time
-  await act(async () => { (([...el.querySelectorAll('button')].find((b) => b.textContent === '✨ Ideal schedule (early morning)')) as HTMLButtonElement).click(); });
+  // the ideal time is still listed in ✨ Ideal schedule (all)
+  await act(async () => { (([...el.querySelectorAll('button')].find((b) => b.textContent === '✨ Ideal schedule (all)')) as HTMLButtonElement).click(); });
+  expect(el.querySelector<HTMLInputElement>('input[aria-label="Gym: early-morning start"]')?.value).toBe('06:00');
   expect(el.querySelector('input[aria-label="Gym: start"]')).toBeNull();
 });
 

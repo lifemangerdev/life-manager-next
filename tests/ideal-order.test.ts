@@ -13,12 +13,12 @@ const rows = [
   { id: 3, title: 'Read', from: '00:30', to: '01:00', rec: 'Daily' },
   { id: 4, title: 'Gym', from: '05:00', to: '06:00', rec: 'Daily' },
 ];
-const store: any = { S: { prof: {} }, list: (k: string) => (k === 'schi' ? rows : []), add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+const store: any = { S: { prof: {} }, list: (k: string) => (k === 'scha' ? rows : []), add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 it('✨ Ideal schedule lists Wake up (4 AM) first and the rest in time order, whatever today’s times are', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-  localStorage.setItem('lifemgr-sched-day', 'ideal'); localStorage.setItem('lifemgr-view-schi', 'table'); localStorage.setItem('lifemgr-schi-mode', 'list');
+  localStorage.setItem('lifemgr-sched-day', 'assist'); localStorage.setItem('lifemgr-view-schi', 'table'); localStorage.setItem('lifemgr-schi-mode', 'list');
   const { ScheduleIdeal } = await import('@/components/pages/planner');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });

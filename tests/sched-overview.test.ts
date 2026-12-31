@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const data: Record<string, any[]> = {
-  schi: [{ id: 1, title: 'Wake up', from: '05:00', to: '06:00', rec: 'Daily', cat: 'Health' }, { id: 4, title: 'Office', from: '09:00', to: '17:00', rec: 'Daily', cat: 'Work' }, { id: 6, title: 'Emails', from: '17:00', to: '17:30', rec: 'Daily', cat: 'Work' }],
+  scha: [{ id: 1, title: 'Wake up', from: '05:00', to: '06:00', rec: 'Daily', cat: 'Health' }, { id: 4, title: 'Office', from: '09:00', to: '17:00', rec: 'Daily', cat: 'Work' }, { id: 6, title: 'Emails', from: '17:00', to: '17:30', rec: 'Daily', cat: 'Work' }],
   scho: [{ id: 2, title: 'Late breakfast', from: '10:30', to: '11:00', rec: 'Daily', cat: 'Health' }],
 };
 const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey(k: string, v: any) { store.S[k] = v; }, replaceAll() {}, vault: 'off' };
@@ -27,7 +27,7 @@ it('🗺️ Schedule › Overview: a card per schedule tab, each opening its tab
   })).toEqual([
     ['📅 Today’s schedule', '🌅 Tomorrow’s schedule'],
     'Divider',
-    ['✨ Ideal schedule (all)', '🌅 Ideal schedule (early morning)', '🦉 Ideal schedule (night owl)'],
+    ['✨ Ideal schedule (all)'],
     'Divider',
     ['Assisted', '🤝 Ideal schedule (early morning) (assisted)'],
     'Divider',
@@ -37,15 +37,18 @@ it('🗺️ Schedule › Overview: a card per schedule tab, each opening its tab
     'Divider',
     ['⚙️ Settings'],
   ]);
-  const early = [...el.querySelectorAll('.hg .hc')].find((c) => /Ideal schedule \(early morning\)$/.test(c.querySelector('h3')?.textContent || '')) as HTMLElement;
-  expect(early.textContent).toContain('9.5 h');
-  await act(async () => { early.click(); });
-  expect(el.querySelector('.sched-which button[aria-selected=true]')?.textContent).toBe('✨ Ideal schedule (early morning)');
+  const tabLabels = [...el.querySelectorAll('.sched-which button')].map((b) => b.textContent);
+  expect(tabLabels).not.toContain('✨ Ideal schedule (early morning)');
+  expect(tabLabels).not.toContain('🦉 Ideal schedule (night owl)');
+  const all = [...el.querySelectorAll('.hg .hc')].find((c) => /Ideal schedule \(all\)$/.test(c.querySelector('h3')?.textContent || '')) as HTMLElement;
+  expect(all.textContent).toContain('4');
+  await act(async () => { all.click(); });
+  expect(el.querySelector('.sched-which button[aria-selected=true]')?.textContent).toBe('✨ Ideal schedule (all)');
 });
 
 it('👆 Schedule analytics: a slice clicked lists its activities', async () => {
   history.replaceState(null, '', '/'); document.body.innerHTML = '';
-  localStorage.setItem('lifemgr-sched-day', 'ideal'); localStorage.setItem('lifemgr-schi-mode', 'an');
+  localStorage.setItem('lifemgr-sched-day', 'assist'); localStorage.setItem('lifemgr-schi-mode', 'an');
   const { ScheduleIdeal } = await import('@/components/pages/planner');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });
@@ -74,6 +77,6 @@ it('ℹ️ Schedule › Overview has Info on / off: off shows just each card’s
   await act(async () => { tog().click(); });
   expect(tog().textContent).toBe('ℹ️ Info off');
   expect(el.querySelectorAll('.hg .hc .row').length).toBe(0);
-  expect(el.querySelectorAll('.hg .hc h3').length).toBe(11);
+  expect(el.querySelectorAll('.hg .hc h3').length).toBe(9);
   expect(localStorage.getItem('lifemgr-noinfo-schedov')).toBe('1');
 });

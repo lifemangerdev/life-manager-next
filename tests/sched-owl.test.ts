@@ -11,21 +11,20 @@ const data: Record<string, any[]> = {
 const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('🦉 Ideal schedule (night owl): its own tab and list, beside ✨ Ideal schedule (early morning)', async () => {
+it('🙈 The early-morning and night-owl tabs are hidden, while their lists stay in ✨ Ideal schedule (all)', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-  localStorage.setItem('lifemgr-sched-day', 'owl'); localStorage.setItem('lifemgr-schi-mode', 'list'); localStorage.setItem('lifemgr-view-scho', 'table');
+  localStorage.setItem('lifemgr-sched-day', 'both'); localStorage.setItem('lifemgr-schi-mode', 'list');
   const { ScheduleIdeal } = await import('@/components/pages/planner');
   const { C } = await import('@/lib/config');
   expect(C.scho.f.map((f) => f.n)).toEqual(C.schi.f.map((f) => f.n));
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });
   const tabs = [...el.querySelectorAll('.sched-which button')].map((b) => b.textContent);
-  expect(tabs.slice(1, 4)).toEqual(['✨ Ideal schedule (all)', '✨ Ideal schedule (early morning)', '🦉 Ideal schedule (night owl)']);
+  expect(tabs).not.toContain('✨ Ideal schedule (early morning)');
+  expect(tabs).not.toContain('🦉 Ideal schedule (night owl)');
+  expect(tabs.slice(0, 2)).toEqual(['🗺️ Overview', '✨ Ideal schedule (all)']);
   expect(el.textContent).toContain('Late breakfast');
-  expect(el.textContent).not.toContain('Wake up');
-  await act(async () => { ([...el.querySelectorAll('.sched-which button')].find((b) => /early morning/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   expect(el.textContent).toContain('Wake up');
-  expect(el.textContent).not.toContain('Late breakfast');
 });
 
 it('📅 the Schedule opens on Today’s schedule in the Day view; leaving it forgets the tab picked; ⚙️ Settings picks the schedule that’s on', async () => {
@@ -38,8 +37,10 @@ it('📅 the Schedule opens on Today’s schedule in the Day view; leaving it fo
   expect(el.querySelector('.sched-which button[aria-selected=true]')?.textContent).toBe('📅 Today’s schedule');
   store.setKey = (k: string, v: any) => { store.S[k] = v; };
   await act(async () => { ([...el.querySelectorAll('.sched-which button')].find((b) => /Settings/.test(b.textContent || '')) as HTMLButtonElement).click(); });
-  await act(async () => { (el.querySelector('input[name=sched-on][value=early]') as HTMLInputElement).click(); });
-  expect(store.S.prof.schedOn).toBe('early');
+  expect(el.querySelector('input[name=sched-on][value=early]')).toBeNull();
+  expect(el.querySelector('input[name=sched-on][value=owl]')).toBeNull();
+  await act(async () => { (el.querySelector('input[name=sched-on][value=assist]') as HTMLInputElement).click(); });
+  expect(store.S.prof.schedOn).toBe('assist');
   await act(async () => { root.unmount(); });
   expect(localStorage.getItem('lifemgr-sched-day')).toBe('today');
   expect(localStorage.getItem('lifemgr-schi-mode')).toBe('day');
@@ -48,12 +49,12 @@ it('📅 the Schedule opens on Today’s schedule in the Day view; leaving it fo
 
 it('⏱ Now shows in the 📋 Activities view of the ideal schedules', async () => {
   const { ScheduleIdeal } = await import('@/components/pages/planner');
-  localStorage.setItem('lifemgr-sched-day', 'ideal'); localStorage.setItem('lifemgr-schi-mode', 'list');
+  localStorage.setItem('lifemgr-sched-day', 'assist'); localStorage.setItem('lifemgr-schi-mode', 'list');
   store.S.prof = {};
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });
   expect(el.querySelector('.now-btn')).toBeTruthy();
-  await act(async () => { ([...el.querySelectorAll('.sched-which button')].find((b) => /night owl/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  await act(async () => { ([...el.querySelectorAll('.sched-which button')].find((b) => /\(self-dependent\)/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   expect(el.querySelector('.now-btn')).toBeTruthy();
 });
 
@@ -66,8 +67,8 @@ it('📅 Today’s schedule follows the schedule that’s on: night owl’s acti
   await act(async () => { ([...el.querySelectorAll('.sched-which button')].find((b) => /Today’s schedule/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   expect(el.textContent).toContain('Late breakfast');
   expect(el.textContent).not.toContain('Wake up');
-  await act(async () => { ([...el.querySelectorAll('.sched-which button')].find((b) => /night owl/.test(b.textContent || '')) as HTMLButtonElement).click(); });
-  expect(el.querySelector('button.owl-copy')).toBeNull(); // 📋 Copy from early morning: not while night owl is on
+  await act(async () => { ([...el.querySelectorAll('.sched-which button')].find((b) => /Settings/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  expect(el.querySelector('input[name=sched-on][value=owl]')).toBeNull(); // hidden selector, saved schedule still in use
   store.S.prof = {};
 });
 
@@ -93,7 +94,7 @@ it('shows only All and Settings in Work mode and restores the previous schedule 
     await act(async () => tabs()[1].click());
     expect(el.querySelector('input[name=sched-on]')).toBeTruthy();
     await act(async () => setScope('all'));
-    expect(selected()).toBe('🦉 Ideal schedule (night owl)');
+    expect(selected()).toBe('📅 Today’s schedule');
   } finally {
     await act(async () => { root.unmount(); setScope('all'); });
     data.schi.pop();

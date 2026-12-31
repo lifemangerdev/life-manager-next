@@ -12,7 +12,7 @@ const data: Record<string, any[]> = {
   bud: [{ id: 72, name: 'Toothbrush' }],
   act: [{ id: 73, name: 'Brush', plc: ['room:74'], uses: ['bud:72'], why: 'To keep teeth clean', deleg: ['75'] }],
   schi: [],
-  scho: [{ id: 7, title: 'Morning routine', from: '10:00', to: '11:30', rec: 'Daily', sub: [{ t: 'Brush', m: 15 }, { t: 'Stretch', m: 50, d: true, s: 1 }] }],
+  schos: [{ id: 7, title: 'Morning routine', from: '10:00', to: '11:30', rec: 'Daily', sub: [{ t: 'Brush', m: 15 }, { t: 'Stretch', m: 50, d: true, s: 1 }] }],
 };
 const patches: any[] = [];
 const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch: (k: string, id: number, c: any) => patches.push([k, id, c]), setKey() {}, replaceAll() {}, vault: 'off' };
@@ -20,7 +20,7 @@ vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => stor
 
 it('🗓️ a Day-view block opens (night owl too) and shows its sub-activities', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-  localStorage.setItem('lifemgr-sched-day', 'owl'); localStorage.setItem('lifemgr-schi-mode', 'day');
+  localStorage.setItem('lifemgr-sched-day', 'owlself'); localStorage.setItem('lifemgr-schi-mode', 'day');
   const { ScheduleIdeal } = await import('@/components/pages/planner');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });
@@ -38,7 +38,7 @@ it('🗓️ a Day-view block opens (night owl too) and shows its sub-activities'
   await act(async () => { card.click(); });
   expect(document.body.textContent).toContain('☑️ Sub-activities (1h 5m)');
   expect(document.querySelector('.chk-schedule-list')?.textContent).toContain(sentence);
-  expect(document.body.textContent).toContain('Ideal schedule (night owl)');
+  expect(document.body.textContent).toContain('Ideal schedule (night owl) (self-dependent)');
 });
 
 it('saves and resets an individual activity’s Day view background', async () => {
@@ -46,7 +46,7 @@ it('saves and resets an individual activity’s Day view background', async () =
   const el = document.createElement('div');
   document.body.append(el);
   const root = createRoot(el);
-  const activity = data.scho[0];
+  const activity = data.schos[0];
   activity.activityColor = '#345678';
   const patch = vi.spyOn(store, 'patch').mockImplementation((_key, _id, changes) => {
     Object.assign(activity, changes);
@@ -54,7 +54,7 @@ it('saves and resets an individual activity’s Day view background', async () =
   });
 
   try {
-    localStorage.setItem('lifemgr-sched-day', 'owl');
+    localStorage.setItem('lifemgr-sched-day', 'owlself');
     localStorage.setItem('lifemgr-schi-mode', 'day');
     await act(async () => root.render(h(ScheduleIdeal)));
     const card = el.querySelector<HTMLElement>('.dayv-open')!;
@@ -67,7 +67,7 @@ it('saves and resets an individual activity’s Day view background', async () =
       picker.dispatchEvent(new Event('input', { bubbles: true }));
       picker.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    expect(patch).toHaveBeenCalledWith('scho', activity.id, expect.objectContaining({ dayColor: '#123456' }));
+    expect(patch).toHaveBeenCalledWith('schos', activity.id, expect.objectContaining({ dayColor: '#123456' }));
     expect(card.style.background).toBe('rgb(18, 52, 86)');
     expect(card.style.color).toBe('rgb(255, 255, 255)');
 
@@ -84,7 +84,7 @@ it('saves and resets an individual activity’s Day view background', async () =
     expect(card.style.background).toBe('rgb(18, 52, 86)');
     await type('ABC');
     await act(async () => apply.click());
-    expect(patch).toHaveBeenLastCalledWith('scho', activity.id, expect.objectContaining({ dayColor: '#aabbcc' }));
+    expect(patch).toHaveBeenLastCalledWith('schos', activity.id, expect.objectContaining({ dayColor: '#aabbcc' }));
     expect(picker.value).toBe('#aabbcc');
     expect(card.style.background).toBe('rgb(170, 187, 204)');
     expect(card.style.color).toMatch(/rgb\(0, 0, 0\)/);
@@ -104,17 +104,17 @@ it('saves and resets an individual activity’s Day view background', async () =
 
 it('opens the regular edit form from a Schedule activity page and saves to that schedule', async () => {
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as any;
-  localStorage.setItem('lifemgr-sched-day', 'owl');
+  localStorage.setItem('lifemgr-sched-day', 'owlself');
   localStorage.setItem('lifemgr-schi-mode', 'day');
   const { ScheduleIdeal } = await import('@/components/pages/planner');
   const { setFieldValue } = await import('@/components/Crud');
   const el = document.createElement('div');
   document.body.append(el);
   const root = createRoot(el);
-  const activity = data.scho[0];
+  const activity = data.schos[0];
   const original = { ...activity };
   const patch = vi.spyOn(store, 'patch').mockImplementation((key, id, changes) => {
-    if (key === 'scho' && id === activity.id) Object.assign(activity, changes);
+    if (key === 'schos' && id === activity.id) Object.assign(activity, changes);
     root.render(h(ScheduleIdeal));
   });
 
@@ -132,14 +132,14 @@ it('opens the regular edit form from a Schedule activity page and saves to that 
     const myself = [...form.querySelectorAll('[role="option"]')].find((option) => option.textContent === '👤 Myself')!;
     await act(async () => myself.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
     await act(async () => form.requestSubmit());
-    expect(patch).toHaveBeenCalledWith('scho', activity.id, expect.objectContaining({ title: 'Morning preparation' }));
+    expect(patch).toHaveBeenCalledWith('schos', activity.id, expect.objectContaining({ title: 'Morning preparation' }));
     expect(fullPage.querySelector('h1')?.textContent).toContain('Morning preparation');
     expect(fullPage.querySelector('[aria-labelledby="edit-title"]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
     el.remove();
     patch.mockRestore();
-    data.scho[0] = original;
+    data.schos[0] = original;
   }
 });
 
@@ -154,7 +154,7 @@ it('starts a Schedule timer without opening the activity or Time Tracker', async
   const root = createRoot(el);
   try {
     await act(async () => root.render(h(NavCtx.Provider, { value: navigate },
-      h('div', { onClick: openActivity }, h(SchLine, { r: data.scho[0] })))));
+      h('div', { onClick: openActivity }, h(SchLine, { r: data.schos[0] })))));
     await act(async () => el.querySelector<HTMLButtonElement>('.sch-play')!.click());
     expect(setKey).toHaveBeenCalledWith('ttRun', expect.objectContaining({ task: 'Morning routine' }));
     expect(navigate).not.toHaveBeenCalled();
@@ -200,17 +200,17 @@ it('archives a schedule sub-activity with its nested steps and restores it from 
   const { ScheduleIdeal } = await import('@/components/pages/planner');
   const el = document.body.appendChild(document.createElement('div'));
   const root = createRoot(el);
-  const original = data.scho;
+  const original = data.schos;
   const activity = original[0];
   const setKey = vi.spyOn(store, 'setKey').mockImplementation((...args: unknown[]) => {
     const [key, update] = args as [string, (rows: any[]) => any[]];
-    if (key !== 'scho') return;
-    data.scho = update(data.scho);
+    if (key !== 'schos') return;
+    data.schos = update(data.schos);
     root.render(h(ScheduleIdeal));
   });
   const click = async (button: HTMLElement) => act(async () => button.click());
   try {
-    localStorage.setItem('lifemgr-sched-day', 'owl');
+    localStorage.setItem('lifemgr-sched-day', 'owlself');
     localStorage.setItem('lifemgr-schi-mode', 'day');
     await act(async () => root.render(h(ScheduleIdeal)));
     await click(el.querySelector<HTMLElement>('.dayv-open')!);
@@ -220,21 +220,21 @@ it('archives a schedule sub-activity with its nested steps and restores it from 
     const details = [...document.querySelectorAll<HTMLElement>('.activity-detail-page')].at(-1)!;
     const archive = [...details.querySelectorAll('button')].find((button) => button.textContent?.includes('Archive sub-activity'))!;
     await click(archive);
-    expect(data.scho[0].sub).toEqual([]);
-    expect(data.scho[0].archivedSubs[0].items).toEqual(activity.sub);
+    expect(data.schos[0].sub).toEqual([]);
+    expect(data.schos[0].archivedSubs[0].items).toEqual(activity.sub);
     expect(list()).toBeNull();
     const archived = el.querySelector<HTMLDetailsElement>('.actday .schedule-sub-archive')!;
     expect(archived.querySelector('summary')?.textContent).toContain('Archived sub-activities (2)');
     await click(archived.querySelector('summary')!);
     await click(archived.querySelector<HTMLButtonElement>('[aria-label="Restore Brush"]')!);
-    expect(data.scho[0].sub).toEqual(activity.sub);
-    expect(data.scho[0].archivedSubs).toEqual([]);
+    expect(data.schos[0].sub).toEqual(activity.sub);
+    expect(data.schos[0].archivedSubs).toEqual([]);
     expect(list()?.textContent).toContain('Brush');
     expect(list()?.querySelector('.chk-nested')?.textContent).toContain('Stretch');
   } finally {
     await act(async () => root.unmount());
     el.remove();
-    data.scho = original;
+    data.schos = original;
     setKey.mockRestore();
   }
 });
@@ -293,10 +293,10 @@ it('uses the shared activity color in Schedule Analytics pies and bars', async (
   const { ScheduleIdeal } = await import('@/components/pages/planner');
   const el = document.body.appendChild(document.createElement('div'));
   const root = createRoot(el);
-  data.scho[0].activityColor = '#345678';
+  data.schos[0].activityColor = '#345678';
   try {
-    localStorage.setItem('lifemgr-sched-day', 'owl');
-    localStorage.setItem('lifemgr-chart-sched-an-scho', 'pie');
+    localStorage.setItem('lifemgr-sched-day', 'owlself');
+    localStorage.setItem('lifemgr-chart-sched-an-schos', 'pie');
     await act(async () => root.render(h(ScheduleIdeal)));
     const analytics = [...el.querySelectorAll<HTMLButtonElement>('[aria-label="Schedule view"] button')]
       .find(button => button.textContent?.includes('Analytics'))!;
@@ -308,7 +308,7 @@ it('uses the shared activity color in Schedule Analytics pies and bars', async (
   } finally {
     await act(async () => root.unmount());
     el.remove();
-    delete data.scho[0].activityColor;
-    localStorage.removeItem('lifemgr-chart-sched-an-scho');
+    delete data.schos[0].activityColor;
+    localStorage.removeItem('lifemgr-chart-sched-an-schos');
   }
 });
