@@ -4,6 +4,7 @@ import { Fragment, FormEvent, useContext, useEffect, useRef, useState } from 're
 import { NavCtx } from '@/lib/navigation';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { money, moneyFine, fmtDate, fmtTime, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
+import { budgetBaseUnitPrice } from '@/lib/baseUnitPrice';
 import { Bar, Card, ChartModeToggle, Empty, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, chipValues, copyAtt, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
 import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
@@ -550,6 +551,18 @@ export function Dishes() {
           <Stat l="💸 Spent in Finance" v={money(spent)} s={`${spending.length} linked expense${spending.length === 1 ? '' : 's'}`} />
           <Stat l="🧺 Ingredient estimate" v={moneyFine(estimate.cost, 2)} s={estimate.missing.length ? `Price or quantity missing: ${estimate.missing.join(', ')}` : 'Per serving'} />
         </Stats>
+        <section style={{ marginTop: 24 }}>
+          <h2>🧺 Ingredients</h2>
+          {(() => {
+            const ings = ([].concat(dish.ingr || []) as string[]).map((s) => {
+              const [key, amt] = String(s).split('@');
+              const id = key.replace('bud:', '');
+              const b = list('bud').find((x: any) => String(x.id) === id);
+              return b ? { b, amt: amt || '' } : null;
+            }).filter(Boolean) as { b: any; amt: string }[];
+            return ings.length ? <div className="tw"><table><thead><tr><th>Name</th><th>Value</th><th>Base unit</th><th>Base unit price</th></tr></thead><tbody>{ings.map(({ b, amt }) => <tr key={b.id}><td>{b.name || '—'}</td><td>{amt || '—'}</td><td>{b.baseUnit || '—'}</td><td>{(() => { const v = budgetBaseUnitPrice(b); if (v === null) return '—'; const a = +amt; const total = a > 0 ? a * v : v; return <>{money(total)}{a > 0 ? <small className="mu"> {a} × {money(v)}</small> : null}</>; })()}</td></tr>)}</tbody></table></div> : <Empty>No ingredients linked.</Empty>;
+          })()}
+        </section>
         <section style={{ marginTop: 24 }}>
           <h2>🍴 Last eatings</h2>
           {meals.length ? <div className="card lines">{meals.map((m: any) => <div className="line" key={m.id}>
@@ -1382,7 +1395,7 @@ export function Workout() {
   const all = list('wp'), days = new Set(all.map((r: any) => r.day)).size;
   const plan = [EVERY_DAY, td, COOL_DOWN].flatMap((day) => all.filter((r: any) => r.day === day).sort(compareWorkoutOrder));
   const planApi = useRef<{ add: (defaults?: Record<string, string>) => void; edit: (r: any) => void; remove: (r: any) => void } | null>(null);
-  const [ptab, setPtab] = useState<'today' | 'tomorrow' | 'week' | 'manage' | 'an'>('today');
+  const [ptab, setPtab] = useState<'today' | 'tomorrow' | 'week' | 'muscle' | 'manage' | 'an'>('today');
   const [weekOverview, setWeekOverview] = useState(false);
   const emptyDays = weekDays().filter((day) => !all.some((row: any) => row.day === day));
   useExercisesFromPlan();
@@ -1428,6 +1441,7 @@ export function Workout() {
             <button role="tab" aria-selected={ptab === 'today'} className={ptab === 'today' ? 'on' : ''} onClick={() => setPtab('today')}>☀️ Today ({plan.length})</button>
             <button role="tab" aria-selected={ptab === 'tomorrow'} className={ptab === 'tomorrow' ? 'on' : ''} onClick={() => setPtab('tomorrow')}>🌅 Tomorrow ({list('wp').filter((r: any) => onDay(r, tomorrow)).length})</button>
             <button role="tab" aria-selected={ptab === 'week'} className={ptab === 'week' ? 'on' : ''} onClick={() => setPtab('week')}>📅 Workout plan</button>
+            <button role="tab" aria-selected={ptab === 'muscle'} className={ptab === 'muscle' ? 'on' : ''} onClick={() => setPtab('muscle')}>💪 Muscle plan</button>
             <button role="tab" aria-selected={ptab === 'manage'} className={ptab === 'manage' ? 'on' : ''} onClick={() => setPtab('manage')}>🛠️ Manage plan ({all.length})</button>
             <button role="tab" aria-selected={ptab === 'an'} className={ptab === 'an' ? 'on' : ''} onClick={() => setPtab('an')}>📊 Analytics</button>
           </div>
@@ -1437,6 +1451,17 @@ export function Workout() {
           </Stats> : null}
           {ptab === 'today' ? <PlanVia date={today()} dayLabel="Today" /> : ptab === 'tomorrow' ? <PlanVia date={tomorrowKey} dayLabel="Tomorrow" /> : null}
           {ptab === 'today' || ptab === 'tomorrow' ? <WeekPlan key={ptab} only={ptab === 'today' ? td : tomorrow} date={ptab === 'tomorrow' ? tomorrowKey : undefined} via={ptab === 'today' ? viaOn(S, today()) : viaOn(S, tomorrowKey)} onMove={moveExercise} onAdd={(day, mus) => planApi.current?.add({ day, phase: day === EVERY_DAY ? 'Warm-up' : day === COOL_DOWN ? 'Stretching' : 'Workout', ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} /> : null}
+          {ptab === 'muscle' ? (
+            <Card title="💪 Muscle plan">
+              <ul className="ov-list">
+                {weekDays().map((d) => {
+                  const targets = workoutTargets(d, S[WP_DAYS] || {}, all);
+                  const day = DAY_NAMES[d] || d;
+                  return <li key={d} className="ov-row"><span className="ov-sched-t"><b>{day}</b> :- {targets.length ? targets.join(', ') : 'Rest'}</span></li>;
+                })}
+              </ul>
+            </Card>
+          ) : null}
           {ptab === 'week' ? <button type="button" className="fclear" aria-pressed={weekOverview} onClick={() => setWeekOverview(!weekOverview)}>Week at a glance</button> : null}
           {ptab === 'week' && weekOverview ? <WeekPlan
             onMove={moveExercise}
