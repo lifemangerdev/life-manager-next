@@ -4960,9 +4960,7 @@ export function YearReflection({ year }: { year: number }) {
 
   // 🏔️ Goals: those started, targeted or created in this year
   const goals = scoped('goal').filter((g: any) => !g.arch && (inYear(g.by) || inYear(g.start) || inYear(g.created)));
-  const goalStatus = countBy(goals, (g) => String(g.status || 'Not set'));
   const goalArea = countBy(goals, (g) => String(g.area || g.wcat || '—'));
-  const goalsDone = goals.filter((g: any) => g.status === 'Completed').length;
 
   // ⏱️ Time: tracked minutes by category
   const tt = scoped('tt').filter((r: any) => inYear(r.date));
@@ -5017,16 +5015,13 @@ export function YearReflection({ year }: { year: number }) {
       <Card title="🏔️ Goals reflection">
         <Stats>
           <Stat l="Goals" v={goals.length} />
-          <Stat l="✅ Completed" v={goalsDone} />
         </Stats>
         <div className="pie-grid">
-          <Pie title="🔖 By status" data={goalStatus} mode="bar" />
           <Pie title="🧭 By area" data={goalArea} mode="bar" />
         </div>
       </Card>
 
       <Card title="⏱️ Time reflection">
-        <Stats><Stat l="⏱️ Time tracked" v={fmtMins(mins)} s={`${tt.length} entr${tt.length === 1 ? 'y' : 'ies'}`} /></Stats>
         <Pie title="🧩 By category" data={timeByCat} mode="bar" fmt={fmtMins} />
       </Card>
 
@@ -5038,7 +5033,6 @@ export function YearReflection({ year }: { year: number }) {
           <Stat l="👟 Average steps" v={stp.length ? Math.round(sumOf(stp, 'steps') / stp.length).toLocaleString('en-IN') : '—'} />
           <Stat l="⚖️ Weight" v={firstW || lastW ? `${firstW || '—'} → ${lastW || '—'} kg` : '—'} s={wt.length ? `${wt.length} weigh-in${wt.length === 1 ? '' : 's'}` : undefined} />
         </Stats>
-        <Pie title="🏃 Exercise minutes by month" data={exMinByMonth} mode="bar" fmt={(v) => fmtMins(v)} />
       </Card>
 
       <Card title="💰 Money reflection">
