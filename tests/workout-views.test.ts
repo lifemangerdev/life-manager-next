@@ -38,6 +38,8 @@ it('🏋️ Workout plan tab offers Table, Gallery, and List views with weekday 
   const tab = [...el.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="Workout plan"] button')]
     .find((button) => button.textContent?.includes('Workout plan'))!;
   await act(async () => { tab.click(); });
+  expect([...el.querySelectorAll<HTMLButtonElement>('button')].some((button) => button.textContent?.trim() === 'Full plan')).toBe(true);
+  await act(async () => { [...el.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.trim() === 'Full plan')!.click(); });
   const views = [...el.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="View"] button')];
   expect(views.slice(0, 3).map((button) => button.textContent?.trim())).toEqual(['☰ Table', '▦ Gallery', '¶ List']);
   await act(async () => { views[1].click(); });
@@ -114,6 +116,7 @@ it('shares the saved drag order between workout views and keeps drops within the
   try {
     await act(async () => { render(); });
     await click(tab('Workout plan'));
+    await click([...el.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.trim() === 'Full plan')!);
     expect(order()).toEqual([2, 1]);
     await drop(2, 3);
     expect(patch).not.toHaveBeenCalled();
@@ -141,7 +144,9 @@ it('shares the saved drag order between workout views and keeps drops within the
     await click(tab('Manage plan'));
     expect(order()).toEqual([2, 1]);
     await click(tab('Workout plan'));
-    await click([...el.querySelectorAll('button')].find((button) => button.textContent === 'Week at a glance')!);
+    await click([...el.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Full plan')!);
+    expect(order()).toEqual([2, 1]);
+    await click([...el.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Week at a glance')!);
     expect(order()).toEqual([2, 1]);
     await click(tab('Today'));
     expect(order()).toEqual([2, 1]);
