@@ -25,7 +25,7 @@ import { dineOutMeal } from '@/lib/dineOut';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { useLocalPreference } from '@/lib/useLocalPreference';
-import { BIZ_CATS_KEY, bizIds, C, RECUR, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, invTypeDetails, INV_TYPE_ICONS, invTypeLabel, INV_TYPES, jobLabel, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
+import { BIZ_CATS_KEY, bizIds, C, RECUR, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, INV_TYPE_ICONS, invTypeLabel, INV_TYPES, jobLabel, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { guessCategory } from '@/lib/guesscat';
 import { syncBackLinks } from '@/lib/backlinks';
 import { useBizAreas } from '../useBizAreas';
@@ -418,10 +418,7 @@ export function FinOverview() {
         title: 'Cash transfers', rows: cashTransfers.map((r) => ({ label: r.notes || (r.to === CASH ? 'Cash withdrawal' : 'Cash deposit'), date: r.date, amount: transferCash([r]) })),
       }, ...(cashAdjustments.length ? [transactions('Balance adjustments', cashAdjustments, () => 'Balance adjustment')] : [])] },
     investments: { label: '💹 Investments', amount: assets, details: () => [{
-      title: 'Current values', rows: investments.map((r) => {
-        const extra = invTypeDetails(r).slice(0, 3).join(' · ');
-        return { label: r.name || 'Investment', note: [invTypeLabel(r.type), extra].filter(Boolean).join(' · '), amount: +r.val || 0 };
-      }),
+      title: 'Current values', rows: investments.map((r) => ({ label: r.name || 'Investment', note: r.type, amount: +r.val || 0 })),
     }] },
     owed: { label: '💳 Owed to others', amount: owed, color: owed ? 'var(--rd)' : undefined, details: () => [debtDetails('Outstanding debts', owedRows)] },
     lent: { label: '🤝 Lent to others', amount: lent, details: () => [debtDetails('Amounts owed to you', lentRows)] },
@@ -3632,6 +3629,7 @@ export const Invest = () => <SideTabs page={InvestSide} />;
 function InvestSide({ side }: { side: Side }) {
   const { list } = useStore();
   const [typePick, setTypePick] = useState('All');
+  const [chart, setChart] = useChartMode('invest', 'pie');
   const rows = list('inv').filter((r: any) => onSide(r, side));
   const c = sumOf(rows, 'cost'), v = sumOf(rows, 'val');
   const byType = new Map<string, any[]>();
@@ -3640,71 +3638,63 @@ function InvestSide({ side }: { side: Side }) {
     if (!byType.has(t)) byType.set(t, []);
     byType.get(t)!.push(r);
   });
-  const orderTypes = (a: string, b: string) => {
-    const ia = INV_TYPES.indexOf(a), ib = INV_TYPES.indexOf(b);
-    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
-  };
-  const typesPresent = [...byType.keys()].sort(orderTypes);
-  const detailLine = (r: any) => {
-    const t = invTypeLabel(r.type);
-    const parts = invTypeDetails(r);
-    const gain = (+r.val || 0) - (+r.cost || 0);
-    const pct = +r.cost > 0 ? ` (${gain >= 0 ? '+' : ''}${((gain / +r.cost) * 100).toFixed(1)}%)` : '';
-    return (
-      <span style={{ display: 'block', marginTop: 3 }}>
-        <span className="tag" style={{ fontWeight: 600 }}>{INV_TYPE_ICONS[t] || '🧩'} {t}</span>
-        {parts.map((p) => <span key={p} className="tag" style={{ background: 'transparent', border: '1px solid var(--bd)', color: 'var(--mu)' }}>{p}</span>)}
-        {(+r.cost || +r.val) ? (
-          <span className="tag" style={{ background: 'transparent', border: '1px solid var(--bd)', color: gain >= 0 ? 'var(--ac)' : 'var(--rd)' }}>
-            {gain >= 0 ? '+' : ''}{money(gain)}{pct}
-          </span>
-        ) : null}
-      </span>
-    );
-  };
+  // the 9 types in their listed order; any older custom type on a saved row still shows in totals at the end
+  const legacyTypes = [...byType.keys()].filter((t) => !INV_TYPES.includes(t)).sort();
+  const allGroups = [...INV_TYPES, ...legacyTypes];
+  const groupsOf = (field: 'val' | 'cost'): Groups => allGroups
+    .map((t) => [`${INV_TYPE_ICONS[t] || '🧩'} ${t}`, sumOf(byType.get(t) || [], field), (byType.get(t) || []).length] as [string, number, number])
+    .filter(([, val]) => val > 0);
   return (
     <Tabbed
       label="💹 Holdings"
       analytics={
         <>
           <Stats>
-            <Stat l="Invested" v={money(c)} />
+            <Stat l="Invested" v={money(c)} s={`${rows.length} holding${rows.length === 1 ? '' : 's'}`} />
             <Stat l="Current value" v={money(v)} />
-            <Stat l="Gain / loss" v={money(v - c)} c={v >= c ? 'var(--ac)' : 'var(--rd)'} />
+            <Stat l="Gain / loss" v={money(v - c)} c={v >= c ? 'var(--ac)' : 'var(--rd)'} s={c > 0 ? `${((v - c) / c * 100 >= 0 ? '+' : '')}${(((v - c) / c) * 100).toFixed(1)}% of invested` : undefined} />
           </Stats>
-          <Card title="🧩 By type">
-            {rows.length ? (
-              <>
-                <Pie title={v > 0 ? 'Current value by type' : 'Invested amount by type'} mode="pie" fmt={money} data={Object.fromEntries(typesPresent.map((t) => [`${INV_TYPE_ICONS[t] || ''} ${t}`.trim(), sumOf(byType.get(t)!, v > 0 ? 'val' : 'cost')]))} />
-                <div className="tw" style={{ marginTop: 12 }}>
-                  <table>
-                    <thead><tr><th>Type</th><th style={{ textAlign: 'right' }}>Holdings</th><th style={{ textAlign: 'right' }}>Invested</th><th style={{ textAlign: 'right' }}>Current value</th><th style={{ textAlign: 'right' }}>Gain / loss</th></tr></thead>
-                    <tbody>
-                      {typesPresent.map((t) => {
-                        const rs = byType.get(t)!;
-                        const tc = sumOf(rs, 'cost'), tv = sumOf(rs, 'val'), g = tv - tc;
-                        return (
-                          <tr key={t}>
-                            <td><button type="button" className="lk" onClick={() => setTypePick(t)}>{INV_TYPE_ICONS[t] || '🧩'} {t}</button></td>
-                            <td style={{ textAlign: 'right' }}>{rs.length}</td>
-                            <td style={{ textAlign: 'right' }}>{money(tc)}</td>
-                            <td style={{ textAlign: 'right' }}>{money(tv)}</td>
-                            <td style={{ textAlign: 'right', color: g >= 0 ? 'var(--ac)' : 'var(--rd)' }}>{g >= 0 ? '+' : ''}{money(g)}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            ) : <p className="mu" style={{ margin: 0 }}>Add an investment to see its breakdown by type.</p>}
-          </Card>
+          <div className="an-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <span className="mu" style={{ fontSize: 13 }}>Show charts as</span>
+              <ChartModeToggle mode={chart} setMode={setChart} />
+            </span>
+          </div>
+          <div className="an-grid">
+            <Breakdown mode={chart} title="🧩 By type (current value)" rows={groupsOf('val')} total={v} />
+            <Breakdown mode={chart} title="💰 By type (invested)" rows={groupsOf('cost')} total={c} />
+          </div>
+          {rows.length ? (
+            <Card title="📋 Details for each type">
+              <div className="tw">
+                <table>
+                  <thead><tr><th>Type</th><th style={{ textAlign: 'right' }}>Holdings</th><th style={{ textAlign: 'right' }}>Invested</th><th style={{ textAlign: 'right' }}>Current value</th><th style={{ textAlign: 'right' }}>Gain / loss</th><th>Investments</th></tr></thead>
+                  <tbody>
+                    {allGroups.filter((t) => byType.has(t)).map((t) => {
+                      const rs = byType.get(t)!;
+                      const tc = sumOf(rs, 'cost'), tv = sumOf(rs, 'val'), g = tv - tc;
+                      return (
+                        <tr key={t}>
+                          <td style={{ whiteSpace: 'nowrap' }}>{INV_TYPE_ICONS[t] || '🧩'} {t}</td>
+                          <td style={{ textAlign: 'right' }}>{rs.length}</td>
+                          <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(tc)}</td>
+                          <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(tv)}</td>
+                          <td style={{ textAlign: 'right', whiteSpace: 'nowrap', color: g >= 0 ? 'var(--ac)' : 'var(--rd)' }}>{g >= 0 ? '+' : ''}{money(g)}{tc > 0 ? ` (${g >= 0 ? '+' : ''}${((g / tc) * 100).toFixed(1)}%)` : ''}</td>
+                          <td className="mu" style={{ fontSize: 12.5 }}>{rs.map((r) => r.name || 'Investment').join(', ')}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          ) : null}
         </>
       }
       main={
         <>
           <div className="pills" style={{ marginBottom: 10 }}>
-            {['All', ...INV_TYPES, ...typesPresent.filter((t) => !INV_TYPES.includes(t))].map((t) => {
+            {['All', ...INV_TYPES].map((t) => {
               const n = t === 'All' ? rows.length : (byType.get(t)?.length || 0);
               return (
                 <button key={t} type="button" className={typePick === t ? 'on' : ''} onClick={() => setTypePick(t)}>
@@ -3718,9 +3708,12 @@ function InvestSide({ side }: { side: Side }) {
             k="inv"
             filter={(r) => onSide(r, side) && (typePick === 'All' || invTypeLabel(r.type) === typePick)}
             defaults={{ ...sideDefaults(side), ...(typePick !== 'All' ? { type: typePick } : {}) }}
-            underName={detailLine}
-            notesUnderName
-            empty={typePick === 'All' ? 'Nothing here yet.' : `No ${typePick} investments yet — add one below.`}
+            exportable="Investments"
+            addLabel="Add investment"
+            sortFields={['type']}
+            editable
+            confirmDelete="investment"
+            empty={typePick === 'All' ? 'No investments yet — add one below.' : `No ${typePick} investments yet — add one below.`}
           />
         </>
       }

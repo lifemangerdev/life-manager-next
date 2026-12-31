@@ -1,7 +1,7 @@
 import { DOC_WORD_LABEL } from './docWord';
 import { WORD_BUDGET_LABEL } from './wordBudget';
 import { DAY_HORIZON, horizonAt, horizonLabel } from './dayHorizon';
-import { DAYS, fmtDate, fmtMins, maskLast4, moneyFine } from './util';
+import { DAYS, fmtMins, maskLast4, moneyFine } from './util';
 import { isFoodBudget } from './dishes';
 import { COOL_DOWN, EVERY_DAY } from './workout';
 import { MEAL_SLOTS } from './meals';
@@ -364,62 +364,6 @@ export const invTypeLabel = (type: unknown): string => {
   if (lower === 'real estate') return 'Real estate';
   return INV_TYPES.find((x) => x.toLowerCase() === lower) || t || 'Other';
 };
-
-/** Type-specific details of an investment, as short label:value parts for showing under its name. */
-export function invTypeDetails(r: any): string[] {
-  const t = invTypeLabel(r.type);
-  const has = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== '';
-  const num = (v: unknown) => (has(v) ? Number(v).toLocaleString('en-IN', { maximumFractionDigits: 4 }) : '');
-  const out: string[] = [];
-  const push = (label: string, val: string) => { if (val) out.push(label ? `${label}: ${val}` : val); };
-  if (t === 'Stocks') {
-    push('', [r.stkSym, r.stkExch].filter(has).map(String).join(' · '));
-    if (has(r.stkQty)) push('Shares', num(r.stkQty));
-    if (has(r.stkAvg)) push('Avg buy', moneyFine(Number(r.stkAvg)));
-    push('Sector', String(r.stkSector || '').trim());
-  } else if (t === 'Bonds') {
-    push('Issuer', String(r.bndIssuer || '').trim());
-    if (has(r.bndCoupon)) push('Coupon', `${num(r.bndCoupon)}%`);
-    if (has(r.bndFace)) push('Face value', moneyFine(Number(r.bndFace)));
-    if (has(r.bndMat)) push('Matures', fmtDate(String(r.bndMat)));
-    push('Rating', String(r.bndRating || '').trim());
-  } else if (t === 'Mutual fund') {
-    push('Fund house', String(r.mfAmc || '').trim());
-    push('Category', String(r.mfCat || '').trim());
-    if (has(r.mfUnits)) push('Units', num(r.mfUnits));
-    if (has(r.mfNav)) push('NAV', moneyFine(Number(r.mfNav)));
-    if (has(r.mfSip)) push('SIP/mo', moneyFine(Number(r.mfSip)));
-    push('Folio', String(r.mfFolio || '').trim());
-  } else if (t === 'Gold') {
-    push('Form', String(r.goldForm || '').trim());
-    push('Purity', String(r.goldPurity || '').trim());
-    if (has(r.goldWt)) push('Weight', `${num(r.goldWt)} g`);
-    if (has(r.goldRate)) push('Rate/g', moneyFine(Number(r.goldRate)));
-  } else if (t === 'Silver') {
-    push('Form', String(r.silvForm || '').trim());
-    push('Purity', String(r.silvPurity || '').trim());
-    if (has(r.silvWt)) push('Weight', `${num(r.silvWt)} g`);
-    if (has(r.silvRate)) push('Rate/g', moneyFine(Number(r.silvRate)));
-  } else if (t === 'Cryptocurrency') {
-    push('Coin', String(r.cryCoin || '').trim());
-    if (has(r.cryQty)) push('Units', num(r.cryQty));
-    if (has(r.cryAvg)) push('Avg buy', moneyFine(Number(r.cryAvg)));
-    push('Wallet / exchange', String(r.cryWallet || '').trim());
-  } else if (t === 'Business') {
-    push('Business', String(r.busName || '').trim());
-    if (has(r.busStake)) push('Stake', `${num(r.busStake)}%`);
-    push('Role', String(r.busRole || '').trim());
-    if (has(r.busDate)) push('Invested on', fmtDate(String(r.busDate)));
-  } else if (t === 'Real estate') {
-    push('Property', String(r.reKind || '').trim());
-    push('Location', String(r.reLoc || '').trim());
-    if (has(r.reArea)) push('Area', `${num(r.reArea)} sq ft`);
-    if (has(r.reRent)) push('Rent/mo', moneyFine(Number(r.reRent)));
-  } else {
-    push('', String(r.othDetails || '').trim());
-  }
-  return out;
-}
 
 /** My part of a group expense (equal split: total ÷ (people + me); a set amount; or all of it when I pay all); the whole amount when personal. */
 export const myShare = (e: any) => {
@@ -1221,63 +1165,8 @@ export const C: Record<string, Collection> = {
       f('term', 'Due', '📆', 'select', { o: DEBT_TERMS, opt: true, workOnly: true, hide: true, noCol: true, noShow: true }),
     ],
   },
-  inv: { f: [...SIDE_F(), f('name', 'Investment', '💹'), f('type', 'Types', '🧩', 'select', { filter: true, ranked: true, none: 'Select type', opts: (list) => {
-    const budgets = list('bud')
-      .filter((b: any) => b.budgetType === 'Investment')
-      .map((b: any) => String(b.name || '').trim())
-      .filter((name: string, i: number, names: string[]) => !!name && names.findIndex((other) => other.toLowerCase() === name.toLowerCase()) === i);
-    const extras = ['FD', 'PPF/EPF', ...budgets].filter((x) => !INV_TYPES.some((t) => t.toLowerCase() === x.toLowerCase()));
-    const seen = new Set<string>();
-    return [...INV_TYPES, ...extras.filter((x) => { const k = x.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })];
-  } }),
-  // 📈 Stocks
-  f('stkSym', 'Company / ticker symbol', '📈', 'text', { opt: true, noShow: true, showWhen: ['type', ['Stocks']], ph: 'e.g. RELIANCE, TCS, AAPL' }),
-  f('stkExch', 'Exchange', '🏛️', 'select', { opt: true, noShow: true, showWhen: ['type', ['Stocks']], o: ['NSE', 'BSE', 'NYSE', 'NASDAQ', 'Other'] }),
-  f('stkQty', 'Number of shares', '🔢', 'number', { opt: true, noShow: true, showWhen: ['type', ['Stocks']] }),
-  f('stkAvg', 'Average buy price per share', '💵', 'number', { opt: true, noShow: true, showWhen: ['type', ['Stocks']], m: true }),
-  f('stkSector', 'Sector', '🏭', 'text', { opt: true, noShow: true, showWhen: ['type', ['Stocks']], ph: 'e.g. Banking, IT, Energy' }),
-  // 📜 Bonds
-  f('bndIssuer', 'Issuer', '🏛️', 'text', { opt: true, noShow: true, showWhen: ['type', ['Bonds']], ph: 'e.g. Government of India, NHAI' }),
-  f('bndCoupon', 'Coupon / interest rate (%)', '📊', 'number', { opt: true, noShow: true, showWhen: ['type', ['Bonds']] }),
-  f('bndFace', 'Face value', '💰', 'number', { opt: true, noShow: true, showWhen: ['type', ['Bonds']], m: true }),
-  f('bndMat', 'Maturity date', '⏳', 'date', { opt: true, blank: true, noShow: true, showWhen: ['type', ['Bonds']] }),
-  f('bndRating', 'Credit rating', '⭐', 'text', { opt: true, noShow: true, showWhen: ['type', ['Bonds']], ph: 'e.g. AAA, AA+' }),
-  // 📊 Mutual fund
-  f('mfAmc', 'Fund house (AMC)', '🏦', 'text', { opt: true, noShow: true, showWhen: ['type', ['Mutual fund', 'Mutual Fund']], ph: 'e.g. SBI Mutual Fund, HDFC AMC' }),
-  f('mfCat', 'Fund category', '🗂️', 'select', { opt: true, noShow: true, showWhen: ['type', ['Mutual fund', 'Mutual Fund']], o: ['Equity', 'Debt', 'Hybrid', 'Index fund', 'ELSS', 'Liquid', 'Other'] }),
-  f('mfUnits', 'Units held', '🔢', 'number', { opt: true, noShow: true, showWhen: ['type', ['Mutual fund', 'Mutual Fund']] }),
-  f('mfNav', 'NAV per unit', '💵', 'number', { opt: true, noShow: true, showWhen: ['type', ['Mutual fund', 'Mutual Fund']], m: true }),
-  f('mfFolio', 'Folio number', '🔖', 'text', { opt: true, noShow: true, showWhen: ['type', ['Mutual fund', 'Mutual Fund']] }),
-  f('mfSip', 'Monthly SIP amount', '🔁', 'number', { opt: true, noShow: true, showWhen: ['type', ['Mutual fund', 'Mutual Fund']], m: true }),
-  // 🪙 Gold
-  f('goldForm', 'Form', '🪙', 'select', { opt: true, noShow: true, showWhen: ['type', ['Gold']], o: ['Jewellery', 'Coins', 'Bars', 'Gold ETF', 'Sovereign Gold Bond (SGB)', 'Digital gold'] }),
-  f('goldPurity', 'Purity', '✨', 'select', { opt: true, noShow: true, showWhen: ['type', ['Gold']], o: ['24K (99.9%)', '22K (91.6%)', '20K', '18K (75%)', 'Other'] }),
-  f('goldWt', 'Weight (grams)', '⚖️', 'number', { opt: true, noShow: true, showWhen: ['type', ['Gold']] }),
-  f('goldRate', 'Rate paid per gram', '💵', 'number', { opt: true, noShow: true, showWhen: ['type', ['Gold']], m: true }),
-  // 🥈 Silver
-  f('silvForm', 'Form', '🥈', 'select', { opt: true, noShow: true, showWhen: ['type', ['Silver']], o: ['Jewellery', 'Coins', 'Bars', 'Silver ETF', 'Utensils', 'Other'] }),
-  f('silvPurity', 'Purity', '✨', 'select', { opt: true, noShow: true, showWhen: ['type', ['Silver']], o: ['999 (Pure)', '925 (Sterling)', 'Other'] }),
-  f('silvWt', 'Weight (grams)', '⚖️', 'number', { opt: true, noShow: true, showWhen: ['type', ['Silver']] }),
-  f('silvRate', 'Rate paid per gram', '💵', 'number', { opt: true, noShow: true, showWhen: ['type', ['Silver']], m: true }),
-  // ₿ Cryptocurrency
-  f('cryCoin', 'Coin / token', '🪙', 'text', { opt: true, noShow: true, showWhen: ['type', ['Cryptocurrency', 'Crypto']], ph: 'e.g. Bitcoin (BTC), Ethereum (ETH)' }),
-  f('cryQty', 'Units held', '🔢', 'number', { opt: true, noShow: true, showWhen: ['type', ['Cryptocurrency', 'Crypto']] }),
-  f('cryAvg', 'Average buy price per unit', '💵', 'number', { opt: true, noShow: true, showWhen: ['type', ['Cryptocurrency', 'Crypto']], m: true }),
-  f('cryWallet', 'Exchange / wallet', '👛', 'text', { opt: true, noShow: true, showWhen: ['type', ['Cryptocurrency', 'Crypto']], ph: 'e.g. WazirX, Binance, Ledger' }),
-  // 💼 Business
-  f('busName', 'Business name', '💼', 'combo', { opt: true, noShow: true, showWhen: ['type', ['Business']], from: [['biz', 'name']], logoFrom: ['biz', 'name', 'logo'], ph: 'Pick one of your businesses or type a name' }),
-  f('busStake', 'Ownership stake (%)', '📊', 'number', { opt: true, noShow: true, showWhen: ['type', ['Business']] }),
-  f('busRole', 'Role / stake type', '🎭', 'select', { opt: true, noShow: true, showWhen: ['type', ['Business']], o: ['Founder', 'Co-founder', 'Partner', 'Investor / shareholder', 'Other'] }),
-  f('busDate', 'Invested on', '📅', 'date', { opt: true, blank: true, noShow: true, showWhen: ['type', ['Business']] }),
-  // 🏠 Real estate
-  f('reKind', 'Property type', '🏠', 'select', { opt: true, noShow: true, showWhen: ['type', ['Real estate', 'Real Estate']], o: ['Residential', 'Commercial', 'Plot / Land', 'Agricultural land', 'Other'] }),
-  f('reLoc', 'Location', '📍', 'text', { opt: true, noShow: true, showWhen: ['type', ['Real estate', 'Real Estate']], ph: 'e.g. Gurgaon, Sector 57' }),
-  f('reArea', 'Area (sq ft)', '📐', 'number', { opt: true, noShow: true, showWhen: ['type', ['Real estate', 'Real Estate']] }),
-  f('reRent', 'Monthly rent / income', '🏘️', 'number', { opt: true, noShow: true, showWhen: ['type', ['Real estate', 'Real Estate']], m: true }),
-  // 🗂️ Other
-  f('othDetails', 'Investment details', '📋', 'text', { opt: true, para: true, noShow: true, showWhen: ['type', ['Other']], ph: 'e.g. FD, PPF, NPS, chit fund — bank, term, interest rate, account no…' }),
-  f('cost', 'Amount invested', '💰', 'number', { m: true }), f('val', 'Current value', '📊', 'number', { m: true }),
-  f('notes', 'Notes', '🗒️', 'text', { para: true, opt: true })] },
+  // simple fields like Money In; Types options come from one shared list (INV_TYPES) used by form, filter pills and analytics
+  inv: { f: [...SIDE_F(), f('name', 'Investment', '💹'), f('type', 'Types', '🧩', 'select', { o: INV_TYPES, ranked: true, filter: true, none: 'Select type' }), f('cost', 'Amount invested', '💰', 'number', { m: true }), f('val', 'Current value', '📊', 'number', { m: true }), f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this investment' })] },
   // the bank is picked from Vendors (Brands), with its logo; a new one is added there
   bank: { f: [
       // personal, a business's (its own tab), or both
