@@ -10,11 +10,11 @@ import { Card, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed } from './ui'
 
 /*
  * 🏢 A business's or job's own page (Work › Business / Jobs, click one): its 🎯 leads (all, or 🔥 hot · 🌤️ warm · 🧊 cold),
- * 🛒 customers, 🏪 vendors and 👥 team. Each is the usual list (organizations from Lists › Organization, people from
+ * 🛒 customers, 🏪 vendors, 👥 team and 🛍️ goods & services. Each is the usual list (organizations from Lists › Organization, people from
  * Contacts) narrowed to this business / job; one added here starts linked to it.
  * `bizKey`: a business's id, or "wk:<id>" for a job.
  */
-type Tab = 'leads' | 'cust' | 'ven' | 'team' | 'plan';
+type Tab = 'leads' | 'cust' | 'ven' | 'team' | 'goods' | 'plan';
 
 /** 📝 A business plan's sections: [key, title, what to write]. */
 export const PLAN_SECTIONS: [string, string, string][] = [
@@ -67,6 +67,34 @@ export function BizPlan({ bizKey }: { bizKey: string }) {
   );
 }
 const HEAT: [string, string][] = [['', '🗂️ All'], ['Hot lead', '🔥 Hot'], ['Warm lead', '🌤️ Warm'], ['Cold lead', '🧊 Cold']];
+
+/** 🛍️ Goods & services this business sells: budget items and dishes marked as "Selling?". */
+export function GoodsServicesView({ bizKey }: { bizKey?: string }) {
+  const { list } = useStore();
+  const [kind, setKind] = useState<'bud' | 'dish'>('bud');
+  const mine = useMine(bizKey);
+  const budItems = list('bud').filter((r: any) => mine(r) && !!r.selling);
+  const dishes = list('dish').filter((r: any) => !r.arch && !!r.selling);
+  return (
+    <>
+      <div className="sub" role="tablist" aria-label="Goods and services kind">
+        <button type="button" role="tab" aria-selected={kind === 'bud'} className={kind === 'bud' ? 'on' : ''} onClick={() => setKind('bud')}>🎯 Budget items ({budItems.length})</button>
+        <button type="button" role="tab" aria-selected={kind === 'dish'} className={kind === 'dish' ? 'on' : ''} onClick={() => setKind('dish')}>🍲 Dishes ({dishes.length})</button>
+      </div>
+      {kind === 'bud' ? (
+        <Crud key={`bud-selling-${bizKey || 'all'}`} k="bud" anySide editable confirmDelete="budget item"
+          filter={(r) => mine(r) && !!r.selling}
+          defaults={{ share: 'Work', ...(bizKey ? { biz: [bizKey] } : {}), selling: 'on' }}
+          addLabel="Add selling budget item" empty="No selling budget items yet. Mark a budget item as “Selling?” to show it here." />
+      ) : (
+        <Crud key={`dish-selling-${bizKey || 'all'}`} k="dish" editable confirmDelete="dish"
+          filter={(r) => !r.arch && !!r.selling}
+          defaults={{ selling: 'on' }}
+          addLabel="Add selling dish" empty="No selling dishes yet. Mark a dish as “Selling?” to show it here." />
+      )}
+    </>
+  );
+}
 
 /** 🎯 Leads of one business / job (`bizKey`), or of all your work: 🏢 Organizations (all, or 🔥 hot · 🌤️ warm · 🧊 cold) and 👤 Contacts, each its own tab. */
 export function LeadsView({ bizKey }: { bizKey?: string }) {
@@ -152,10 +180,11 @@ export function WorkPage({ bizKey, title, photo, onClose }: { bizKey: string; ti
   const orgs = list('ven').filter(mine), people = list('con').filter(mine);
   const leadOrgs = orgs.filter(isLeadOrg), custOrgs = orgs.filter(isCustOrg), venOrgs = orgs.filter((v: any) => !isLeadOrg(v) && !isCustOrg(v));
   const leadPeople = people.filter((c: any) => hasWorkRole(c, 'Lead')), custPeople = people.filter((c: any) => isBizRel(c, 'Customer')), team = people.filter((c: any) => hasWorkRole(c, 'Team'));
+  const goodsCount = list('bud').filter((r: any) => mine(r) && !!r.selling).length + list('dish').filter((r: any) => !r.arch && !!r.selling).length;
   // 📝 a business (not a job) also has its plan
   const isBiz = list('biz').some((x: any) => String(x.id) === String(bizKey));
   const planDone = (() => { const p = list('biz').find((x: any) => String(x.id) === String(bizKey))?.plan || {}; return PLAN_SECTIONS.filter(([k]) => String(p[k] || '').trim()).length; })();
-  const tabs: [Tab, string, number][] = [['leads', '🎯 Leads', leadOrgs.length + leadPeople.length], ['cust', '🛒 Customers', custOrgs.length + custPeople.length], ['ven', '🏪 Vendors', venOrgs.length], ['team', '👥 Team', team.length], ...(isBiz ? [['plan', '📝 Business plan', planDone] as [Tab, string, number]] : [])];
+  const tabs: [Tab, string, number][] = [['leads', '🎯 Leads', leadOrgs.length + leadPeople.length], ['cust', '🛒 Customers', custOrgs.length + custPeople.length], ['ven', '🏪 Vendors', venOrgs.length], ['team', '👥 Team', team.length], ['goods', '🛍️ Goods & Services', goodsCount], ...(isBiz ? [['plan', '📝 Business plan', planDone] as [Tab, string, number]] : [])];
   return (
     <FullView title={<span className="withpic">{photo}{title}</span>} onClose={onClose}
       meta={<span className="mu">{tabs.map(([, l, n]) => `${l.split(' ')[0]} ${n}`).join(' · ')}</span>}>
@@ -164,6 +193,8 @@ export function WorkPage({ bizKey, title, photo, onClose }: { bizKey: string; ti
       </div>
       {tab === 'plan' ? <BizPlan bizKey={bizKey} /> : tab === 'leads' ? <LeadsView bizKey={bizKey} /> : tab === 'cust' ? <CustomersView bizKey={bizKey} /> : tab === 'ven' ? (
         <Crud key="ven-ven" k="ven" anySide editable confirmDelete="organization" filter={(v) => mine(v) && !isLeadOrg(v) && !isCustOrg(v)} defaults={orgNew(bizKey, { lstat: 'Not a lead' })} addLabel="Add vendor" empty="No vendors yet for this one." />
+      ) : tab === 'goods' ? (
+        <GoodsServicesView bizKey={bizKey} />
       ) : (
         <Crud key="con-team" k="con" anySide editable confirmDelete="contact" {...conPage.props} filter={(c) => mine(c) && hasWorkRole(c, 'Team')} defaults={conNew(bizKey, 'Team')} addLabel="Add team member" empty="No team members yet." />
       )}
