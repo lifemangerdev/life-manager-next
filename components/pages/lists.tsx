@@ -19,6 +19,7 @@ import { ArchivedFold, Card, ChartModeToggle, ListOrAnalytics, CopyBtn, MaskCell
 import { addInList, AddressInput, AttImg, PasswordInput, SearchPick, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, RefMany, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder, takeFindInList, useDropdown } from '../Crud';
 import { WordSubjectChips } from '../WordSubjectChips';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
+import { fillSubjectPhotos, syncSubjectSkills } from '@/lib/subjectSkill';
 import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
@@ -607,6 +608,9 @@ export function Skills() {
   const [open, setOpen] = useState<any>(null);
   useEffect(() => {
     if (typeof add === 'function' && !list('sktpl').length) add('sktpl', { id: Date.now(), name: 'Default', html: DEFAULT_SKILL_TEMPLATE, def: true, created: new Date().toISOString() });
+    // a subject's cover photo is the source of truth: bring matching skills up to date when Skills opens
+    const skills = syncSubjectSkills(list('sk'), list('wsub'));
+    if (skills !== list('sk')) setKey('sk', skills);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = new Map<string, string>();
   for (const skill of list('sk')) {
@@ -1646,24 +1650,19 @@ export function Subjects() {
     setKey('wsub', [...list('wsub'), ...missing.map((name, i) => ({ id: now + i, name, created: new Date().toISOString() }))]);
   }, [missing.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const syncSkill = (after: any, before?: any) => {
-    const name = String(after?.name || '').trim();
-    if (!name) return;
-    const wasName = String(before?.name || '').trim();
-    const isSkill = !!after?.isSkill;
-    const match = (s: any) => {
-      const t = String(s.title || '').trim().toLowerCase();
-      return t === name.toLowerCase() || (!!wasName && t === wasName.toLowerCase());
-    };
-    const existing = list('sk').find(match);
-    if (!isSkill) return;
-    const now = new Date().toISOString();
-    const details = { title: name, photo: after.photo || null, notes: after.notes || '', edited: now };
-    if (existing) {
-      setKey('sk', (rows: any[] | undefined) => (rows || []).map((s: any) => match(s) ? { ...s, ...details } : s));
-    } else {
-      add('sk', { id: Date.now(), ...details, status: 'Want to learn', created: now });
-    }
+    const next = syncSubjectSkills(list('sk'), [], { after, before, create: true });
+    if (next !== list('sk')) setKey('sk', next);
   };
+  // existing subjects (e.g. the built-in Mathematics) already have a cover photo: bring their Skills into step on open
+  const didSync = useRef(false);
+  useEffect(() => {
+    if (didSync.current) return;
+    didSync.current = true;
+    const skills = syncSubjectSkills(list('sk'), list('wsub'));
+    if (skills !== list('sk')) setKey('sk', skills);
+    const subs = fillSubjectPhotos(list('wsub'), skills);
+    if (subs !== list('wsub')) setKey('wsub', subs);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const changeWords = (name: string, to: (subj: string[]) => string[]) => {
     const edited = new Date().toISOString();
     wordsNow.current = wordsNow.current.map((w: any) => (inSub(w, name) ? { ...w, subj: to([].concat(w.subj || [])), edited } : w));
