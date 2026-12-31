@@ -1186,6 +1186,15 @@ export function Settings() {
           </div>
         ) : null}
       </Card>
+      <Card title="🌐 Open source code">
+        <p className="mu" style={{ marginTop: 0 }}>Life Manager is open source under the MIT License. View or download the full source code from GitHub.</p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+          <a className="btn" href="https://github.com/lifemangerdev/life-manager-next" target="_blank" rel="noopener noreferrer">Open on GitHub ↗</a>
+          <a className="btn" href="https://github.com/lifemangerdev/life-manager-next/archive/refs/heads/main.zip" download>⬇ Download source (.zip)</a>
+          <CopyBtn text="git clone https://github.com/lifemangerdev/life-manager-next.git" label="Copy git clone" showLabel />
+        </div>
+        <p className="mu" style={{ marginBottom: 0 }}><small>Or clone it: <code>git clone https://github.com/lifemangerdev/life-manager-next.git</code></small></p>
+      </Card>
     </>
       }
     />

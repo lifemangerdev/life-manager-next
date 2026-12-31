@@ -4,6 +4,19 @@ A personal life manager: finance, health, work, relationships, todo, habits, cal
 photos, documents, feedback, profile and settings. This is the Next.js (App Router + TypeScript) version of the
 earlier single-page app.
 
+## Open source
+
+Life Manager is open source under the [MIT License](LICENSE).
+
+- **GitHub repository:** https://github.com/lifemangerdev/life-manager-next
+- **Download source (.zip):** https://github.com/lifemangerdev/life-manager-next/archive/refs/heads/main.zip
+- **Clone:**
+  ```bash
+  git clone https://github.com/lifemangerdev/life-manager-next.git
+  ```
+
+You can also download it inside the app from **Settings → 👤 Personal → 🌐 Open source code**.
+
 ## Run it
 
 ```bash
