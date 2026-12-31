@@ -5013,9 +5013,6 @@ export function YearReflection({ year }: { year: number }) {
       </Card>
 
       <Card title="🏔️ Goals reflection">
-        <Stats>
-          <Stat l="Goals" v={goals.length} />
-        </Stats>
         <div className="pie-grid">
           <Pie title="🧭 By area" data={goalArea} mode="bar" />
         </div>
