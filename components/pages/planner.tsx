@@ -1663,10 +1663,12 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
   useEffect(() => {
     if (typeof add === 'function' && !list('monthtpl').length) add('monthtpl', { id: Date.now(), name: 'Month', html: DEFAULT_MONTH_TEMPLATE, def: true, created: new Date().toISOString() });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const scope = useScope();
+  const side: Side = scope === 'all' ? '*' : scope;
   const yearNotes = list('yearnote');
-  const yearNoteOf = (yr: number) => yearNotes.find((x: any) => String(x.year) === String(yr) && cleanHtml(x.html || '').trim());
+  const yearNoteOf = (yr: number) => yearNotes.find((x: any) => String(x.year) === String(yr) && (x.scope || 'all') === scope && cleanHtml(x.html || '').trim());
   const monthNotes = list('monthnote');
-  const monthNoteOf = (yr: number, mo: number) => monthNotes.find((x: any) => String(x.year) === String(yr) && String(x.month) === String(mo));
+  const monthNoteOf = (yr: number, mo: number) => monthNotes.find((x: any) => String(x.year) === String(yr) && String(x.month) === String(mo) && (x.scope || 'all') === scope);
   const monthHasNotes = (yr: number, mo: number) => { const n = monthNoteOf(yr, mo); return !!(n && cleanHtml(n.html || '').trim()); };
   const [sel, setSel] = useState(today());
   const currentDay = today();
@@ -1699,8 +1701,6 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
   useEffect(() => { try { const v = JSON.parse(localStorage.getItem(CAL_DAY_COLORS_KEY) || 'null'); if (Array.isArray(v) && v.length === 7 && v.every((c) => typeof c === 'string')) setDayColors(v); } catch {} }, []);
   const setDayColor = (i: number, c: string) => setDayColors((cur) => { const next = cur.slice(); next[i] = c; try { localStorage.setItem(CAL_DAY_COLORS_KEY, JSON.stringify(next)); } catch {} return next; });
   const resetDayColors = () => { setDayColors(DEFAULT_DAY_COLORS); try { localStorage.removeItem(CAL_DAY_COLORS_KEY); } catch {} };
-  const scope = useScope();
-  const side: Side = scope === 'all' ? '*' : scope;
   // 👤 / 💼 events for this mode only (personal ones, or a business's / job's)
   const evScoped = (k: string) => (k === 'ev' ? list('ev').filter((e: any) => inScope(C.ev, e, scope)) : list(k));
   // 🏔️ a goal on its target date (and its start date); 🔁 the habits due that day
@@ -1734,11 +1734,11 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
   const showHijri = S.prof?.islamicCal !== 'off';
   const s = new Date(sel + 'T12:00'), y = s.getFullYear(), m = s.getMonth();
   const [monthTheme, setMonthTheme] = useState('');
-  useEffect(() => { const n = monthNoteOf(y, m); setMonthTheme(n?.theme || ''); }, [y, m, monthNotes]);
+  useEffect(() => { const n = monthNoteOf(y, m); setMonthTheme(n?.theme || ''); }, [y, m, monthNotes, scope]);
   const saveMonthTheme = (v: string) => {
     const existing = monthNoteOf(y, m);
-    if (existing) patch('monthnote', existing.id, { theme: v, edited: new Date().toISOString() });
-    else add('monthnote', { id: Date.now(), year: y, month: m, theme: v, created: new Date().toISOString(), edited: new Date().toISOString() });
+    if (existing) patch('monthnote', existing.id, { theme: v, edited: new Date().toISOString(), scope });
+    else add('monthnote', { id: Date.now(), year: y, month: m, theme: v, scope, created: new Date().toISOString(), edited: new Date().toISOString() });
   };
   const q = Math.floor(m / 3);
   // move the selected day by a week, a month, a quarter or a year, depending on the view
@@ -4865,13 +4865,15 @@ export function YearNotesTemplates() {
 
 /** 📄 Notes for one year in All years: rich text, starting from the year notes template; saved in `yearnote`. */
 export function YearNotes({ year, onClose }: { year: number; onClose: () => void }) {
-  return <Popup title={<>🗒️ {year} notes</>} onClose={onClose} expandable><YearNotesBody year={year} done={onClose} /></Popup>;
+  const scope = useScope();
+  return <Popup title={<>🗒️ {year} notes</>} onClose={onClose} expandable><YearNotesBody key={`${scope}-${year}`} year={year} done={onClose} /></Popup>;
 }
 
 /** The year's notes editor, shared by the pop-up and the full year page. */
 function YearNotesBody({ year, done }: { year: number; done?: () => void }) {
   const { list, add, patch, readOnly } = useStore();
-  const existing = list('yearnote').find((x: any) => String(x.year) === String(year));
+  const scope = useScope();
+  const existing = list('yearnote').find((x: any) => String(x.year) === String(year) && (x.scope || 'all') === scope);
   const templates = list('yeartpl');
   const [pickTpl, setPickTpl] = useState(() => String((templates.find((t: any) => String(t.id) === String(existing?.tpl)) || templates.find((t: any) => t.def) || templates[0])?.id ?? ''));
   const [theme, setTheme] = useState(existing?.theme || '');
@@ -4887,8 +4889,8 @@ function YearNotesBody({ year, done }: { year: number; done?: () => void }) {
   const saveTo = useRef((_: string) => {});
   saveTo.current = (html) => {
     const clean = cleanHtml(html), now = new Date().toISOString();
-    if (existing) patch('yearnote', existing.id, { html: clean, tpl: pickTpl, theme, edited: now });
-    else add('yearnote', { id: Date.now(), year, html: clean, tpl: pickTpl, theme, created: now, edited: now });
+    if (existing) patch('yearnote', existing.id, { html: clean, tpl: pickTpl, theme, edited: now, scope });
+    else add('yearnote', { id: Date.now(), year, html: clean, tpl: pickTpl, theme, scope, created: now, edited: now });
   };
   const saver = useRef(autoSaver<string>((html) => saveTo.current(html), 800, setSaving)).current;
   useEffect(() => saver.flush, [saver]);
@@ -5058,7 +5060,8 @@ export function YearReflection({ year }: { year: number }) {
 /** 📖 A year's page in All years: its notes and all its reflections, once clicked. */
 export function YearPage({ year, onBack, onCalendar }: { year: number; onBack: () => void; onCalendar: () => void }) {
   const { list } = useStore();
-  const note = list('yearnote').find((x: any) => String(x.year) === String(year));
+  const scope = useScope();
+  const note = list('yearnote').find((x: any) => String(x.year) === String(year) && (x.scope || 'all') === scope);
   const [tplOpen, setTplOpen] = useState(false);
   return (
     <div className="year-page">
@@ -5070,7 +5073,7 @@ export function YearPage({ year, onBack, onCalendar }: { year: number; onBack: (
         <button type="button" className="fclear" aria-expanded={tplOpen} onClick={() => setTplOpen((v) => !v)} style={{ marginLeft: 'auto' }}>📄 Notes templates</button>
       </div>
       {tplOpen ? <YearNotesTemplates /> : null}
-      <Card title={`🗒️ ${year} notes`}><YearNotesBody year={year} /></Card>
+      <Card title={`🗒️ ${year} notes`}><YearNotesBody key={`${scope}-${year}`} year={year} /></Card>
       <YearReflection year={year} />
     </div>
   );
@@ -5124,13 +5127,15 @@ export function MonthNotesTemplates() {
 
 /** 📄 Notes for one month in All months: rich text, starting from the month notes template; saved in `monthnote`. */
 export function MonthNotes({ year, month, onClose }: { year: number; month: number; onClose: () => void }) {
-  return <Popup title={<>🗒️ {MONTH_NAMES[month]} {year} notes</>} onClose={onClose} expandable><MonthNotesBody year={year} month={month} done={onClose} /></Popup>;
+  const scope = useScope();
+  return <Popup title={<>🗒️ {MONTH_NAMES[month]} {year} notes</>} onClose={onClose} expandable><MonthNotesBody key={`${scope}-${year}-${month}`} year={year} month={month} done={onClose} /></Popup>;
 }
 
 /** The month's notes editor, shared by the pop-up and the full month page. */
 function MonthNotesBody({ year, month, done }: { year: number; month: number; done?: () => void }) {
   const { list, add, patch, readOnly } = useStore();
-  const existing = list('monthnote').find((x: any) => String(x.year) === String(year) && String(x.month) === String(month));
+  const scope = useScope();
+  const existing = list('monthnote').find((x: any) => String(x.year) === String(year) && String(x.month) === String(month) && (x.scope || 'all') === scope);
   const templates = list('monthtpl');
   const [pickTpl, setPickTpl] = useState(() => String((templates.find((t: any) => String(t.id) === String(existing?.tpl)) || templates.find((t: any) => t.def) || templates[0])?.id ?? ''));
   const [theme, setTheme] = useState(existing?.theme || '');
@@ -5146,8 +5151,8 @@ function MonthNotesBody({ year, month, done }: { year: number; month: number; do
   const saveTo = useRef((_: string) => {});
   saveTo.current = (html) => {
     const clean = cleanHtml(html), now = new Date().toISOString();
-    if (existing) patch('monthnote', existing.id, { html: clean, tpl: pickTpl, theme, edited: now });
-    else add('monthnote', { id: Date.now(), year, month, html: clean, tpl: pickTpl, theme, created: now, edited: now });
+    if (existing) patch('monthnote', existing.id, { html: clean, tpl: pickTpl, theme, edited: now, scope });
+    else add('monthnote', { id: Date.now(), year, month, html: clean, tpl: pickTpl, theme, scope, created: now, edited: now });
   };
   const saver = useRef(autoSaver<string>((html) => saveTo.current(html), 800, setSaving)).current;
   useEffect(() => saver.flush, [saver]);
@@ -5188,7 +5193,8 @@ function MonthNotesBody({ year, month, done }: { year: number; month: number; do
 /** 📖 A month's page in All months: its notes, once clicked. */
 export function MonthPage({ year, month, onBack, onCalendar }: { year: number; month: number; onBack: () => void; onCalendar: () => void }) {
   const { list } = useStore();
-  const note = list('monthnote').find((x: any) => String(x.year) === String(year) && String(x.month) === String(month));
+  const scope = useScope();
+  const note = list('monthnote').find((x: any) => String(x.year) === String(year) && String(x.month) === String(month) && (x.scope || 'all') === scope);
   const [tplOpen, setTplOpen] = useState(false);
   return (
     <div className="month-page year-page">
@@ -5200,7 +5206,7 @@ export function MonthPage({ year, month, onBack, onCalendar }: { year: number; m
         <button type="button" className="fclear" aria-expanded={tplOpen} onClick={() => setTplOpen((v) => !v)} style={{ marginLeft: 'auto' }}>📄 Notes templates</button>
       </div>
       {tplOpen ? <MonthNotesTemplates /> : null}
-      <Card title={`🗒️ ${MONTH_NAMES[month]} ${year} notes`}><MonthNotesBody year={year} month={month} /></Card>
+      <Card title={`🗒️ ${MONTH_NAMES[month]} ${year} notes`}><MonthNotesBody key={`${scope}-${year}-${month}`} year={year} month={month} /></Card>
     </div>
   );
 }
