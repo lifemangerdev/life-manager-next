@@ -78,9 +78,10 @@ export const budgetFromDoc = (k: string, r: any, id: number) => {
 };
 
 const docFiles = (row: any) => {
-  const image = row.docImage || (String(row.att?.type || '').startsWith('image/') ? row.att : null);
+  const front = row.frontPhoto || row.docImage || (String(row.att?.type || '').startsWith('image/') ? row.att : null);
+  const back = row.backPhoto || null;
   const pdf = row.docPdf || (row.att?.type === 'application/pdf' ? row.att : null);
-  return { image, pdf };
+  return { image: front, front, back, pdf };
 };
 
 /** 🔗 a safe http(s) link saved on a document, if any. */
@@ -153,7 +154,7 @@ function DocCards({ k, rows, act, inBudget }: { k: string; rows: any[]; act: { e
   return (
     <div className="doc-cards">
       {rows.map((r) => {
-        const { image, pdf } = docFiles(r);
+        const { front, back, pdf } = docFiles(r);
         const documentFile = pdf || (String(r.att?.type || '').startsWith('image/') ? null : r.att);
         const exp = expiryOf(r), name = docTitle(k, r);
         const url = docUrl(r);
@@ -170,15 +171,25 @@ function DocCards({ k, rows, act, inBudget }: { k: string; rows: any[]; act: { e
                 </button>
                 <div className="doc-file-acts"><AttQuickActs att={documentFile} name={`${name} document`} labeled /></div>
               </section>
-              <section className="doc-file-panel" aria-label="Image file">
-                <button type="button" className="doc-thumb" onClick={() => act.edit(r)} aria-label={`Edit photo for ${name}`}>
-                  <small className="doc-thumb-name">Photo</small>
-                  {image ? <AttImg att={image} alt="Document photo" /> : <>
+              <section className="doc-file-panel" aria-label="Front photo">
+                <button type="button" className="doc-thumb" onClick={() => act.edit(r)} aria-label={`Edit front photo for ${name}`}>
+                  <small className="doc-thumb-name">Front photo</small>
+                  {front ? <AttImg att={front} alt="Front photo" /> : <>
                     <span className="doc-thumb-ic" aria-hidden="true">🖼️</span>
-                    <small className="doc-thumb-name">No photo</small>
+                    <small className="doc-thumb-name">No front photo</small>
                   </>}
                 </button>
-                <div className="doc-file-acts"><AttQuickActs att={image} name={`${name} photo`} labeled /></div>
+                <div className="doc-file-acts"><AttQuickActs att={front} name={`${name} front photo`} labeled /></div>
+              </section>
+              <section className="doc-file-panel" aria-label="Back photo">
+                <button type="button" className="doc-thumb" onClick={() => act.edit(r)} aria-label={`Edit back photo for ${name}`}>
+                  <small className="doc-thumb-name">Back photo</small>
+                  {back ? <AttImg att={back} alt="Back photo" /> : <>
+                    <span className="doc-thumb-ic" aria-hidden="true">🖼️</span>
+                    <small className="doc-thumb-name">No back photo</small>
+                  </>}
+                </button>
+                <div className="doc-file-acts"><AttQuickActs att={back} name={`${name} back photo`} labeled /></div>
               </section>
             </div>
             <div className="doc-body">
@@ -305,7 +316,7 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
   const folderName = (d: DocSection) => folderStyle(d)?.name || d.t;
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const matches = (d: DocSection, r?: any) => {
-    const text = [folderName(d), d.t, r?.title, r?.no, r?.qual, r?.board, r?.year, r?.by, r?.url, r?.notes, ...(r?.tags || []), r?.docImage?.name, r?.docPdf?.name, r?.att?.name].filter(Boolean).join(' ').toLocaleLowerCase();
+    const text = [folderName(d), d.t, r?.title, r?.no, r?.qual, r?.board, r?.year, r?.by, r?.url, r?.notes, ...(r?.tags || []), r?.frontPhoto?.name, r?.backPhoto?.name, r?.docImage?.name, r?.docPdf?.name, r?.att?.name].filter(Boolean).join(' ').toLocaleLowerCase();
     return words.every((word) => text.includes(word));
   };
   const personalOnly = !workOnly && (side === 'life' || scope === 'life');

@@ -110,8 +110,6 @@ export function EarningsAnalytics() {
   const inRange = (r: any) => (!from || r.date >= from) && (!to || r.date <= to);
   const rows = all.filter(inRange);
   const total = sumOf(rows, 'amt');
-  const out = sumOf(list('exp').filter(inRange), 'amt');
-  const refunds = sumOf(list('rfd').filter(inRange), 'amt');
   const biggest = rows.reduce((a: any, r: any) => (!a || +r.amt > +a.amt ? r : a), null);
   const typeOf = (r: any) => String(r.type || 'Not set');
   const bankLabel = (r: any) => {
@@ -134,9 +132,6 @@ export function EarningsAnalytics() {
       </div>
       <Stats>
         <Stat l="💰 Earnings" v={money(total)} c="var(--ac)" s={`${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`} />
-        <Stat l="💸 Money out" v={money(out)} c="var(--rd)" s="expenses in the same period" />
-        <Stat l="↩️ Refunds given" v={money(refunds)} s="in the same period" />
-        <Stat l={total - out - refunds < 0 ? '⚠️ Shortfall' : '🐖 Left over'} v={money(Math.abs(total - out - refunds))} c={total - out - refunds < 0 ? 'var(--rd)' : undefined} s={total ? `${Math.round(((total - out - refunds) / total) * 100)}% of earnings` : undefined} />
         <Stat l="🏆 Biggest" v={biggest ? money(biggest.amt) : '—'} s={biggest ? `${typeOf(biggest)} · ${fmtDate(biggest.date)}` : undefined} />
       </Stats>
       <div className="an-grid">

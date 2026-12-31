@@ -15,6 +15,7 @@ import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocac
 import { scopeLocked, setScope, useScope } from '@/lib/scope';
 import { useLocalPreference } from '@/lib/useLocalPreference';
 import { fromCommas, DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, moneyFine, today, weekDays, daysAgo } from '@/lib/util';
+import { budgetBaseUnitPrice } from '@/lib/baseUnitPrice';
 import { OTHER_EXPENSE_BANK } from '@/lib/bankflow';
 import { expenseGstRate, gstAmounts, productCategoryGstRates } from '@/lib/expenseGst';
 import { budgetPayType, emiCount } from '@/lib/budgetEmi';
@@ -1646,7 +1647,7 @@ export function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
           <div className="links-amt-tw">
             <table className="links-amt-table">
               <thead>
-                <tr><th>Name</th><th>Value</th><th>Base unit</th><th className="links-amt-rmh" /></tr>
+                <tr><th>Name</th><th>Value</th><th>Base unit</th><th>Base unit price</th><th className="links-amt-rmh" /></tr>
               </thead>
               <tbody>
                 {items.map((x) => (
@@ -1660,6 +1661,9 @@ export function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
                     </td>
                     <td className="links-amt-unit">
                       <IngrBaseUnitPick value={x.unit} options={unitOpts} label={`Base unit of ${x.name}`} onPick={(u) => setUnit(x.row, u)} />
+                    </td>
+                    <td className="links-amt-baseprice">
+                      {x.row ? (() => { const v = budgetBaseUnitPrice(x.row); if (v === null) return '—'; const amt = +x.amt; const total = amt > 0 ? amt * v : v; return <>{money(total)}{amt > 0 ? <small className="mu"> {amt} × {money(v)}</small> : <small className="mu"> per {x.row?.baseUnit || 'unit'}</small>}</>; })() : '—'}
                     </td>
                     <td className="links-amt-rm">
                       <button type="button" className="links-amt-del" aria-label={`Remove ${x.name}`} title={`Remove ${x.name}`} onClick={() => setVals(vals.filter((v) => keyOf(v) !== x.key))}>×</button>

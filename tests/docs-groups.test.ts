@@ -26,7 +26,8 @@ it('🪪 Docs is one page divided into Government docs and Other docs', async ()
   await act(async () => { aadhaar.click(); });
   const previews = document.querySelector('.doc-cardx .doc-previews')!;
   expect(previews.textContent).toContain('No document');
-  expect(previews.textContent).toContain('No photo');
+  expect(previews.textContent).toContain('No front photo');
+  expect(previews.textContent).toContain('No back photo');
   expect(document.querySelector('.doc-cardx .doc-tags')?.textContent).toContain('Needs update');
   const edit = el.querySelector<HTMLButtonElement>('.doc-acts button[aria-label^="Edit"]')!;
   await act(async () => edit.click());
@@ -69,7 +70,7 @@ it('shows the photo alongside the PDF on an opened document card', async () => {
     await act(async () => el.querySelector<HTMLButtonElement>('[aria-label="Open My Documents"]')!.click());
     const card = el.querySelector('.doc-cardx')!;
     expect(card.querySelector('img[alt="First page preview"]')?.getAttribute('src')).toBe('data:image/jpeg;base64,AA==');
-    expect(card.querySelector('img[alt="Document photo"]')?.getAttribute('src')).toBe(docImage.url);
+    expect(card.querySelector('img[alt="Front photo"]')?.getAttribute('src')).toBe(docImage.url);
   } finally {
     await act(async () => root.unmount());
     el.remove();
