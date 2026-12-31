@@ -172,7 +172,17 @@ form label[hidden],form .mf[hidden]{display:none!important}
 .dayv-edit{opacity:0;transition:opacity .15s;cursor:pointer}
 .dayv-card .dayv-edit{position:absolute;top:3px;right:28px;z-index:2;width:22px;height:22px;border-radius:50%;border:1px solid var(--bd);background:var(--sf);font-size:11px;line-height:1;padding:0}
 .dayv-card.tight .dayv-edit{top:1px;right:24px;width:18px;height:18px}
-.dayv-card:has(.dayv-edit) b{padding-right:48px}
+/* Only the top-line title needs room for the ▶ / ✎ buttons; never pad every <b> inside the sentence. */
+@media(hover:none){
+  .dayv-card:has(.dayv-edit)>.dayv-sentence{padding-right:48px}
+  .dayv-card:not(:has(.dayv-edit)):has(.dayv-tt)>.dayv-sentence{padding-right:24px}
+  .dayv-card.tight.has-notes>.dayv-sentence{padding-right:0}
+}
+@media(hover:hover) and (pointer:fine){
+  .dayv-card:has(.dayv-tt):is(:hover,:focus-within)>.dayv-sentence{padding-right:24px}
+  .dayv-card:has(.dayv-edit):is(:hover,:focus-within)>.dayv-sentence{padding-right:48px}
+  .dayv-card.tight.has-notes:is(:hover,:focus-within)>.dayv-sentence{padding-right:0}
+}
 .dayv-any-entry{display:inline-flex;align-items:center}
 .dayv-card:hover .dayv-edit,.dayv-card:focus-within .dayv-edit,.dayv-any-entry:hover .dayv-edit,.dayv-any-entry:focus-within .dayv-edit{opacity:1}
 @media(hover:none){.dayv-edit{opacity:1}}
@@ -186,7 +196,7 @@ form label[hidden],form .mf[hidden]{display:none!important}
   :is(.line,tr,.ccard):is(:hover,:focus-within) .sch-play,.sch-play:is(:hover,:focus-visible){opacity:1}
 }
 @media (hover:none){.dayv-tt{opacity:.85}}
-.dayv-card.tight .dayv-tt{top:1px;width:18px;height:18px}.dayv-card b{padding-right:24px}
+.dayv-card.tight .dayv-tt{top:1px;width:18px;height:18px}.dayv-card>b{padding-right:24px}
 .dayv.fit{max-height:none;overflow:hidden}
 .dayv-any{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.dayv-any-tog{margin-right:4px}
 .fclear.now-btn{border-color:var(--rd);color:var(--rd);font-weight:600}
@@ -201,7 +211,7 @@ form label[hidden],form .mf[hidden]{display:none!important}
 .tag.dayv-chip.dayv-todo{border:1px dashed var(--ac)}.tag.dayv-chip.dayv-goal{border:1px dashed var(--s5)}
 .dayv-lane{position:absolute;inset:0 6px 0 0}
 .dayv-card{--dayv-block-accent:var(--ac);position:absolute;border-left:4px solid var(--dayv-block-accent);background:color-mix(in srgb,var(--dayv-block-accent) 42%,#111827);color:#f8fafc;border-radius:8px;padding:4px 8px;overflow:hidden;display:flex;flex-direction:column;gap:1px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dayv-block-accent) 75%,#e2e8f0),0 1px 3px rgba(0,0,0,.18);font-size:13px}
-.dayv-card b,.dayv-sentence{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dayv-card small{color:inherit;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dayv-card>b,.dayv-sentence{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dayv-card small{color:inherit;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .activity-color-dot {
   display: inline-block; width: .65em; height: .65em; margin-inline-end: .4em;
   border-radius: 50%; outline: 1px solid currentColor; vertical-align: .04em;
@@ -241,7 +251,7 @@ form label[hidden],form .mf[hidden]{display:none!important}
 .dayv-card .dayv-notes,.dayv-chip .dayv-notes{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-width:0;overflow:hidden;white-space:normal;overflow-wrap:anywhere;color:inherit;font-size:11px;line-height:1.3}
 .dayv-card .dayv-notes{flex:none}
 .dayv-card.tight.has-notes{padding-right:23px}
-.dayv-card.tight.has-notes b{max-width:35%;padding-right:0}
+.dayv-card.tight.has-notes>.dayv-sentence{max-width:35%;padding-right:0}
 .dayv-card.tight.has-notes small:not(.dayv-notes){max-width:30%}
 .dayv-card.tight .dayv-notes{flex:1}
 .tag.dayv-chip.has-notes{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;border-radius:8px}
