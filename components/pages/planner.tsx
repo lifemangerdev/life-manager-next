@@ -13,7 +13,7 @@ import { ALL_BIZ, bizIds, C, placesOf, MOODS, PROB_STATUS, NAV, onSide, type Sid
 import { useScope } from '@/lib/scope';
 import { remindersQuiet } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
-import { workoutOn } from '@/lib/workout';
+import { onDay as workoutDay, workoutOn } from '@/lib/workout';
 import { foodsOf } from '@/lib/dishes';
 import { dayMoney } from '@/lib/daymoney';
 import { finishedOn } from '@/lib/resources';
@@ -29,7 +29,7 @@ import { journalClock, journalDailyId } from '@/lib/journal';
 import { DAYS, fmtDate, fmtDateTime, fmtTime, ld, money, today, hijri, weekDays, weekPos, weekStartOf, fmtMins, sumOf } from '@/lib/util';
 import { inertBox, linkHtml } from '@/lib/links';
 import { autoSaver } from '@/lib/autosave';
-import { DEFAULT_YEAR_TEMPLATE, notesFromTemplate } from '@/lib/notesTemplate';
+import { DEFAULT_YEAR_TEMPLATE, DEFAULT_MONTH_TEMPLATE, notesFromTemplate } from '@/lib/notesTemplate';
 import { searchData } from '@/lib/search';
 import { ActivityDetailView, AddPopup, ArchivedFold, Card, Popup, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
@@ -1598,8 +1598,8 @@ export function dayItems(d: string, list: (k: string) => any[]) {
 
 const Chip = ({ x, onOpen }: { x: CalItem; onOpen?: (event: { id: unknown; date: string }) => void }) => (onOpen && x.id != null && x.date
   // 📌 an event opens its page
-  ? <button type="button" className="cchip cchip-open" title={`Open: ${x.t}`} onClick={(e) => { e.stopPropagation(); onOpen({ id: x.id, date: x.date! }); }}><i style={{ background: KINDS[x.k][1] }} />{x.t}</button>
-  : <span className="cchip" title={`${KINDS[x.k][0]}: ${x.t}`}><i style={{ background: KINDS[x.k][1] }} />{x.t}</span>
+  ? <button type="button" className={`cchip cchip-open ${x.k}`} title={`Open: ${x.t}`} onClick={(e) => { e.stopPropagation(); onOpen({ id: x.id, date: x.date! }); }}><i style={{ background: KINDS[x.k][1] }} />{x.t}</button>
+  : <span className={`cchip ${x.k}`} title={`${KINDS[x.k][0]}: ${x.t}`}><i style={{ background: KINDS[x.k][1] }} />{x.t}</span>
 );
 
 /** 📌 A calendar event as its own page: when and what it's for, its 🔖 status (one tap: Scheduled / Done / Missed) and notes. */
@@ -1630,29 +1630,44 @@ export function EventPage({ id, occurrence, onClose, onEdit }: { id: unknown; oc
   );
 }
 
-type CalView = 'week' | 'month' | 'quarter' | 'year' | 'years' | 'months';
+type CalView = 'week' | 'month' | 'quarter' | 'year' | 'years' | 'months' | 'weeks';
 const iso = (y: number, m: number, d: number) => ld(new Date(y, m, d));
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const CAL_VIEW_LABEL: Record<CalView, string> = { week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year', years: 'All years', months: 'All months' };
+const CAL_VIEW_LABEL: Record<CalView, string> = { week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year', years: 'All years', months: 'All months', weeks: 'All weeks' };
 
 export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOnly?: boolean; contentOwner?: string } = {}) {
   const { S, list, add, patch } = useStore();
   const nav = useContext(NavCtx);
+  const birthYear = S?.me?.dob ? new Date(S.me.dob).getFullYear() : null;
   const [view, setViewState] = useState<CalView>('month');
   useEffect(() => {
     try { const v = localStorage.getItem('lifemgr-cal-view'); if (v === 'month' || v === 'week' || v === 'quarter' || v === 'year' || v === 'years' || v === 'months' || v === 'allmonths' || v === 'all-months' || v === 'all months') setViewState(v === 'allmonths' || v === 'all-months' || v === 'all months' ? 'months' : v); } catch {}
   }, []);
   const setView = (v: CalView) => { setViewState(v); try { localStorage.setItem('lifemgr-cal-view', v); } catch {} };
   const [yearsMore, setYearsMore] = useState(0);
+  const [yearSearch, setYearSearch] = useState('');
+  const [monthSearch, setMonthSearch] = useState('');
+  const [monthsPrev, setMonthsPrev] = useState(0);
+  const [monthsMore, setMonthsMore] = useState(0);
+  const [weeksPrev, setWeeksPrev] = useState(0);
+  const [weeksMore, setWeeksMore] = useState(0);
+  const [weekSearch, setWeekSearch] = useState('');
+  const [allViewMode, setAllViewMode] = useState<'grid' | 'list' | 'table'>('grid');
   const [yearPage, setYearPage] = useState<number | null>(null);
+  const [monthPage, setMonthPage] = useState<{ year: number; month: number } | null>(null);
   const [yearTplOpen, setYearTplOpen] = useState(false);
+  const [monthTplOpen, setMonthTplOpen] = useState(false);
   useEffect(() => {
     if (typeof add === 'function' && !list('yeartpl').length) add('yeartpl', { id: Date.now(), name: 'Year', html: DEFAULT_YEAR_TEMPLATE, def: true, created: new Date().toISOString() });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (typeof add === 'function' && !list('monthtpl').length) add('monthtpl', { id: Date.now(), name: 'Month', html: DEFAULT_MONTH_TEMPLATE, def: true, created: new Date().toISOString() });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const yearNotes = list('yearnote');
   const yearNoteOf = (yr: number) => yearNotes.find((x: any) => String(x.year) === String(yr) && cleanHtml(x.html || '').trim());
   const monthNotes = list('monthnote');
   const monthNoteOf = (yr: number, mo: number) => monthNotes.find((x: any) => String(x.year) === String(yr) && String(x.month) === String(mo));
+  const monthHasNotes = (yr: number, mo: number) => { const n = monthNoteOf(yr, mo); return !!(n && cleanHtml(n.html || '').trim()); };
   const [sel, setSel] = useState(today());
   const currentDay = today();
   const evApi = useRef<{ add: (d?: Record<string, string>) => void; edit: (r: any) => void } | null>(null);
@@ -1660,7 +1675,22 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
   // planned meals come last, after what's only on that day; they're personal, so Work mode leaves them out
   const personal = useScope() !== 'work';
   // 🏋️ that weekday's workout plan; it opens from the day below
-  const workoutChip = (d: string): CalItem[] => { const ex = workoutOn(d, DAYS[(new Date(d + 'T12:00').getDay() + 6) % 7], list('wp'), today()); return ex.length ? [{ k: 'wp', t: `🏋️ ${ex.join(', ')}` }] : []; };
+  const workoutChip = (d: string): CalItem[] => {
+    const dayName = DAYS[(new Date(d + 'T12:00').getDay() + 6) % 7];
+    const ex = workoutOn(d, dayName, list('wp'), today());
+    if (!ex.length) return [];
+    const groups = new Map<string, string[]>();
+    list('wp').forEach((row: any) => {
+      if (!workoutDay(row, dayName)) return;
+      const name = String(row.ex || '').trim();
+      if (!name) return;
+      const muscle = String(row.mus || '').trim() || 'Other';
+      if (!groups.has(muscle)) groups.set(muscle, []);
+      if (!groups.get(muscle)!.includes(name)) groups.get(muscle)!.push(name);
+    });
+    const lines = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([muscle, names]) => `${muscle}\n  - ${names.join('\n  - ')}`).join('\n');
+    return [{ k: 'wp', t: `🏋️\n${lines}` }];
+  };
   const [shown, setShownState] = useState<Record<string, boolean>>(() => Object.fromEntries(CAL_SHOW.map(([k, , on]) => [k, on])));
   useEffect(() => { try { const v = JSON.parse(localStorage.getItem(CAL_SHOW_KEY) || 'null'); if (v && typeof v === 'object') setShownState((cur) => ({ ...cur, ...v })); } catch {} }, []);
   const flipShown = (k: string) => setShownState((cur) => { const next = { ...cur, [k]: !cur[k] }; try { localStorage.setItem(CAL_SHOW_KEY, JSON.stringify(next)); } catch {} return next; });
@@ -1716,7 +1746,7 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
     if (view === 'week') setSel(iso(y, m, s.getDate() + 7 * n));
     else if (view === 'year') setSel(iso(y + n, m, 1));
     else if (view === 'quarter') setSel(iso(y, q * 3 + 3 * n, 1));
-    else if (view === 'years' || view === 'months') return;
+    else if (view === 'years' || view === 'months' || view === 'weeks') return;
     else setSel(iso(y, m + n, 1));
   };
   const monday = new Date(y, m, s.getDate() - weekPos(s)); // the week's first day (Settings › Start week on)
@@ -1725,12 +1755,38 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
   const yearsStart = currentYear - 90;
   const yearsEnd = currentYear + 100 + yearsMore * 100;
   const years = Array.from({ length: yearsEnd - yearsStart + 1 }, (_, i) => yearsStart + i);
-  const allMonthsList = Array.from({ length: 24 }, (_, i) => {
-    const d = new Date(s.getFullYear(), s.getMonth() + i, 1);
+  const yearSearchTerm = yearSearch.trim().toLowerCase();
+  const visibleYears = years.filter((yr) => {
+    if (!yearSearchTerm) return true;
+    if (String(yr).includes(yearSearchTerm)) return true;
+    const note = yearNoteOf(yr);
+    return !!note?.theme && String(note.theme).toLowerCase().includes(yearSearchTerm);
+  });
+  const allMonthsList = Array.from({ length: 24 + monthsMore * 12 }, (_, i) => {
+    const d = new Date(s.getFullYear(), s.getMonth() + i - monthsPrev * 12, 1);
     return { year: d.getFullYear(), month: d.getMonth(), label: `${MONTH_NAMES[d.getMonth()]} (${d.getFullYear()})`, alt: `${MONTH_NAMES[d.getMonth()]} ( ${d.getFullYear()} )` };
   });
+  const monthSearchTerm = monthSearch.trim().toLowerCase();
+  const visibleMonths = allMonthsList.filter((mo) => {
+    if (!monthSearchTerm) return true;
+    return mo.label.toLowerCase().includes(monthSearchTerm) || String(mo.year).includes(monthSearchTerm) || MONTH_NAMES[mo.month].toLowerCase().includes(monthSearchTerm);
+  });
+  const birthDob = S.me?.dob ? new Date(String(S.me.dob) + 'T12:00') : null;
+  const currentWeekNo = birthDob ? Math.floor((new Date(today() + 'T12:00').getTime() - birthDob.getTime()) / 604800000) + 1 : 1;
+  const allWeeksList = Array.from({ length: 52 + weeksMore * 52 }, (_, i) => {
+    const n = currentWeekNo - weeksPrev * 52 + i;
+    if (n < 1 || !birthDob) return null;
+    const start = new Date(birthDob.getTime() + (n - 1) * 604800000);
+    const end = new Date(start.getTime() + 6 * 864e5);
+    return { no: n, start: iso(start.getFullYear(), start.getMonth(), start.getDate()), end: iso(end.getFullYear(), end.getMonth(), end.getDate()), label: `Week #${n}` };
+  }).filter(Boolean) as { no: number; start: string; end: string; label: string }[];
+  const weekSearchTerm = weekSearch.trim().toLowerCase();
+  const visibleWeeks = allWeeksList.filter((wk) => {
+    if (!weekSearchTerm) return true;
+    return String(wk.no).includes(weekSearchTerm) || wk.start.includes(weekSearchTerm) || wk.end.includes(weekSearchTerm) || fmtDate(wk.start).toLowerCase().includes(weekSearchTerm) || fmtDate(wk.end).toLowerCase().includes(weekSearchTerm);
+  });
   const title =
-    view === 'years' ? `All years (${yearsStart} – ${yearsEnd})` : view === 'months' ? 'All months' : view === 'year' ? String(y) : view === 'quarter' ? `Q${q + 1} ${y}` : view === 'week' ? `${fmtDate(week[0])} – ${fmtDate(week[6])}` : `${MONTH_NAMES[m]} ${y}`;
+    view === 'years' ? `All years (${yearsStart} – ${yearsEnd})` : view === 'months' ? 'All months' : view === 'weeks' ? 'All weeks' : view === 'year' ? String(y) : view === 'quarter' ? `Q${q + 1} ${y}` : view === 'week' ? `${fmtDate(week[0])} – ${fmtDate(week[6])}` : `${MONTH_NAMES[m]} ${y}`;
 
   // days left in the week / month / quarter / year on screen, counted from today
   const [pStart, pEnd] =
@@ -1797,6 +1853,8 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
 
   if (yearPage != null) return <YearPage year={yearPage} onBack={() => setYearPage(null)}
     onCalendar={() => { setSel(iso(yearPage, 0, 1)); setView('year'); setYearPage(null); }} />;
+  if (monthPage != null) return <MonthPage year={monthPage.year} month={monthPage.month} onBack={() => setMonthPage(null)}
+    onCalendar={() => { setSel(iso(monthPage.year, monthPage.month, 1)); setView('month'); setMonthPage(null); }} />;
   const selItems = items(sel);
   return (
     <>
@@ -1805,10 +1863,10 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
           {view !== 'years' && view !== 'months' ? <button onClick={() => move(-1)} aria-label="Previous">‹</button> : <span />}
           <b>{title}</b>
           {view !== 'years' && view !== 'months' ? <button onClick={() => move(1)} aria-label="Next">›</button> : <span />}
-          <button onClick={() => { setSel(today()); setYearsMore(0); }}>Today</button>
+          <button onClick={() => { setSel(today()); setYearsMore(0); setMonthsPrev(0); setMonthsMore(0); setWeeksPrev(0); setWeeksMore(0); }}>Today</button>
           <button type="button" className="btn addbtn" onClick={() => evApi.current?.add({ date: sel })} title={`Add ${contentOnly ? 'content' : 'an event'} on ${fmtDate(sel)}`}>＋ {contentOnly ? 'Add content' : 'Add event'}</button>
           <div className="vtog" role="group" aria-label="Calendar view" style={{ marginLeft: 'auto' }}>
-            {(['week', 'month', 'quarter', 'year', 'years', 'months'] as CalView[]).map((v) => (
+            {(['week', 'month', 'quarter', 'year', 'years', 'months', 'weeks'] as CalView[]).map((v) => (
               <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{CAL_VIEW_LABEL[v]}</button>
             ))}
           </div>
@@ -1831,7 +1889,7 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
             <button type="button" className="fclear" onClick={resetDayColors}>Reset</button>
           </div>
         ) : null}
-        {countdown}
+        {view !== 'years' && view !== 'weeks' ? countdown : null}
         {view === 'month' ? monthGrid(y, m, false) : null}
         {view === 'week' ? (
           <div className="wk">
@@ -1848,46 +1906,149 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
           </div>
         ) : null}
         {view === 'year' || view === 'quarter' ? (
+          <>
+          {view === 'year' ? <div className="cal-years-bar"><button type="button" className="btn now-btn" onClick={() => { const el = document.querySelector('.yrm.now'); if (el && typeof (el as any).scrollIntoView === 'function') (el as any).scrollIntoView({ block: 'center', behavior: 'smooth' }); }}>Now</button></div> : null}
           <div className="yr">
             {MONTH_NAMES.map((name, mm) => (view === 'quarter' && Math.floor(mm / 3) !== q ? null :
-              <div key={name} className="yrm">
+              <div key={name} className={'yrm' + (view === 'year' && y === new Date().getFullYear() && mm === new Date().getMonth() ? ' now' : '')}>
                 <button className="yrt" onClick={() => { setSel(iso(y, mm, 1)); setView('month'); }}>{name}</button>
                 {monthGrid(y, mm, true)}
               </div>
             ))}
           </div>
+          </>
         ) : null}
         {view === 'years' ? (
           <>
+            <div className="cal-years-bar">
+              <input type="search" aria-label="Search years" placeholder="Search years" value={yearSearch} onChange={(e) => setYearSearch(e.target.value)} style={{ width: 220 }} />
+              <button type="button" className="fclear" aria-expanded={yearTplOpen} onClick={() => setYearTplOpen((v) => !v)}>Notes templates</button>
+              <button type="button" className="btn" onClick={() => { const el = document.querySelector('.cal-year-page.t'); if (el && typeof (el as any).scrollIntoView === 'function') (el as any).scrollIntoView({ block: 'center', behavior: 'smooth' }); }}>This year</button>
+              <button type="button" className="btn" onClick={() => { setSel(today()); const el = document.querySelector('.cal-year-page.t'); if (el && typeof (el as any).scrollIntoView === 'function') (el as any).scrollIntoView({ block: 'center', behavior: 'smooth' }); }}>Now</button>
+              <span className="vtog" role="group" aria-label="All years view" style={{ marginLeft: 'auto' }}>
+                {(['grid', 'list', 'table'] as const).map((v) => <button key={v} type="button" className={allViewMode === v ? 'on' : ''} onClick={() => setAllViewMode(v)}>{v === 'grid' ? 'Grid' : v === 'list' ? 'List' : 'Table'}</button>)}
+              </span>
+            </div>
+            {allViewMode === 'grid' ? (
             <div className="yr cal-years" aria-label="All years">
-              {years.map((yr) => (
-                <div key={yr} className={'cal-year cal-year-page' + (yr === currentYear ? ' t' : '')} data-past={yr < currentYear || undefined}>
+              {visibleYears.map((yr) => (
+                <div key={yr} className={'cal-year cal-year-page' + (yr === currentYear ? ' t' : '') + (birthYear != null && yr >= birthYear && yr <= currentYear ? ' life' : '')} data-past={yr < currentYear || undefined}>
                   <button type="button" className={'cal-year-open' + (yr === y ? ' on' : '') + (yearNoteOf(yr) ? ' has' : '')} aria-label={`Open ${yr} page`} title={`Open ${yr} page`} onClick={() => setYearPage(yr)}>
                     <span className="cal-year-num">{yr}</span>
+                    {birthYear != null && yr >= birthYear ? <span className="cal-year-no">#{yr - birthYear + 1}</span> : null}
                     <span className="cal-year-note-label">{yearNoteOf(yr) ? '📝 Notes added' : '🗒️ Add notes'}</span>
                   </button>
                   <button type="button" className="cal-year-cal" aria-label={`Open ${yr} calendar`} title={`Open ${yr} calendar`} onClick={() => { setSel(iso(yr, 0, 1)); setView('year'); }}>📅</button>
                 </div>
               ))}
             </div>
+            ) : allViewMode === 'list' ? (
+            <ul className="cal-all-list">
+              {visibleYears.map((yr) => (
+                <li key={yr} className={yr === currentYear ? 't' : ''}>
+                  <button type="button" onClick={() => setYearPage(yr)}>{yr}{birthYear != null && yr >= birthYear ? ` #${yr - birthYear + 1}` : ''} {yearNoteOf(yr) ? '📝 Notes added' : '🗒️ Add notes'}</button>
+                  <button type="button" onClick={() => { setSel(iso(yr, 0, 1)); setView('year'); }}>📅</button>
+                </li>
+              ))}
+            </ul>
+            ) : (
+            <div className="tw"><table><thead><tr><th>Year</th><th>Notes</th></tr></thead><tbody>{visibleYears.map((yr) => <tr key={yr} className={yr === currentYear ? 't' : ''}><td><button type="button" onClick={() => setYearPage(yr)}>{yr}{birthYear != null && yr >= birthYear ? ` #${yr - birthYear + 1}` : ''}</button></td><td>{yearNoteOf(yr) ? '📝 Notes added' : '🗒️ Add notes'}</td><td><button type="button" onClick={() => { setSel(iso(yr, 0, 1)); setView('year'); }}>📅</button></td></tr>)}</tbody></table></div>
+            )}
             <div className="cal-years-bar">
-              <button type="button" className="fclear" aria-expanded={yearTplOpen} onClick={() => setYearTplOpen((v) => !v)}>📄 Notes templates</button>
               <button type="button" className="btn" onClick={() => setYearsMore((n) => n + 1)}>Load more years</button>
             </div>
             {yearTplOpen ? <YearNotesTemplates /> : null}
           </>
         ) : null}
         {view === 'months' ? (
-          <div className="yr cal-months" aria-label="All months">
-            {allMonthsList.map((mo) => (
-              <div key={mo.label} className="cal-month">
-                <button type="button" className="cal-month-open" aria-label={`Open ${mo.label}`} onClick={() => { setSel(iso(mo.year, mo.month, 1)); setView('month'); }}>
-                  <span className="cal-month-label">{mo.label}</span>
-                  <span className="cal-month-alt" style={{ display: 'none' }}>{mo.alt}</span>
-                </button>
-              </div>
-            ))}
+          <>
+          <div className="cal-years-bar">
+            <input type="search" aria-label="Search months" placeholder="Search months" value={monthSearch} onChange={(e) => setMonthSearch(e.target.value)} style={{ width: 220 }} />
+            <button type="button" className="btn" onClick={() => setMonthsPrev((n) => n + 1)}>Load previous months</button>
+            <span className="vtog" role="group" aria-label="All months view" style={{ marginLeft: 'auto' }}>
+              {(['grid', 'list', 'table'] as const).map((v) => <button key={v} type="button" className={allViewMode === v ? 'on' : ''} onClick={() => setAllViewMode(v)}>{v === 'grid' ? 'Grid' : v === 'list' ? 'List' : 'Table'}</button>)}
+            </span>
           </div>
+          {allViewMode === 'grid' ? (
+          <div className="yr cal-months" aria-label="All months">
+            {visibleMonths.map((mo) => {
+              const now = new Date();
+              const isCurrent = mo.year === now.getFullYear() && mo.month === now.getMonth();
+              const isPast = mo.year < now.getFullYear() || (mo.year === now.getFullYear() && mo.month < now.getMonth());
+              const has = monthHasNotes(mo.year, mo.month);
+              return (
+                <div key={mo.label} className={'cal-month cal-month-page' + (isCurrent ? ' t' : '')} data-past={isPast || undefined}>
+                  <button type="button" className={'cal-month-open' + (has ? ' has' : '')} aria-label={`Open ${mo.label} page`} onClick={() => setMonthPage({ year: mo.year, month: mo.month })}>
+                    <span className="cal-month-label">{mo.label}</span>
+                    <span className="cal-month-note-label">{has ? 'Notes added' : 'Add notes'}</span>
+                    <span className="cal-month-alt" style={{ display: 'none' }}>{mo.alt}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          ) : allViewMode === 'list' ? (
+          <ul className="cal-all-list">
+            {visibleMonths.map((mo) => (
+              <li key={mo.label} className={mo.year === new Date().getFullYear() && mo.month === new Date().getMonth() ? 't' : ''}>
+                <button type="button" onClick={() => setMonthPage({ year: mo.year, month: mo.month })}>{mo.label} {monthHasNotes(mo.year, mo.month) ? '📝 Notes added' : '🗒️ Add notes'}</button>
+              </li>
+            ))}
+          </ul>
+          ) : (
+          <div className="tw"><table><thead><tr><th>Month</th><th>Notes</th></tr></thead><tbody>{visibleMonths.map((mo) => <tr key={mo.label} className={mo.year === new Date().getFullYear() && mo.month === new Date().getMonth() ? 't' : ''}><td><button type="button" onClick={() => setMonthPage({ year: mo.year, month: mo.month })}>{mo.label}</button></td><td>{monthHasNotes(mo.year, mo.month) ? '📝 Notes added' : '🗒️ Add notes'}</td></tr>)}</tbody></table></div>
+          )}
+          <div className="cal-years-bar">
+            <button type="button" className="btn" onClick={() => setMonthsMore((n) => n + 1)}>Load more months</button>
+          </div>
+          </>
+        ) : null}
+        {view === 'weeks' ? (
+          <>
+            {!birthDob ? (
+              <p className="mu">Add your date of birth in Profile to see your weeks.</p>
+            ) : (
+              <>
+                <div className="cal-years-bar">
+                  <input type="search" aria-label="Search weeks" placeholder="Search weeks" value={weekSearch} onChange={(e) => setWeekSearch(e.target.value)} style={{ width: 220 }} />
+                  <button type="button" className="btn" onClick={() => { const el = document.querySelector('.cal-month-page.t'); if (el && typeof (el as any).scrollIntoView === 'function') (el as any).scrollIntoView({ block: 'center', behavior: 'smooth' }); }}>Now</button>
+                  <button type="button" className="btn" onClick={() => setWeeksPrev((n) => n + 1)}>Load previous weeks</button>
+                  <span className="vtog" role="group" aria-label="All weeks view" style={{ marginLeft: 'auto' }}>
+                    {(['grid', 'list', 'table'] as const).map((v) => <button key={v} type="button" className={allViewMode === v ? 'on' : ''} onClick={() => setAllViewMode(v)}>{v === 'grid' ? 'Grid' : v === 'list' ? 'List' : 'Table'}</button>)}
+                  </span>
+                </div>
+                {allViewMode === 'grid' ? (
+                <div className="yr cal-months" aria-label="All weeks">
+                  {visibleWeeks.map((wk) => {
+                    const isCurrent = wk.start <= today() && today() <= wk.end;
+                    const isPast = wk.end < today();
+                    return (
+                      <div key={wk.no} className={'cal-month cal-month-page' + (isCurrent ? ' t' : '')} data-past={isPast || undefined}>
+                        <button type="button" className="cal-month-open" aria-label={`Open week ${wk.no}`} onClick={() => { setSel(wk.start); setView('week'); }}>
+                          <span className="cal-month-label">Week #{wk.no}</span>
+                          <span className="cal-month-note-label">{fmtDate(wk.start)} – {fmtDate(wk.end)}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                ) : allViewMode === 'list' ? (
+                <ul className="cal-all-list">
+                  {visibleWeeks.map((wk) => (
+                    <li key={wk.no} className={wk.start <= today() && today() <= wk.end ? 't' : ''}>
+                      <button type="button" onClick={() => { setSel(wk.start); setView('week'); }}>Week #{wk.no} · {fmtDate(wk.start)} – {fmtDate(wk.end)}</button>
+                    </li>
+                  ))}
+                </ul>
+                ) : (
+                <div className="tw"><table><thead><tr><th>Week</th><th>Dates</th></tr></thead><tbody>{visibleWeeks.map((wk) => <tr key={wk.no} className={wk.start <= today() && today() <= wk.end ? 't' : ''}><td><button type="button" onClick={() => { setSel(wk.start); setView('week'); }}>Week #{wk.no}</button></td><td>{fmtDate(wk.start)} – {fmtDate(wk.end)}</td></tr>)}</tbody></table></div>
+                )}
+                <div className="cal-years-bar">
+                  <button type="button" className="btn" onClick={() => setWeeksMore((n) => n + 1)}>Load more weeks</button>
+                </div>
+              </>
+            )}
+          </>
         ) : null}
         {!contentOnly && (
           <div className="clegend">
@@ -4762,7 +4923,7 @@ function YearNotesBody({ year, done }: { year: number; done?: () => void }) {
 
 /** 📊 One year's reflections, worked out from what's logged: diet, relationships, goals, time, fitness and money. */
 export function YearReflection({ year }: { year: number }) {
-  const { list } = useStore();
+  const scoped = useScopedList();
   const yr = String(year);
   const inYear = (d: any) => String(d || '').startsWith(yr);
   const countBy = (rows: any[], key: (r: any) => string) => {
@@ -4777,7 +4938,7 @@ export function YearReflection({ year }: { year: number }) {
   };
 
   // 🥗 Diet
-  const meals = list('meal').filter((r: any) => inYear(r.date));
+  const meals = scoped('meal').filter((r: any) => inYear(r.date));
   const kcal = sumOf(meals, 'cal');
   const byHealth = countBy(meals, (m) => m.health === '🟢 Healthy' ? 'Healthy' : m.health === '🔴 Unhealthy' ? 'Unhealthy' : 'Unclassified');
   const bySource = countBy(meals, (m) => m.source || 'Not said');
@@ -4785,35 +4946,35 @@ export function YearReflection({ year }: { year: number }) {
 
   // 👥 Relationships: people whose first meeting (online or in person) was this year
   const firstMet = (c: any) => [c.metOnline, c.met].filter(Boolean).sort()[0];
-  const met = list('con').filter((c: any) => inYear(firstMet(c)));
-  const peopleLog = list('peopleLog').filter((r: any) => inYear(r.date));
-  const meetings = list('mt').filter((r: any) => inYear(r.date));
+  const met = scoped('con').filter((c: any) => inYear(firstMet(c)));
+  const peopleLog = scoped('peopleLog').filter((r: any) => inYear(r.date));
+  const meetings = scoped('mt').filter((r: any) => inYear(r.date));
   const metByMonth = countBy(met, (c) => MONTH_NAMES[Number(String(firstMet(c)).slice(5, 7)) - 1] || '—');
 
   // 🏔️ Goals: those started, targeted or created in this year
-  const goals = list('goal').filter((g: any) => !g.arch && (inYear(g.by) || inYear(g.start) || inYear(g.created)));
+  const goals = scoped('goal').filter((g: any) => !g.arch && (inYear(g.by) || inYear(g.start) || inYear(g.created)));
   const goalStatus = countBy(goals, (g) => String(g.status || 'Not set'));
   const goalArea = countBy(goals, (g) => String(g.area || g.wcat || '—'));
   const goalsDone = goals.filter((g: any) => g.status === 'Completed').length;
 
   // ⏱️ Time: tracked minutes by category
-  const tt = list('tt').filter((r: any) => inYear(r.date));
+  const tt = scoped('tt').filter((r: any) => inYear(r.date));
   const mins = sumOf(tt, 'mins');
   const timeByCat = sumBy(tt, (r) => String(r.cat || '—'), 'mins');
 
   // 🏋️ Physical fitness
-  const hday = list('hday').filter((r: any) => inYear(r.date));
-  const stp = list('stp').filter((r: any) => inYear(r.date));
-  const wt = list('wt').filter((r: any) => inYear(r.date)).sort((a: any, b: any) => String(a.date).localeCompare(String(b.date)));
+  const hday = scoped('hday').filter((r: any) => inYear(r.date));
+  const stp = scoped('stp').filter((r: any) => inYear(r.date));
+  const wt = scoped('wt').filter((r: any) => inYear(r.date)).sort((a: any, b: any) => String(a.date).localeCompare(String(b.date)));
   const exMinByMonth = sumBy(hday, (r) => MONTH_NAMES[Number(String(r.date).slice(5, 7)) - 1] || '—', 'exMin');
   const firstW = +(wt[0]?.w || 0), lastW = +(wt.at(-1)?.w || 0);
 
   // 💰 Money: the same cash-basis totals as a journal day, summed over the year
-  const inc = list('inc').filter((r: any) => inYear(r.date));
-  const exp = list('exp').filter((r: any) => inYear(r.date));
-  const debt = list('debt').filter((r: any) => inYear(r.date));
-  const inv = list('inv').filter((r: any) => inYear(r.date));
-  const buds = list('bud'), banks = list('bank');
+  const inc = scoped('inc').filter((r: any) => inYear(r.date));
+  const exp = scoped('exp').filter((r: any) => inYear(r.date));
+  const debt = scoped('debt').filter((r: any) => inYear(r.date));
+  const inv = scoped('inv').filter((r: any) => inYear(r.date));
+  const buds = scoped('bud'), banks = scoped('bank');
   const dates = [...new Set([...inc, ...exp, ...debt, ...inv].map((r: any) => String(r.date || r.created || '').slice(0, 10)).filter(inYear))];
   const m = { in: 0, out: 0, spent: 0, earning: 0, invested: 0, taken: 0, cleared: 0, lent: 0, donated: 0, got: 0 };
   for (const d of dates) {
@@ -4906,6 +5067,130 @@ export function YearPage({ year, onBack, onCalendar }: { year: number; onBack: (
       {tplOpen ? <YearNotesTemplates /> : null}
       <Card title={`🗒️ ${year} notes`}><YearNotesBody year={year} /></Card>
       <YearReflection year={year} />
+    </div>
+  );
+}
+
+/** 📄 Templates for each month's notes in the calendar's All months view. */
+export function MonthNotesTemplates() {
+  const { list, add, patch, del: remove } = useStore();
+  const ts = list('monthtpl');
+  const notes = list('monthnote');
+  const [sel, setSel] = useState<string>(() => String((ts.find((x: any) => x.def) || ts[0])?.id ?? ''));
+  const cur = ts.find((x: any) => String(x.id) === sel) || ts[0];
+  const [ask, setAsk] = useState<null | 'new' | 'rename'>(null);
+  const [name, setName] = useState('');
+  const used = (t: any) => notes.filter((n: any) => String(n.tpl) === String(t.id)).length;
+  const create = () => {
+    const n = name.trim();
+    if (!n) return;
+    if (ask === 'rename' && cur) patch('monthtpl', cur.id, { name: n, edited: new Date().toISOString() });
+    else { const id = Date.now(); add('monthtpl', { id, name: n, html: cur?.html || DEFAULT_MONTH_TEMPLATE, def: !ts.length, created: new Date().toISOString() }); setSel(String(id)); }
+    setAsk(null); setName('');
+  };
+  return (
+    <Card title="📄 Month notes templates">
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>A month’s notes start from its chosen template or the ⭐ default one.</p>
+      <div className="sub" role="tablist" aria-label="Month notes templates" style={{ flexWrap: 'wrap' }}>
+        {ts.map((t: any) => <button key={t.id} type="button" role="tab" aria-selected={cur?.id === t.id} className={cur?.id === t.id ? 'on' : ''} onClick={() => setSel(String(t.id))}>{t.def ? '⭐ ' : ''}{t.name} ({used(t)})</button>)}
+        <button type="button" onClick={() => { setAsk('new'); setName(''); }}>＋ New template</button>
+      </div>
+      {ask ? (
+        <div className="refadd" style={{ margin: '0 0 10px' }}>
+          <input autoFocus value={name} placeholder={ask === 'new' ? 'New template’s name' : 'Template name'} onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); create(); } else if (e.key === 'Escape') setAsk(null); }} />
+          <button type="button" className="fclear" onClick={create}>{ask === 'new' ? 'Create' : 'Rename'}</button>
+          <button type="button" className="x" aria-label="Cancel" onClick={() => setAsk(null)}>✕</button>
+        </div>
+      ) : null}
+      {cur ? (
+        <>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+            {cur.def ? <span className="tag">⭐ Default</span> : <button type="button" className="fclear" onClick={() => ts.forEach((x: any) => { if (!!x.def !== (x.id === cur.id)) patch('monthtpl', x.id, { def: x.id === cur.id }); })}>⭐ Make default</button>}
+            <button type="button" className="fclear" onClick={() => { setAsk('rename'); setName(cur.name); }}>✏️ Rename</button>
+            {ts.length > 1 ? <button type="button" className="fclear" onClick={() => { remove('monthtpl', cur.id); notes.filter((n: any) => String(n.tpl) === String(cur.id)).forEach((n: any) => patch('monthnote', n.id, { tpl: '' })); const rest = ts.filter((x: any) => x.id !== cur.id); if (cur.def && rest[0]) patch('monthtpl', rest[0].id, { def: true }); setSel(String(rest[0]?.id ?? '')); }}>✕ Delete</button> : null}
+          </div>
+          <JournalTemplateEditor key={cur.id} def={DEFAULT_MONTH_TEMPLATE} value={cur.html} onSave={(html) => patch('monthtpl', cur.id, { html, edited: new Date().toISOString() })} ph="Write this template…" />
+        </>
+      ) : <JournalTemplateEditor key="builtin" def={DEFAULT_MONTH_TEMPLATE} value={DEFAULT_MONTH_TEMPLATE} onSave={(html) => add('monthtpl', { id: Date.now(), name: 'Month', html: html || DEFAULT_MONTH_TEMPLATE, def: true, created: new Date().toISOString() })} ph="Write this template…" />}
+    </Card>
+  );
+}
+
+/** 📄 Notes for one month in All months: rich text, starting from the month notes template; saved in `monthnote`. */
+export function MonthNotes({ year, month, onClose }: { year: number; month: number; onClose: () => void }) {
+  return <Popup title={<>🗒️ {MONTH_NAMES[month]} {year} notes</>} onClose={onClose} expandable><MonthNotesBody year={year} month={month} done={onClose} /></Popup>;
+}
+
+/** The month's notes editor, shared by the pop-up and the full month page. */
+function MonthNotesBody({ year, month, done }: { year: number; month: number; done?: () => void }) {
+  const { list, add, patch, readOnly } = useStore();
+  const existing = list('monthnote').find((x: any) => String(x.year) === String(year) && String(x.month) === String(month));
+  const templates = list('monthtpl');
+  const [pickTpl, setPickTpl] = useState(() => String((templates.find((t: any) => String(t.id) === String(existing?.tpl)) || templates.find((t: any) => t.def) || templates[0])?.id ?? ''));
+  const [theme, setTheme] = useState(existing?.theme || '');
+  const ed = useRef<HTMLDivElement | null>(null);
+  const fromTemplate = (id: string) => {
+    const t = templates.find((x: any) => String(x.id) === String(id));
+    return cleanHtml(notesFromTemplate({ name: `${MONTH_NAMES[month]} ${year}` }, t?.html || DEFAULT_MONTH_TEMPLATE));
+  };
+  const opened = useRef('');
+  const [saving, setSaving] = useState(false);
+  const [wrote, setWrote] = useState(false);
+  const saveTo = useRef((_: string) => {});
+  saveTo.current = (html) => {
+    const clean = cleanHtml(html), now = new Date().toISOString();
+    if (existing) patch('monthnote', existing.id, { html: clean, tpl: pickTpl, theme, edited: now });
+    else add('monthnote', { id: Date.now(), year, month, html: clean, tpl: pickTpl, theme, created: now, edited: now });
+  };
+  const saver = useRef(autoSaver<string>((html) => saveTo.current(html), 800, setSaving)).current;
+  useEffect(() => saver.flush, [saver]);
+  const changed = () => { if (ed.current) { saver.change(ed.current.innerHTML); setWrote(true); } };
+  const edRef = (el: HTMLDivElement | null) => {
+    ed.current = el;
+    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml(existing?.html || fromTemplate(pickTpl)); opened.current = el.innerHTML; }
+  };
+  return (
+    <>
+      <div className="tb">
+        {TOOLBAR.map(([cmd, label, title, arg]) => (
+          <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); runTool(cmd, arg); }}>{label}</button>
+        ))}
+      </div>
+      <div className="ed rt" ref={edRef} contentEditable={!readOnly} suppressContentEditableWarning data-ph={`Write notes about ${MONTH_NAMES[month]} ${year}…`} onInput={changed}
+        onKeyDown={(e) => { if (ed.current) stampOnAt(e, ed.current); }} />
+      <div className="modal-act">
+        {templates.length > 1 ? (
+          <select aria-label="Month notes template" value={pickTpl} onChange={(e) => setPickTpl(e.target.value)} title="The template ↺ Start from template uses" style={{ width: 'auto' }}>
+            {templates.map((t: any) => <option key={t.id} value={String(t.id)}>{t.def ? '⭐ ' : ''}{t.name}</option>)}
+          </select>
+        ) : null}
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = fromTemplate(pickTpl); changed(); } }}>↺ Start from template</button>
+        {wrote ? <span className="mu" role="status" style={{ fontSize: 13, alignSelf: 'center' }}>{saving ? 'Saving…' : '✓ Saved'}</span> : null}
+        {wrote ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Go back to how it was when you opened it" onClick={() => { if (ed.current) { ed.current.innerHTML = opened.current; changed(); } }}>↩ Undo changes</button> : null}
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>Theme<input type="text" value={theme} onChange={(e) => setTheme(e.target.value)} placeholder="e.g. Consistency" style={{ width: 180 }} onBlur={() => { const clean = ed.current ? cleanHtml(ed.current.innerHTML) : ''; saveTo.current(clean); }} /></label>
+        {done ? <button type="button" className="btn" onClick={() => { saver.flush(); done(); }}>Done</button> : null}
+      </div>
+    </>
+  );
+}
+
+/** 📖 A month's page in All months: its notes, once clicked. */
+export function MonthPage({ year, month, onBack, onCalendar }: { year: number; month: number; onBack: () => void; onCalendar: () => void }) {
+  const { list } = useStore();
+  const note = list('monthnote').find((x: any) => String(x.year) === String(year) && String(x.month) === String(month));
+  const [tplOpen, setTplOpen] = useState(false);
+  return (
+    <div className="month-page year-page">
+      <div className="cn" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+        <button type="button" className="fclear" onClick={onBack}>← All months</button>
+        <b style={{ fontSize: 20 }}>{MONTH_NAMES[month]} {year}</b>
+        {note?.theme ? <span className="tag">🎨 {note.theme}</span> : null}
+        <button type="button" className="fclear" onClick={onCalendar}>Open {MONTH_NAMES[month]} calendar</button>
+        <button type="button" className="fclear" aria-expanded={tplOpen} onClick={() => setTplOpen((v) => !v)} style={{ marginLeft: 'auto' }}>📄 Notes templates</button>
+      </div>
+      {tplOpen ? <MonthNotesTemplates /> : null}
+      <Card title={`🗒️ ${MONTH_NAMES[month]} ${year} notes`}><MonthNotesBody year={year} month={month} /></Card>
     </div>
   );
 }
