@@ -1527,8 +1527,8 @@ const KINDS: Record<string, [string, string]> = {
   goal: ['Goal', 'var(--s3)'], hab: ['Habit', 'var(--s5)'], bud: ['Budget payment', 'var(--s7)'],
 };
 /** What the calendar can show, with the default visibility for each browser. */
-const CAL_SHOW: [string, string, boolean][] = [['ev', '📅 Events', true], ['goal', '🏔️ Goals', true], ['fest', '🎊 Festivals & holidays', true], ['todo', '☐ Todo', false], ['meal', '🍽️ Meal plan', false], ['wp', '🏋️ Workout plan', false], ['hab', '🔁 Habits', false], ['bud', '💳 Budget payments', true],
-  ['bday', '🎂 Birthday', true], ['anniv', '💍 Marriage anniversary', true], ['death', '🕊️ Death anniversary', true]];
+const CAL_SHOW: [string, string, boolean, boolean?][] = [['ev', '📅 Events', true], ['goal', '🏔️ Goals', true], ['fest', '🎊 Festivals & holidays', true], ['todo', '☐ Todo', false], ['meal', '🍽️ Meal plan', false, true], ['wp', '🏋️ Workout plan', false, true], ['hab', '🔁 Habits', false], ['bud', '💳 Budget payments', true],
+  ['bday', '🎂 Birthday', true, true], ['anniv', '💍 Marriage anniversary', true, true], ['death', '🕊️ Death anniversary', true, true]];
 const CAL_SHOW_KEY = 'lifemgr-cal-show';
 // 🎨 a distinct background colour per day column in the Week view (remembered in this browser); `i` is the day's index in weekDays()
 const CAL_DAY_COLORS_KEY = 'lifemgr-cal-day-colors';
@@ -1565,12 +1565,12 @@ function eventChip(event: CalendarEvent, date: string): CalItem {
 }
 
 /** Everything on a date, festivals included, tagged by kind. */
-export function calItems(d: string, list: (k: string) => any[], me?: any, prof?: any): CalItem[] {
+export function calItems(d: string, list: (k: string) => any[], me?: any, prof?: any, personal = true): CalItem[] {
   const md = d.slice(5), out: CalItem[] = [];
   const fest = festivalOn(d, prof);
   if (fest) out.push({ k: 'fest', t: '🎊 ' + fest });
   if (FIXED_DAYS[md]) out.push({ k: 'fest', t: '🎊 ' + FIXED_DAYS[md] });
-  if (me?.dob && me.dob.slice(5) === md && yearsSince(me.dob, d) >= 0) out.push({ k: 'bday', t: `🎂 Your birthday (${yearsSince(me.dob, d)})` });
+  if (personal && me?.dob && me.dob.slice(5) === md && yearsSince(me.dob, d) >= 0) out.push({ k: 'bday', t: `🎂 Your birthday (${yearsSince(me.dob, d)})` });
   list('ev').filter((e) => eventOccursOn(e, d)).forEach((e) => out.push(eventChip(e, d)));
   list('mt').filter((m) => m.date === d).forEach((m) => out.push({ k: 'mt', t: '💼 ' + (m.time ? fmtTime(m.time) + ' ' : '') + m.title }));
   // a task with a start time shows as a time block (start – end), else at its due time
@@ -1582,7 +1582,7 @@ export function calItems(d: string, list: (k: string) => any[], me?: any, prof?:
   ([['bk', '📖', 'Finished'], ['crs', '🎓', 'Completed'], ['video', '▶️', 'Watched']] as const).forEach(([k, i, doneSt]) =>
     list(k).filter((x) => x.due === d && x.status !== doneSt).forEach((x) => out.push({ k: 'todo', t: `${i} ${x.title}` }))
   );
-  list('con').forEach((c) => {
+  if (personal) list('con').forEach((c) => {
     if (c.bday && !c.died && c.bday.slice(5) === md && yearsSince(c.bday, d) >= 0) out.push({ k: 'bday', t: `🎂 ${c.name}’s birthday (${yearsSince(c.bday, d)})` });
     if (c.anniv && c.anniv.slice(5) === md && yearsSince(c.anniv, d) > 0) out.push({ k: 'anniv', t: `💍 ${c.name}’s anniversary (${yearsSince(c.anniv, d)} yrs)` });
     // death anniversaries come round every year on the same date (not in the year itself)
@@ -1724,7 +1724,7 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
   const items = (d: string): CalItem[] => contentOnly
     ? contentEvents.filter((event) => eventOccursOn(event, d)).map((event) => eventChip(event, d))
     : [
-        ...calItems(d, evScoped, S.me, S.prof).filter((x) => !(x.k in shown) || shown[x.k] || (x.k === 'mt' && shown.ev)),
+        ...calItems(d, evScoped, S.me, S.prof, personal).filter((x) => !(x.k in shown) || shown[x.k] || (x.k === 'mt' && shown.ev)),
         ...budgetChips(d),
         ...(shown.goal ? goalChips(d) : []),
         ...(shown.hab ? habChips(d) : []),
@@ -1874,7 +1874,7 @@ export function Calendar({ contentOnly = false, contentOwner = '' }: { contentOn
         {!contentOnly && (
           <div className="cal-show" role="group" aria-label="Show on the calendar">
             <span className="mu">Show:</span>
-            {CAL_SHOW.map(([k, l]) => <button key={k} type="button" className={'cal-tog' + (shown[k] ? ' on' : '')} aria-pressed={!!shown[k]} onClick={() => flipShown(k)}>{shown[k] ? '✓ ' : ''}{l}</button>)}
+            {CAL_SHOW.filter(([, , , personalOnly]) => !personalOnly || personal).map(([k, l]) => <button key={k} type="button" className={'cal-tog' + (shown[k] ? ' on' : '')} aria-pressed={!!shown[k]} onClick={() => flipShown(k)}>{shown[k] ? '✓ ' : ''}{l}</button>)}
           </div>
         )}
         {view === 'week' ? (
