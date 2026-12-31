@@ -25,7 +25,7 @@ import { dineOutMeal } from '@/lib/dineOut';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { useLocalPreference } from '@/lib/useLocalPreference';
-import { BIZ_CATS_KEY, bizIds, C, RECUR, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, jobLabel, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
+import { BIZ_CATS_KEY, bizIds, C, RECUR, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, invTypeDetails, INV_TYPE_ICONS, invTypeLabel, INV_TYPES, jobLabel, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { guessCategory } from '@/lib/guesscat';
 import { syncBackLinks } from '@/lib/backlinks';
 import { useBizAreas } from '../useBizAreas';
@@ -418,7 +418,10 @@ export function FinOverview() {
         title: 'Cash transfers', rows: cashTransfers.map((r) => ({ label: r.notes || (r.to === CASH ? 'Cash withdrawal' : 'Cash deposit'), date: r.date, amount: transferCash([r]) })),
       }, ...(cashAdjustments.length ? [transactions('Balance adjustments', cashAdjustments, () => 'Balance adjustment')] : [])] },
     investments: { label: '💹 Investments', amount: assets, details: () => [{
-      title: 'Current values', rows: investments.map((r) => ({ label: r.name || 'Investment', note: r.type, amount: +r.val || 0 })),
+      title: 'Current values', rows: investments.map((r) => {
+        const extra = invTypeDetails(r).slice(0, 3).join(' · ');
+        return { label: r.name || 'Investment', note: [invTypeLabel(r.type), extra].filter(Boolean).join(' · '), amount: +r.val || 0 };
+      }),
     }] },
     owed: { label: '💳 Owed to others', amount: owed, color: owed ? 'var(--rd)' : undefined, details: () => [debtDetails('Outstanding debts', owedRows)] },
     lent: { label: '🤝 Lent to others', amount: lent, details: () => [debtDetails('Amounts owed to you', lentRows)] },
@@ -3628,19 +3631,99 @@ function DebtSide({ side }: { side: Side }) {
 export const Invest = () => <SideTabs page={InvestSide} />;
 function InvestSide({ side }: { side: Side }) {
   const { list } = useStore();
+  const [typePick, setTypePick] = useState('All');
   const rows = list('inv').filter((r: any) => onSide(r, side));
   const c = sumOf(rows, 'cost'), v = sumOf(rows, 'val');
+  const byType = new Map<string, any[]>();
+  rows.forEach((r: any) => {
+    const t = invTypeLabel(r.type);
+    if (!byType.has(t)) byType.set(t, []);
+    byType.get(t)!.push(r);
+  });
+  const orderTypes = (a: string, b: string) => {
+    const ia = INV_TYPES.indexOf(a), ib = INV_TYPES.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
+  };
+  const typesPresent = [...byType.keys()].sort(orderTypes);
+  const detailLine = (r: any) => {
+    const t = invTypeLabel(r.type);
+    const parts = invTypeDetails(r);
+    const gain = (+r.val || 0) - (+r.cost || 0);
+    const pct = +r.cost > 0 ? ` (${gain >= 0 ? '+' : ''}${((gain / +r.cost) * 100).toFixed(1)}%)` : '';
+    return (
+      <span style={{ display: 'block', marginTop: 3 }}>
+        <span className="tag" style={{ fontWeight: 600 }}>{INV_TYPE_ICONS[t] || '🧩'} {t}</span>
+        {parts.map((p) => <span key={p} className="tag" style={{ background: 'transparent', border: '1px solid var(--bd)', color: 'var(--mu)' }}>{p}</span>)}
+        {(+r.cost || +r.val) ? (
+          <span className="tag" style={{ background: 'transparent', border: '1px solid var(--bd)', color: gain >= 0 ? 'var(--ac)' : 'var(--rd)' }}>
+            {gain >= 0 ? '+' : ''}{money(gain)}{pct}
+          </span>
+        ) : null}
+      </span>
+    );
+  };
   return (
     <Tabbed
       label="💹 Holdings"
       analytics={
-        <Stats>
-          <Stat l="Invested" v={money(c)} />
-          <Stat l="Current value" v={money(v)} />
-          <Stat l="Gain / loss" v={money(v - c)} c={v >= c ? 'var(--ac)' : 'var(--rd)'} />
-        </Stats>
+        <>
+          <Stats>
+            <Stat l="Invested" v={money(c)} />
+            <Stat l="Current value" v={money(v)} />
+            <Stat l="Gain / loss" v={money(v - c)} c={v >= c ? 'var(--ac)' : 'var(--rd)'} />
+          </Stats>
+          <Card title="🧩 By type">
+            {rows.length ? (
+              <>
+                <Pie title={v > 0 ? 'Current value by type' : 'Invested amount by type'} mode="pie" fmt={money} data={Object.fromEntries(typesPresent.map((t) => [`${INV_TYPE_ICONS[t] || ''} ${t}`.trim(), sumOf(byType.get(t)!, v > 0 ? 'val' : 'cost')]))} />
+                <div className="tw" style={{ marginTop: 12 }}>
+                  <table>
+                    <thead><tr><th>Type</th><th style={{ textAlign: 'right' }}>Holdings</th><th style={{ textAlign: 'right' }}>Invested</th><th style={{ textAlign: 'right' }}>Current value</th><th style={{ textAlign: 'right' }}>Gain / loss</th></tr></thead>
+                    <tbody>
+                      {typesPresent.map((t) => {
+                        const rs = byType.get(t)!;
+                        const tc = sumOf(rs, 'cost'), tv = sumOf(rs, 'val'), g = tv - tc;
+                        return (
+                          <tr key={t}>
+                            <td><button type="button" className="lk" onClick={() => setTypePick(t)}>{INV_TYPE_ICONS[t] || '🧩'} {t}</button></td>
+                            <td style={{ textAlign: 'right' }}>{rs.length}</td>
+                            <td style={{ textAlign: 'right' }}>{money(tc)}</td>
+                            <td style={{ textAlign: 'right' }}>{money(tv)}</td>
+                            <td style={{ textAlign: 'right', color: g >= 0 ? 'var(--ac)' : 'var(--rd)' }}>{g >= 0 ? '+' : ''}{money(g)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : <p className="mu" style={{ margin: 0 }}>Add an investment to see its breakdown by type.</p>}
+          </Card>
+        </>
       }
-      main={<Crud key={side} k="inv" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} empty="Nothing here yet." />}
+      main={
+        <>
+          <div className="pills" style={{ marginBottom: 10 }}>
+            {['All', ...INV_TYPES, ...typesPresent.filter((t) => !INV_TYPES.includes(t))].map((t) => {
+              const n = t === 'All' ? rows.length : (byType.get(t)?.length || 0);
+              return (
+                <button key={t} type="button" className={typePick === t ? 'on' : ''} onClick={() => setTypePick(t)}>
+                  {t === 'All' ? '🧩 All types' : `${INV_TYPE_ICONS[t] || '🏷️'} ${t}`}{n ? ` (${n})` : ''}
+                </button>
+              );
+            })}
+          </div>
+          <Crud
+            key={side}
+            k="inv"
+            filter={(r) => onSide(r, side) && (typePick === 'All' || invTypeLabel(r.type) === typePick)}
+            defaults={{ ...sideDefaults(side), ...(typePick !== 'All' ? { type: typePick } : {}) }}
+            underName={detailLine}
+            notesUnderName
+            empty={typePick === 'All' ? 'Nothing here yet.' : `No ${typePick} investments yet — add one below.`}
+          />
+        </>
+      }
     />
   );
 }
