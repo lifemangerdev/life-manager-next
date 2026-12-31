@@ -1526,6 +1526,7 @@ export const C: Record<string, Collection> = {
     f('name', 'Subject', '🎓'),
     f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, crop: 16 / 9 }),
     f('fav', 'Favourite?', '⭐', 'checkbox', { filter: true }),
+    f('isSkill', 'Is it skill also?', '🛠️', 'checkbox', { opt: true, filter: true }),
     f('parent', 'Parent subject', '↳', 'ref', { ref: 'wsub', rl: (r) => r.name, none: '— Top-level subject', opt: true, search: true, noCol: true, noShow: true }),
     f('notes', 'Notes', '🗒️'),
   ], sort: 'name', asc: true, unique: 'name' },

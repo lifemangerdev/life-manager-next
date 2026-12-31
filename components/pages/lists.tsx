@@ -409,18 +409,18 @@ export function ListsOverview() {
       </div>
       <div className="hg">
         <HomeCard cover bare={noInfo} go="lists:area" icon="🧭" title="Areas" rows={[['Life areas', n('pcat')], ['With a cover photo', list('pcat').filter((a: any) => a.photo).length]]} />
-        <HomeCard bare={noInfo} go="lists:prodcat" icon="🛍️" title="Product Categories" rows={[['Categories', n(PRODCAT_KEY)]]} />
+        <HomeCard cover defCover bare={noInfo} go="lists:prodcat" icon="🛍️" title="Product Categories" rows={[['Categories', n(PRODCAT_KEY)]]} />
         <HomeCard cover bare={noInfo} go="lists:val" icon="💎" title="Values" rows={[['Values', scoped('val').length], ['With a cover photo', scoped('val').filter((v: any) => v.photo).length]]} />
-        <HomeCard cover bare={noInfo} go="lists:uval" icon="🚫" title="Un-values" rows={[['Un-values', scoped('uval').length], ['With a cover photo', scoped('uval').filter((v: any) => v.photo).length]]} />
+        <HomeCard cover defCover bare={noInfo} go="lists:uval" icon="🚫" title="Un-values" rows={[['Un-values', scoped('uval').length], ['With a cover photo', scoped('uval').filter((v: any) => v.photo).length]]} />
                 <HomeCard cover bare={noInfo} go="places:x" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
         <HomeCard cover bare={noInfo} go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
         <HomeCard cover bare={noInfo} go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
-        <HomeCard bare={noInfo} go="lists:decision" icon="⚖️" title="Decisions" rows={[['Decisions', n('decision')]]} />
+        <HomeCard cover defCover bare={noInfo} go="lists:decision" icon="⚖️" title="Decisions" rows={[['Decisions', n('decision')]]} />
         {shownHere('weak') ? <HomeCard cover bare={noInfo} go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} /> : null}
         <HomeCard cover bare={noInfo} go="lists:act" icon="🧩" title="Activity list" rows={[['Activities', acts.filter((a) => a.uses.some((u) => u.main)).length], ['Sub-activities', acts.filter((a) => a.uses.some((u) => !u.main)).length], ['With a photo', acts.filter((a) => a.photo).length]]} />
         <HomeCard bare={noInfo} go="lists:activityAchievementLog" icon="🏅" title="Activity , Failures & Achievements Logger"
           rows={[['Activities', activityEntries.filter((entry: any) => entry.type === 'Activity').length], ['Failures', activityEntries.filter((entry: any) => entry.type === 'Failure').length], ['Achievements', activityEntries.filter((entry: any) => entry.type === 'Achievement').length]]} />
-        <HomeCard cover bare={noInfo} go="lists:prob" icon="🧱" title="Problems" rows={[['Active', list('prob').filter(isActiveProb).length], ['Past', list('prob').filter((r: any) => !isActiveProb(r)).length]]} />
+        <HomeCard cover defCover bare={noInfo} go="lists:prob" icon="🧱" title="Problems" rows={[['Active', list('prob').filter(isActiveProb).length], ['Past', list('prob').filter((r: any) => !isActiveProb(r)).length]]} />
         {shownHere('dream') ? <HomeCard cover bare={noInfo} go="lists:dream" icon="🌙" title="Sleep dream log" rows={[['Dreams', list('dream').length], ['Last', list('dream').map((d: any) => String(d.date || '')).sort().pop() || '—']]} /> : null}
         {shownHere('mood') ? <HomeCard cover bare={noInfo} go="lists:mood" icon="😊" title="Feelings, mood & urges" rows={[['Today', todayMood ? todayMood.mood : '—'], ['Days logged', moodDays], ['Logs', moods.length], ['🌊 Urges today', list('urge').filter((u: any) => u.date === today()).length]]} /> : null}
         {shownHere('feat') ? <HomeCard cover bare={noInfo} go="lists:feat" icon="✨" title="Features" rows={[['Features', scoped('feat').length], ['In progress', scoped('feat').filter((r: any) => r.status === 'In progress').length], ['Released', scoped('feat').filter((r: any) => r.status === 'Released').length]]} /> : null}
@@ -1620,7 +1620,7 @@ export function Weaknesses() {
 
 /** 🎓 Study › Subjects: what your words are filed under, how many are in each, and those words a click away. Renaming or deleting one changes its words too. */
 export function Subjects() {
-  const { list, setKey } = useStore();
+  const { list, setKey, add } = useStore();
   const [openSub, setOpenSub] = useState<string | null>(null);
   const [openWord, setOpenWord] = useState<any>(null);
   const [subjectTab, setSubjectTab] = useState<'all' | 'fav'>('all');
@@ -1645,6 +1645,13 @@ export function Subjects() {
     const now = Date.now();
     setKey('wsub', [...list('wsub'), ...missing.map((name, i) => ({ id: now + i, name, created: new Date().toISOString() }))]);
   }, [missing.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const syncSkill = (r: any) => {
+    const name = String(r?.name || '').trim();
+    if (!r?.isSkill || !name) return;
+    const exists = list('sk').some((s: any) => String(s.title || '').trim().toLowerCase() === name.toLowerCase());
+    if (exists) return;
+    add('sk', { id: Date.now(), title: name, status: 'Want to learn', created: new Date().toISOString() });
+  };
   const changeWords = (name: string, to: (subj: string[]) => string[]) => {
     const edited = new Date().toISOString();
     wordsNow.current = wordsNow.current.map((w: any) => (inSub(w, name) ? { ...w, subj: to([].concat(w.subj || [])), edited } : w));
@@ -1663,7 +1670,8 @@ export function Subjects() {
         filter={subjectTab === 'fav' ? (subject) => !!subject.fav : undefined}
         onOpen={(r) => setOpenSub(r.name)}
         extra={[{ l: 'Words', ic: '🔤', cell: (r) => <button type="button" className="fclear" onClick={() => setOpenSub(r.name)}>🔤 {(counts.get(String(r.name).toLowerCase()) || 0).toLocaleString('en-IN')}</button> }]}
-        onEdited={(before, after) => { if (before.name !== after.name) changeWords(before.name, (l) => [...new Set(l.map((s) => (s.toLowerCase() === before.name.toLowerCase() ? after.name : s)))]); }}
+        onAdded={(r) => syncSkill(r)}
+        onEdited={(before, after) => { if (before.name !== after.name) changeWords(before.name, (l) => [...new Set(l.map((s) => (s.toLowerCase() === before.name.toLowerCase() ? after.name : s)))]); syncSkill(after); }}
         onDeleted={(r) => changeWords(r.name, (l) => l.filter((s) => s.toLowerCase() !== String(r.name).toLowerCase()))}
       />
       {openSub && !openWord ? (
