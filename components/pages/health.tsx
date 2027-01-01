@@ -390,6 +390,7 @@ export function FoodLogger() {
 
 /** 📊 Food logger analytics, for a period: totals, meal times, homemade vs outside, what you eat most, and calories day by day. */
 const FOOD_PERIODS = [
+  ['yesterday', 'Yesterday'],
   ['this-week', 'This week'],
   ['last-week', 'Last week'],
   ['this-month', 'This month'],
@@ -403,6 +404,12 @@ function foodPeriodBounds(period: FoodPeriod, date: string): [from: string, befo
   const current = new Date(date + 'T12:00');
   const monthStart = (offset: number) => ld(new Date(current.getFullYear(), current.getMonth() + offset, 1));
   switch (period) {
+    case 'yesterday': {
+      const y = new Date(date + 'T12:00');
+      y.setDate(y.getDate() - 1);
+      const yd = ld(y);
+      return [yd, date];
+    }
     case 'this-week': return [weekStartOf(date)];
     case 'last-week': {
       const before = weekStartOf(date);

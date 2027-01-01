@@ -459,7 +459,11 @@ describe('dish meal type', () => {
   it('has your labels', async () => {
     const { C, ASK_FIRST } = await import('@/lib/config');
     expect((C.dish.f.find((x: any) => x.n === 'dkind') as any).o).toEqual(['Sabzi', 'Curry', 'Snack', 'Beverage', 'Bread', 'Other', 'Sweet', 'Rice']);
+    expect((C.dish.f.find((x: any) => x.n === 'dkind') as any).l).toBe('Dish type');
+    expect((C.dish.f.find((x: any) => x.n === 'mealType') as any).o).toEqual(['Breakfast', 'Pre-workout meal', 'Post-workout meal', 'Lunch', 'Dinner', 'Bed diet']);
+    expect((C.dish.f.find((x: any) => x.n === 'mtype') as any).o).toEqual(expect.not.arrayContaining(['Breakfast', 'Pre-workout meal', 'Post-workout meal', 'Lunch', 'Dinner']));
     expect(ASK_FIRST.dish).toContain('dkind');
+    expect(ASK_FIRST.dish).toContain('mealType');
   });
 });
 describe('Todo', () => {
