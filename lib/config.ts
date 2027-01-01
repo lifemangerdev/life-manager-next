@@ -2355,7 +2355,7 @@ export const NAV: NavItem[] = [
     { k: 'skin', t: 'Skin care', g: 'Belongings', hideIn: 'work' }, { k: 'cloth', t: 'Grooming', g: 'Belongings', hideIn: 'work' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings', hideIn: 'work' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   // 📍 Places (was Lists › Places) and, at work, 🏢 Organization (also in Lists) have their own place under Archive
-  { k: 'places', t: 'Places', i: '📍', subs: [{ k: 'x', t: 'Places' }] },
+  { k: 'places', t: 'Places', i: '📍', subs: [{ k: 'x', t: 'Places list' }, { k: 'plog', t: 'Place logger' }] },
   { k: 'org', t: 'Organization', i: '🏢', scope: 'work', subs: [{ k: 'x', t: 'Organization' }] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },
   { k: 'photos', t: 'Photos', i: '🖼️', subs: [{ k: 'x', t: 'Photos' }] },
