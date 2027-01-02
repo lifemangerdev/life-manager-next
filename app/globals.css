@@ -80,7 +80,7 @@ td{padding:8px;border-bottom:1px solid var(--bd)}.done td:not(:last-child){text-
 .hmap .hk[data-past] { filter: saturate(.72); }
 @media(max-width:520px){.finance-calendar{padding:8px}.finance-calendar-grid{gap:2px}.finance-calendar-day{padding:3px;gap:2px}}
 .isel{width:auto;font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;border:1px solid var(--bd);background:var(--sf);color:var(--mu);cursor:pointer}
-.isel.s-in-progress{color:var(--am);border-color:var(--am)}.isel.s-must{color:var(--rd);border-color:var(--rd)}.isel.s-should{color:var(--am);border-color:var(--am)}.isel.s-learning{color:var(--am);border-color:var(--am)}.isel.s-mastered{color:var(--ac);border-color:var(--ac);background:var(--acs)}.isel.s-completed{color:var(--ac);border-color:var(--ac);background:var(--acs)}
+.isel.s-in-progress{color:#2563eb;border-color:#2563eb}.isel.s-to-watch{color:#8b5a2b;border-color:#8b5a2b}.isel.s-watched{color:#16a34a;border-color:#16a34a}.isel.s-must{color:var(--rd);border-color:var(--rd)}.isel.s-should{color:var(--am);border-color:var(--am)}.isel.s-learning{color:var(--am);border-color:var(--am)}.isel.s-mastered{color:var(--ac);border-color:var(--ac);background:var(--acs)}.isel.s-completed{color:var(--ac);border-color:var(--ac);background:var(--acs)}
 .life{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;padding:14px 16px;border-radius:12px;background:var(--acs)}
 .lifen{display:flex;flex-wrap:wrap;gap:8px 28px}.lifen div{display:flex;align-items:baseline;gap:6px}.lifen b{font-size:28px;line-height:1.1;color:var(--ac);font-variant-numeric:tabular-nums}.lifen span{font-size:13px;color:var(--mu)}.lifen .lic{align-self:center;display:grid;place-items:center;width:34px;height:34px;margin-right:2px;border-radius:50%;background:var(--sf);box-shadow:0 1px 3px rgba(0,0,0,.08);font-size:17px;font-style:normal;line-height:1}
 .nested-items{display:flex;flex-direction:column;gap:5px;min-width:180px}.nested-item{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}.nested-item label{display:flex;align-items:center;gap:6px}.nested-add{display:flex;align-items:center;gap:5px}.nested-add input{min-width:0;width:100%;padding:5px 7px;font-size:13px}.nested-add button{padding:5px 8px;font-size:12px}
@@ -293,7 +293,7 @@ nav.open{transform:none;visibility:visible}
 }
 @media(prefers-reduced-motion:reduce){nav{transition:none}}
 
-.tag{display:inline-block;background:var(--acs);border-radius:99px;padding:1px 8px;margin:1px 3px 1px 0;font-size:12px;white-space:nowrap}.lk{background:none;border:0;padding:0;font:inherit;color:var(--ac);cursor:pointer;white-space:nowrap}
+.tag{display:inline-block;background:var(--acs);border-radius:99px;padding:1px 8px;margin:1px 3px 1px 0;font-size:12px;white-space:nowrap}select.goal-status-chip{width:auto;min-width:0;display:inline-block}.lk{background:none;border:0;padding:0;font:inherit;color:var(--ac);cursor:pointer;white-space:nowrap}
 .tag.budget-previously-bought{background:#dbeeff;color:#174779}
 [data-cost-type="Fixed cost"],
 select:is([name="ctype"],[data-cost-type]) option[value="Fixed cost"],
@@ -1661,11 +1661,23 @@ select.s-not-started option,select.s-in-progress option,select.s-on-hold option,
 .md-tw{overflow-x:auto}.md table{border-collapse:collapse;font-size:13px}.md th,.md td{border:1px solid color-mix(in srgb,var(--tx) 15%,transparent);padding:4px 8px;text-align:left}.md th{background:color-mix(in srgb,var(--tx) 6%,transparent)}
 /* 🗓️ Meal planner: a dish name stays on one line; the table grows and scrolls sideways to show it all */
 .mealplan td,.mealplan th{white-space:normal}
-.mealplan{overflow-x:auto}
+.mealplan{overflow-x:auto;scrollbar-width:auto}
+/* a visible horizontal scrollbar when a column is made wide (overlay scrollbars would stay hidden) */
+.mealplan::-webkit-scrollbar{height:10px;width:10px}.mealplan::-webkit-scrollbar-thumb{background:var(--bd);border-radius:6px}.mealplan::-webkit-scrollbar-track{background:transparent}
 .mealplan table{min-width:1040px}.mealplan .mp-picked-photo{width:30px;height:30px}
 .mealplan .mp-picked-dish,.mealplan .mp-picked-name{white-space:nowrap}
 .mealplan .mp-picked-name{display:block;min-width:auto;overflow:visible;overflow-wrap:normal;hyphens:none}
 .mealplan .mp-same{display:block;margin:2px 6px 0;padding:2px 8px;font-size:11.5px}
+/* ▦ Meal planner cards: one card per day, its meal slots under it */
+.mp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}
+.mp-card{min-width:0;padding:10px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--sf)}
+.mp-card.on{border-color:var(--ac);background:var(--acs)}
+.mp-card-h{display:flex;align-items:center;margin:0 0 8px;font-size:15px}
+.mp-cslot{padding:6px 0;border-top:1px solid var(--bd)}
+.mp-cslot:first-of-type{border-top:0}
+.mp-cslot-h{margin-bottom:2px;font-size:12.5px;font-weight:600;color:var(--mu)}
+.mp-cards .mp-same{display:block;margin:2px 6px 0;padding:2px 8px;font-size:11.5px}
+.mp-cards .spick.mp-add .sug-list{min-width:200px;z-index:30}
 /* ⇔ cell sizing: drag a column edge for width, a row edge for height */
 .mealplan th,.mealplan td{position:relative}
 .mealplan .mp-rz{position:absolute;touch-action:none;z-index:4}

@@ -5,6 +5,7 @@
 export const INNER_TABS: [string, string, string, string][] = [
   ['fin', 'budget', 'Buy today', 'buy-today'],
   ['fin', 'budget', 'Settings', 'settings'],
+  ['diet', 'x', 'Tomorrow', 'tomorrow'],
   ['diet', 'x', 'Food logger', 'food-logger'],
   ['diet', 'x', 'Water', 'water'],
   ['diet', 'x', 'Meal planner', 'meal-planner'],

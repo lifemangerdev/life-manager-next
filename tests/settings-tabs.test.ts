@@ -26,9 +26,10 @@ it('general settings sit in a third tab, All', async () => {
   const at = (x: string) => tabs.findIndex((t) => t.includes(x));
   expect(at('Personal')).toBeLessThan(at('Business'));
   expect(at('Business')).toBeLessThan(at('🗂️ All'));
+  expect(at('🗂️ All')).toBeLessThan(at('🗄️ Backup'));
   const moved = ['Appearance', 'Google Maps', 'Date, time & week', 'Weather', 'Seasons', 'Currency'];
   for (const x of moved) expect(el.textContent, x).not.toContain(x);
-  for (const x of ['Account', 'Reminders', 'Work access', 'Backups']) expect(el.textContent, x).toContain(x);
+  for (const x of ['Account', 'Reminders', 'Work access']) expect(el.textContent, x).toContain(x);
   const quiet = el.querySelector('[aria-label="Do Not Disturb"]')!;
   const [mobile, web] = quiet.querySelectorAll<HTMLInputElement>('input[role="switch"]');
   await act(async () => { mobile.click(); root.render(h(Settings)); });
@@ -66,6 +67,9 @@ it('general settings sit in a third tab, All', async () => {
   store.S.prof = {};
   const keys = [...el.querySelectorAll('.keys kbd')].map((k) => k.textContent);
   for (const k of ['S', 'N', 'Q', '/', 'K', 'Esc']) expect(keys).toContain(k);
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent!.includes('🗄️ Backup')) as HTMLElement).click(); });
+  expect(el.textContent).toContain('Restore points (every 10 minutes)');
+  expect(el.textContent).toContain('🗄️ Backups');
   await act(async () => { root.unmount(); });
 });
 

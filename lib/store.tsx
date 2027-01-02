@@ -950,11 +950,12 @@ export const backupInfo = (id: string) => {
 /** Backups (Settings › Backups): { id, at, size, photos, data } where data is an export file's contents. */
 export const backupDB = {
   ...files('bak'),
-  /** newest first. Only the ids are read (they say when, how big and what kind): reading inside a large backup can time out */
+  /** newest first. Only the ids are read (they say when, how big and what kind): reading inside a large backup can time out.
+   * 10-minute restore points (`snap-` ids) live in the same store but are listed separately, so they don't crowd this list. */
   list: async (): Promise<{ id: string; at: string; size: number; photos: boolean; auto: boolean }[]> => {
     const { data, error } = await supabase.from('user_files').select('id').eq('store', 'bak');
     if (error) throw error;
-    return (data as any[]).map((r) => backupInfo(r.id)).sort((a, b) => b.at.localeCompare(a.at));
+    return (data as any[]).map((r) => String(r.id)).filter((id) => !id.startsWith('snap-')).map(backupInfo).sort((a, b) => b.at.localeCompare(a.at));
   },
 };
 

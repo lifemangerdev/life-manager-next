@@ -4,7 +4,7 @@ import { locStatus } from '../LocationTracker';
 import { HealthConnectCard } from '../HealthConnectTab';
 import { MeditationDndCard } from '../MeditationDnd';
 import { Recovery } from '../Recovery';
-import { ChangeEvent, FormEvent, Fragment, useContext, useEffect, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { SUB_SEP } from '@/lib/categories';
 import { COUNTRY_CODES, CURRENCIES, Field, FONTS, LANGUAGES, MONTH_NAMES, NAV, REL_CATS_KEY, relPath, relSideOf, THEMES } from '@/lib/config';
 import { backupDB, useStore } from '@/lib/store';
@@ -17,7 +17,7 @@ import { SettingsFold } from '../SettingsFold';
 import { AddressInput, AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
 import { InstallButton, useInstall } from '../InstallApp';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
-import { readBackup, applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, KEEP_DAYS, takeBackup, backupError, backupSummary, mergeBackup } from '@/lib/backup';
+import { readBackup, applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, KEEP_DAYS, takeBackup, backupError, backupSummary, mergeBackup, SNAP_KEEP_HOURS, SNAP_MINS, snapshotList, takeSnapshot, readSnapshot, type Snapshot } from '@/lib/backup';
 import { sectionLabel } from '@/lib/askdata';
 import { WeatherLocation } from '../Weather';
 import { NavCtx } from '@/lib/navigation';
@@ -451,6 +451,136 @@ function Backups({ onNote }: { onNote: (s: string) => void }) {
       ) : null}
     </Card>
   );
+}
+
+/** 🕰️ Notion-style restore: pick any 10-minute point from now going back, and put your data back to how it was then. */
+function RestorePoints({ onNote }: { onNote: (s: string) => void }) {
+  const { S, replaceAll } = useStore();
+  const [snaps, setSnaps] = useState<Snapshot[] | null>(null);
+  const [busy, setBusy] = useState('');
+  const [sel, setSel] = useState(0); // index into `slots`, 0 = now
+  const [showAll, setShowAll] = useState(false);
+  const [ask, setAsk] = useState<{ ms: number; snap: Snapshot } | null>(null);
+  const load = () => snapshotList().then((x) => { setSnaps(x); setSel(0); }).catch(() => setSnaps([]));
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const on = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const STEP = SNAP_MINS * 60e3, MAX = Math.round(SNAP_KEEP_HOURS * 60 / SNAP_MINS);
+  // Every 10-minute slot from now back to the oldest restore point, mapped to the last snapshot saved at or before it.
+  const slots = useMemo(() => {
+    if (!snaps?.length) return [];
+    const asc = [...snaps].sort((a, b) => a.at.localeCompare(b.at));
+    const latest = Math.ceil(Date.now() / STEP) * STEP;
+    const first = Math.max(latest - (MAX - 1) * STEP, Math.floor(new Date(asc[0].at).getTime() / STEP) * STEP);
+    const out: { ms: number; snap: Snapshot }[] = [];
+    let j = asc.length - 1;
+    for (let ms = latest; ms >= first; ms -= STEP) {
+      while (j >= 0 && new Date(asc[j].at).getTime() > ms) j--;
+      if (j >= 0) out.push({ ms, snap: asc[j] });
+    }
+    return out;
+  }, [snaps, STEP, MAX]);
+  const chosen = slots[Math.min(sel, slots.length - 1)];
+  const when = (d: Date | string) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const ago = (ms: number) => {
+    const mins = Math.max(0, Math.round((Date.now() - ms) / 60e3));
+    if (mins < 1) return 'now';
+    if (mins < 60) return `${mins} min ago`;
+    const h = Math.floor(mins / 60), m = mins % 60;
+    return m ? `${h} hr ${m} min ago` : `${h} hr ago`;
+  };
+  const saveNow = async () => {
+    setBusy('Saving restore point…');
+    try { await takeSnapshot(S); onNote('Restore point saved ✓'); }
+    catch (e) { console.error(e); onNote(`Could not save a restore point: ${backupError(e)}.`); }
+    setBusy(''); load();
+  };
+  const restore = async (ms: number, snap: Snapshot) => {
+    setAsk(null); setBusy('Restoring…');
+    try {
+      // keep this moment in the timeline too, so a restore can itself be undone
+      await takeSnapshot(S).catch((e) => console.error('Could not save a restore point before restoring.', e));
+      const x = await readSnapshot(snap.id);
+      await applyBackup(x?.data, replaceAll, S[BAK_KEY], S, setBusy);
+      onNote(`Restored to ${when(new Date(ms))} ✓ (a recovery backup was saved first)`);
+      load();
+    } catch (e) { onNote(`Could not restore: ${backupError(e)}. Your recovery backup is kept if one was created.`); }
+    setBusy('');
+  };
+  const shown = snaps && (showAll ? snaps : snaps.slice(0, 24));
+  return (
+    <Card title="🕰️ Restore points (every 10 minutes)">
+      <p className="mu" style={{ marginTop: 0 }}>
+        Like Notion’s version history: a restore point is saved automatically every <b>{SNAP_MINS} minutes</b> while the app is open
+        (and when you open it), for the last {SNAP_KEEP_HOURS} hours. Slide to any 10-minute step from now back into the past and restore your data to that moment.
+        A recovery backup is saved first, so you can always come back to now.
+      </p>
+      {snaps === null ? <p className="mu">Loading restore points…</p> : !snaps.length ? (
+        <p className="mu" style={{ marginBottom: 0 }}>No restore points yet — the first one is saved shortly after the app opens, or make one now.</p>
+      ) : <>
+        {chosen ? (
+          <div style={{ margin: '12px 0 14px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+              <b>{when(new Date(chosen.ms))}</b>
+              <span className="mu">{ago(chosen.ms)} · data from {when(chosen.snap.at)}</span>
+            </div>
+            <input type="range" min={0} max={slots.length - 1} value={Math.max(0, slots.length - 1 - sel)}
+              onChange={(e) => setSel(slots.length - 1 - +e.target.value)} aria-label="Restore time" style={{ width: '100%', margin: '10px 0 4px' }} />
+            <div className="mu" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+              <span>{slots.length > 1 ? when(new Date(slots[slots.length - 1].ms)) : 'Oldest'}</span>
+              <span>Now</span>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
+              <button type="button" className="btn" disabled={!!busy} onClick={() => setAsk(chosen)}>↩ Restore to {when(new Date(chosen.ms))}</button>
+              <button type="button" className="fclear" disabled={!!busy} onClick={saveNow}>📸 Save restore point now</button>
+              {busy ? <span className="mu" role="status">{busy}</span> : null}
+            </div>
+          </div>
+        ) : null}
+        <div className="tw">
+          <table>
+            <thead><tr><th>Restore point</th><th>Data saved at</th><th>Size</th><th /></tr></thead>
+            <tbody>
+              {shown!.map((x) => (
+                <tr key={x.id}>
+                  <td>{when(x.at)} <span className="mu" style={{ fontSize: 12 }}>· {ago(new Date(x.at).getTime())}</span></td>
+                  <td className="mu">{when(x.at)}</td>
+                  <td>{fmtSize(x.size)}</td>
+                  <td style={{ textAlign: 'right' }}><button type="button" className="fclear" disabled={!!busy} onClick={() => setAsk({ ms: new Date(x.at).getTime(), snap: x })}>↩ Restore</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {snaps.length > 24 ? <button type="button" className="fclear" style={{ marginTop: 8 }} onClick={() => setShowAll(!showAll)}>{showAll ? '▴ Show fewer' : `▾ Show all ${snaps.length} restore points`}</button> : null}
+      </>}
+      {ask ? (
+        <div className="modal-bg" onClick={() => setAsk(null)}>
+          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="rp-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="rp-title">Restore to {when(new Date(ask.ms))}?</h3>
+            <p>Everything in the app goes back to how it was at that 10-minute point (saved at <b>{when(ask.snap.at)}</b>). A restore point and a recovery backup, including files, are saved first. Existing files are kept so you can recover them later.</p>
+            <div className="modal-act">
+              <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setAsk(null)}>Cancel</button>
+              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => restore(ask.ms, ask.snap)}>Restore</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+/** 🗄️ Settings › Backup: 10-minute restore points and the scheduled backups. */
+function BackupTab({ note, onNote }: { note: string; onNote: (s: string) => void }) {
+  return <>
+    {note ? <Card style={{ color: 'var(--ac)' }}>{note}</Card> : null}
+    <RestorePoints onNote={onNote} />
+    <Backups onNote={onNote} />
+  </>;
 }
 
 /* ---------- Settings ---------- */
@@ -962,7 +1092,7 @@ export function Settings() {
           </Card>
           <ShortcutsCard />
         </Fragment>
-      )], ['🆕 Updates', <Updates key="upd" />]]}
+      )], ['🗄️ Backup', <BackupTab key="backup" note={note} onNote={setNote} />], ['🆕 Updates', <Updates key="upd" />]]}
       main={
     <>
       {note ? <Card style={{ color: 'var(--ac)' }}>{note}</Card> : null}
@@ -1155,7 +1285,6 @@ export function Settings() {
         </form>
         <p className="mu" style={{ marginBottom: 0 }}>With your date of birth in Profile, the Overview page counts the days and weeks you likely have left. The worldwide average is about 73 years.</p>
       </Card>
-      <Backups onNote={setNote} />
       <Card title="🗑️ Deleted items"><Recovery /></Card>
       <Card title="Data">
         <p className="mu" style={{ marginTop: 0 }}>

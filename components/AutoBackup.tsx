@@ -1,14 +1,16 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import { useStore } from '@/lib/store';
-import { backupDue, backupError, bakSettings, pruneBackups, takeBackup } from '@/lib/backup';
+import { backupDue, backupError, bakSettings, pruneBackups, pruneSnapshots, snapshotDue, snapshotList, takeBackup, takeSnapshot } from '@/lib/backup';
 
-/** Takes the scheduled backup (Settings › Backups) when one is due, and deletes those over a week old: checked when the app opens and every hour. */
-let running = false;
+/** Takes the scheduled backup (Settings › Backups) when due, prunes old ones, and saves a 10-minute restore point (Settings › Backup). */
+let running = false, snapping = false;
 export function AutoBackup() {
-  const { S, recordBackupStatus } = useStore();
+  const { S, authenticated, recordBackupStatus } = useStore();
   const latest = useRef(S);
   latest.current = S;
+  const signedIn = useRef(authenticated);
+  signedIn.current = authenticated;
   useEffect(() => {
     const check = async () => {
       const S = latest.current, b = bakSettings(S);
@@ -27,9 +29,21 @@ export function AutoBackup() {
         running = false;
       }
     };
-    const first = setTimeout(check, 15000); // after the app has settled
+    // 🕰️ restore points: checked every minute, taken every 10 minutes while the app is open (and on launch)
+    const snapCheck = async () => {
+      if (snapping || !signedIn.current) return;
+      snapping = true;
+      try {
+        const snaps = await snapshotList();
+        if (snapshotDue(snaps)) await takeSnapshot(latest.current);
+        else await pruneSnapshots();
+      } catch (e) { console.error('Could not save a restore point.', e); }
+      finally { snapping = false; }
+    };
+    const first = setTimeout(() => { check(); snapCheck(); }, 15000); // after the app has settled
     const hourly = setInterval(check, 3600e3);
-    return () => { clearTimeout(first); clearInterval(hourly); };
+    const everyMin = setInterval(snapCheck, 60e3);
+    return () => { clearTimeout(first); clearInterval(hourly); clearInterval(everyMin); };
   }, [recordBackupStatus]);
   return null;
 }

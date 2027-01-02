@@ -4,6 +4,7 @@
  * hour it checks whether one is due — your data only changes while the app is open, so none are missed.
  */
 import { attDB, backupDB, backupId, photoDB, sealForStorage } from './store';
+import { supabase } from './supabase';
 import { readUsage, writeUsage } from './usage';
 import { isOffline } from './offline';
 import { captureAccount } from './accountSession';
@@ -64,16 +65,18 @@ async function pack(text: string) {
   return btoa(out);
 }
 /** A saved backup with its contents readable, whichever way it was saved. */
+async function unpackBackup(x: any) {
+  if (!x?.gz) return x;
+  const bytes = Uint8Array.from(atob(x.gz), (c) => c.charCodeAt(0));
+  const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  const { gz: _, ...rest } = x;
+  return { ...rest, data: JSON.parse(text) };
+}
 export async function readBackup(id: string) {
   const account = captureAccount();
   const x = await backupDB.get(id);
   account.assert();
-  if (!x?.gz) return x;
-  const bytes = Uint8Array.from(atob(x.gz), (c) => c.charCodeAt(0));
-  const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-  account.assert();
-  const { gz: _, ...rest } = x;
-  return { ...rest, data: JSON.parse(text) };
+  return unpackBackup(x);
 }
 async function saveBackup(data: any, photos: boolean, auto: boolean, at: string) {
   const account = captureAccount();
@@ -110,6 +113,69 @@ export async function takeBackup(S: any, b: BakSettings, auto: boolean) {
   await pruneBackups().catch((e) => console.error('Could not delete old backups.', e));
   if (b.dl) downloadBackup(data, `life-manager-backup-${at.slice(0, 16).replace('T', '-').replace(':', '')}.json`);
   return at;
+}
+
+/* ---------- 🕰️ 10-minute restore points (Settings › Backup, Notion-style restore) ----------
+ * Data-only snapshots are kept beside the scheduled backups in `user_files` (`store = 'bak'`) with ids starting
+ * `snap-`, so no new database table or policy is needed. AutoBackup takes one on launch and every 10 minutes while
+ * the app is open; only the ones inside SNAP_KEEP_HOURS are kept. Photos and files stay in the account, so a
+ * snapshot is small and restoring one never touches them.
+ */
+export const SNAP_MINS = 10;
+export const SNAP_KEEP_HOURS = 24;
+export type Snapshot = { id: string; at: string; size: number };
+const SNAP_PREFIX = 'snap-';
+const snapId = (ms: number, size: number) => `${SNAP_PREFIX}${ms}-${size}`;
+const parseSnap = (id: string): Snapshot | null => {
+  if (!id.startsWith(SNAP_PREFIX)) return null;
+  const [, ms, size] = id.split('-');
+  const t = +ms;
+  return Number.isFinite(t) && t > 0 ? { id, at: new Date(t).toISOString(), size: +size || 0 } : null;
+};
+
+/** Newest first. Only ids are read (they say when and how big), never the snapshot contents. */
+export async function snapshotList(): Promise<Snapshot[]> {
+  const account = captureAccount();
+  const { data, error } = await supabase.from('user_files').select('id').eq('user_id', account.id).eq('store', 'bak');
+  account.assert();
+  if (error) throw error;
+  return (data as any[]).map((r) => parseSnap(String(r.id))).filter(Boolean).sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** Whether a new restore point is due (10 minutes since the latest one, or none yet). */
+export const snapshotDue = (snaps: Snapshot[]) => !snaps.length || Date.now() - new Date(snaps[0].at).getTime() >= SNAP_MINS * 60e3 - 15e3;
+
+/** Save a data-only restore point, then delete those older than SNAP_KEEP_HOURS (the newest always stays). */
+export async function takeSnapshot(S: any) {
+  const account = captureAccount();
+  const data = await buildBackup(S, false);
+  account.assert();
+  const text = JSON.stringify(data);
+  const at = new Date().toISOString();
+  const id = snapId(Date.now(), text.length);
+  const gz = await pack(text);
+  account.assert();
+  await backupDB.put({ id, at, size: text.length, gz });
+  account.assert();
+  await pruneSnapshots().catch((e) => console.error('Could not delete old restore points.', e));
+  return at;
+}
+
+/** A restore point's contents, readable for `applyBackup`. */
+export async function readSnapshot(id: string) {
+  const account = captureAccount();
+  const x = await backupDB.get(id);
+  account.assert();
+  return unpackBackup(x);
+}
+
+/** Delete restore points older than SNAP_KEEP_HOURS, always keeping the newest. */
+export async function pruneSnapshots() {
+  const snaps = await snapshotList();
+  const cut = Date.now() - SNAP_KEEP_HOURS * 3600e3;
+  for (const x of snaps.slice(1)) {
+    if (new Date(x.at).getTime() < cut) await backupDB.remove(x.id);
+  }
 }
 
 /**

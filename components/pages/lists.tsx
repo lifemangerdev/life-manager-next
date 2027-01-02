@@ -1126,6 +1126,7 @@ function WordsCalendar({ rows, onOpen }: { rows: any[]; onOpen: (row: any) => vo
   const currentDay = today();
   const [showCreated, setShowCreated] = useState(true);
   const [showMastered, setShowMastered] = useState(true);
+  const [showLearning, setShowLearning] = useState(true);
   const byDate = new Map<string, { row: any; label: string }[]>();
   const add = (date: string, row: any, label: string) => {
     const entries = byDate.get(date) || [];
@@ -1141,6 +1142,13 @@ function WordsCalendar({ rows, onOpen }: { rows: any[]; onOpen: (row: any) => vo
       }
     }
     if (showMastered && row.status === 'Mastered' && row.doneOn) add(row.doneOn, row, 'Mastered');
+    if (showLearning && row.date) {
+      const learned = new Date(row.date);
+      if (Number.isFinite(learned.getTime())) {
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(row.date) ? row.date : ld(learned);
+        add(date, row, 'Learning');
+      }
+    }
   }
   const month = selected.slice(0, 7);
   const first = new Date(month + '-01T12:00');
@@ -1160,6 +1168,7 @@ function WordsCalendar({ rows, onOpen }: { rows: any[]; onOpen: (row: any) => vo
         <div className="dayv-tools" role="group" aria-label="Show word dates">
           <label className="mini-tick"><input type="checkbox" checked={showCreated} onChange={(e) => setShowCreated(e.target.checked)} /> Created date</label>
           <label className="mini-tick"><input type="checkbox" checked={showMastered} onChange={(e) => setShowMastered(e.target.checked)} /> Mastered date</label>
+          <label className="mini-tick"><input type="checkbox" checked={showLearning} onChange={(e) => setShowLearning(e.target.checked)} /> Learning date</label>
         </div>
         <div className="finance-calendar-grid">
           {weekDays().map((day) => <div key={day} className="finance-calendar-weekday">{day}</div>)}
@@ -1572,7 +1581,22 @@ export function Words() {
             { field: 'prio', label: 'Priority', options: [['Must', 'Must'], ['Should', 'Should'], ['Could', 'Could']] },
           ]}
           sortFields={['prio', 'pos']}
-          extra={[{ l: 'Details', ic: '📄', cell: (r) => <button type="button" className="fclear" onClick={() => setOpen(r)}>{r.html ? '📄 Open' : '📄 Fill in'}</button> }]}
+          extra={[
+            // ⏱️ one click starts the timer on this word (Study), and shows how much time it has so far
+            { l: 'Timer', ic: '⏱️', cell: (r) => {
+              const link = `word:${r.id}`;
+              const task = `learning about ${String(r.word || '').trim()}`;
+              return (
+                <span className="ttime">
+                  {fmtDur(totalMins(list('tt').filter((t: any) => String(t.todoId) === link)))}
+                  {String(St[RUN_KEY]?.todoId || '') === link
+                    ? <span className="mu">⏺ Running</span>
+                    : <button type="button" className="ttplay" title={`Start timer for “${task}”`} aria-label={`Start timer for ${task}`} onClick={(e) => { e.stopPropagation(); startTimerFor(task, 'Study', link, St[RUN_KEY], addRow, setKey); }}>▶</button>}
+                </span>
+              );
+            } },
+            { l: 'Details', ic: '📄', cell: (r) => <button type="button" className="fclear" onClick={() => setOpen(r)}>{r.html ? '📄 Open' : '📄 Fill in'}</button> },
+          ]}
           onOpen={setOpen}
           afterSave={fillTr}
           freeze
@@ -2334,8 +2358,17 @@ export function Videos() {
     };
     take('lang', 'lang'); take('inst', 'creator');
   };
+  const videoFormChange = (form: HTMLFormElement, name: string) => {
+    fromCourse(form, name);
+    if (name !== 'completedOn') return;
+    const box = (form.elements as any).namedItem('completedOn') as HTMLInputElement | null;
+    if (box?.value) {
+      const status = (form.elements as any).namedItem('status') as HTMLSelectElement | null;
+      if (status && status.value !== 'Watched') { status.value = 'Watched'; status.dispatchEvent(new Event('change', { bubbles: true })); }
+    }
+  };
   const vlist = (key: string, only?: (r: any) => boolean, empty = 'No videos saved yet.') => (
-    <StatusList key={key} k="video" label="Videos" noAnalytics only={only} statuses={['To watch', 'In progress', 'Watched']} empty={empty} tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} person={['Creator / YouTuber', 'creator']} onChange={fromCourse} extra={[timeCol, skillsCol('video')]} rowAct={play} sortFields={['prio']} />
+    <StatusList key={key} k="video" label="Videos" noAnalytics only={only} statuses={['To watch', 'In progress', 'Watched']} empty={empty} tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} person={['Creator / YouTuber', 'creator']} onChange={videoFormChange} extra={[timeCol, skillsCol('video')]} rowAct={play} sortFields={['prio']} />
   );
   const longs = all.filter((r: any) => !isShort(r)), shorts = all.filter(isShort);
   const mins = (rs: any[]) => rs.reduce((a: number, r: any) => a + (+r.dur || 0), 0);

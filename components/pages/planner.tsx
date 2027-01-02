@@ -258,7 +258,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
         lineDone={{ get: (r) => r.status === 'Completed' }}
         card={todoCard}
         defaults={{ ...tabDefaults, due: t0 }}
-        filter={(r) => inTab(r) && r.status !== 'Completed' && !!r.due && r.due <= t0}
+        filter={(r) => inTab(r) && todoOpen(r) && !!r.due && r.due <= t0}
       />
       <GoalSubtasksInTodo side={which} area={area} dueBy={t0} />
     </div>
@@ -609,7 +609,7 @@ export function TodoAnalytics({ only }: { only: (r: any) => boolean }) {
   const { list } = useStore();
   const [mode, setMode] = useChartMode('todo');
   const [period, setPeriod] = useState<'today' | 'yesterday' | 'month' | 'quarter' | 'year' | 'lastYear'>('today');
-  const tasks = list('todo').filter(only);
+  const tasks = list('todo').filter(only).filter((r: any) => !r.arch);
   if (!tasks.length) return <Empty>Add some tasks to see analytics.</Empty>;
   const t = today();
   const todayDate = new Date(t + 'T12:00');
@@ -628,11 +628,13 @@ export function TodoAnalytics({ only }: { only: (r: any) => boolean }) {
     : period === 'quarter' ? [quarterStart, t]
     : period === 'year' ? [yearStart, t]
     : [lastYearStart, lastYearEnd];
-  const all = tasks.filter((task: any) => {
+  const createdInPeriod = tasks.filter((task: any) => {
     const created = String(task.created || '').slice(0, 10);
     return created && created >= from && created <= to;
   });
-  const open = all.filter(todoOpen), done = all.filter((x: any) => !todoOpen(x));
+  const createdOpen = createdInPeriod.filter(todoOpen);
+  const createdDone = createdInPeriod.filter((x: any) => !todoOpen(x));
+  const open = tasks.filter(todoOpen);
   const overdue = open.filter((x: any) => x.due && x.due < t);
   const weekEnd = (() => { const d = new Date(t + 'T12:00'); d.setDate(d.getDate() + 7); return ld(d); })();
   const count = (rows: any[], get: (x: any) => string) => { const o: Record<string, number> = {}; rows.forEach((x) => { const v = get(x); if (v) o[v] = (o[v] || 0) + 1; }); return o; };
@@ -643,7 +645,8 @@ export function TodoAnalytics({ only }: { only: (r: any) => boolean }) {
   const monday = weekStartOf; // weeks start on the day chosen in Settings
   const weeks = Array.from({ length: 8 }, (_, i) => { const d = new Date(monday(t) + 'T12:00'); d.setDate(d.getDate() - 7 * (7 - i)); return ld(d); });
   const doneAt = (x: any) => String(x.edited || x.created || '').slice(0, 10);
-  const perWeek = weeks.map((w, i) => done.filter((x: any) => { const d = doneAt(x); return d && monday(d) === w; }).length);
+  const doneAll = tasks.filter((x: any) => !todoOpen(x));
+  const perWeek = weeks.map((w) => doneAll.filter((x: any) => { const d = doneAt(x); return d && monday(d) === w; }).length);
   const top = Math.max(1, ...perWeek);
   // 🤝 each person (or vendor, app, device) counted for every open task they have
   const delegated: Record<string, number> = {};
@@ -666,8 +669,8 @@ export function TodoAnalytics({ only }: { only: (r: any) => boolean }) {
         </div>
       </div>
       <Stats>
-        <Stat l="📋 Tasks created" v={all.length} s={`${open.length} open · ${done.length} done`} />
-        <Stat l="✅ Completion rate" v={`${Math.round((done.length / all.length) * 100)}%`} />
+        <Stat l="📋 Tasks created" v={createdInPeriod.length} s={`${createdOpen.length} open · ${createdDone.length} done`} />
+        <Stat l="✅ Completion rate" v={`${createdInPeriod.length ? Math.round((createdDone.length / createdInPeriod.length) * 100) : 0}%`} />
         <Stat l="⚠️ Overdue" v={overdue.length} c={overdue.length ? 'var(--rd)' : undefined} />
         <Stat l="📅 Due today" v={open.filter((x: any) => x.due === t).length} s={`${open.filter((x: any) => x.due && x.due > t && x.due <= weekEnd).length} more in the next 7 days`} />
         <Stat l="🤝 Delegated" v={open.filter((x: any) => delegIds(x.deleg).length).length} s="open tasks" />
@@ -694,7 +697,7 @@ export function TodoAnalytics({ only }: { only: (r: any) => boolean }) {
       </Card>
       <ChartModeToggle mode={mode} setMode={setMode} />
       <div className="ph">
-        <Pie title="🔖 By status" data={count(all, (x) => x.status || 'Not started')} mode={mode} />
+        <Pie title="🔖 By status" data={count(createdInPeriod, (x) => x.status || 'Not started')} mode={mode} />
         <Pie title="🏷️ Open by category" data={count(open, (x) => (x.cat ? prodLabel(cats, x.cat) : 'No category'))} mode={mode} />
         {Object.keys(delegated).length ? <Pie title="🤝 Open, delegated to" data={delegated} mode={mode} /> : null}
       </div>

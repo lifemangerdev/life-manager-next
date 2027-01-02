@@ -3,7 +3,7 @@ import { dayHorizon } from '@/lib/dayHorizon';
 import { Fragment, FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import { NavCtx } from '@/lib/navigation';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
-import { money, moneyFine, fmtDate, fmtTime, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
+import { DAYS, money, moneyFine, fmtDate, fmtTime, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { budgetBaseUnitPrice } from '@/lib/baseUnitPrice';
 import { Bar, Card, ChartModeToggle, Empty, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, chipValues, copyAtt, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
@@ -13,7 +13,7 @@ import { MEAL_SLOTS, mealTimeFromTracker } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, compareWorkoutOrder, fitnessCategory, moveWorkoutExercise, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
 import { BulkMeal } from '../BulkMeal';
 import { dishesWith, IngredientPage, IngredientTemplates } from '../IngredientPage';
-import { DISH_INGR_CAT, dishCost, dishMacros, foodsOf, ingrFromDish, newIngrFromDish, mealCost, mealQty, newDishes, planJoins, planLines, planSlotMacros, planText, renameInPlan } from '@/lib/dishes';
+import { DISH_INGR_CAT, dishCost, dishMacros, foodsOf, hasFoodIngredientMark, ingrFromDish, newIngrFromDish, mealCost, mealQty, newDishes, planJoins, planLines, planSlotMacros, planText, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
 import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
 import { isSleepEntry, sleepReport } from '@/lib/sleep';
@@ -128,7 +128,7 @@ export function DietGoals() {
 }
 
 export function Diet() {
-  return <Tabbed label="🍽️ Today" main={<DietToday />} more={[['🍴 Food logger', <FoodLogger key="log" />], ['💧 Water', <WaterLogger key="water" />], ['🗓️ Meal planner', <MealPlanner key="plan" />], ['🍲 Dishes', <Dishes key="dishes" />], ['🧺 Ingredient list', <IngredientList key="ingredients" />], ['🥗 Diet type', <Card key="type" title="🥗 Diet type and goals"><DietGoals /></Card>]]} />;
+  return <Tabbed label="🍽️ Today" main={<DietToday />} more={[['🌅 Tomorrow', <DietTomorrow key="tomorrow" />], ['🍴 Food logger', <FoodLogger key="log" />], ['💧 Water', <WaterLogger key="water" />], ['🗓️ Meal planner', <MealPlanner key="plan" />], ['🍲 Dishes', <Dishes key="dishes" />], ['🧺 Ingredient list', <IngredientList key="ingredients" />], ['🥗 Diet type', <Card key="type" title="🥗 Diet type and goals"><DietGoals /></Card>]]} />;
 }
 
 /** 🧺 Diet › Ingredient list: budget items filed under a Grocery sub-category. */
@@ -181,10 +181,11 @@ function IngredientList() {
   const perText = (item: any) => { const bu = String(item.baseUnit ?? '').trim(); return !bu ? 'Base unit not set' : Number(item.nPer) > 0 ? `${item.nPer} ${bu}` : 'Nutrition amount not set'; };
   const openBtn = (item: any) => <button type="button" className="diet-ingredient-open xkeep" onClick={() => setOpenId(item.id)} title={`Open ${item.name || 'this ingredient'}`}>{item.name || 'Untitled item'}</button>;
   const tabs = <div className="sub" role="tablist" aria-label="Ingredient list"><button role="tab" aria-selected={tab === 'list'} className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>🧺 Ingredients</button><button role="tab" aria-selected={tab === 'tpl'} className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button></div>;
-  const groceries = list('bud').filter((item: any) => [item.cat, item.catWork].some((value) => {
+  // 🧺 Grocery sub-categories, plus budget items tagged (or given a product category) as a food ingredient
+  const groceries = list('bud').filter((item: any) => !item.arch && (hasFoodIngredientMark(item) || [item.cat, item.catWork].some((value) => {
     const parts = String(value || '').split(/[›>]/).map((part) => part.trim()).filter(Boolean);
     return parts.length > 1 && parts.at(-1)?.toLowerCase() === 'grocery';
-  })).sort((a: any, b: any) => (+a.ord || 0) - (+b.ord || 0) || String(a.name || '').localeCompare(String(b.name || '')));
+  }))).sort((a: any, b: any) => (+a.ord || 0) - (+b.ord || 0) || String(a.name || '').localeCompare(String(b.name || '')));
   // Sort by the saved amounts displayed on the cards.
   const [q, setQ] = useState('');
   const [sortBy, setSortByState] = useState('');
@@ -228,7 +229,7 @@ function IngredientList() {
       </div>
     ) : null}
     {groceries.length && !shown.length ? <Empty>No ingredients match “{q.trim()}”.</Empty> : null}
-    {!groceries.length ? <Empty>No budget items are filed under a Grocery sub-category yet. Add or recategorize items in Budget.</Empty> : (
+    {!groceries.length ? <Empty>No grocery ingredients yet. In Budget, file an item under a Grocery sub-category or tag it “food ingredient”.</Empty> : (
       // ☰ Table: a row each, the macros as columns (with Info on)
       view === 'table' ? <div className="tw diet-ingredient-table" ref={setBox}><table>
         <thead><tr><th>Photo</th><th>Name</th><th>Current brand</th><th>Amount</th>
@@ -595,12 +596,23 @@ const costCol = (of: (r: any) => { cost: number; missing: string[] }) => ({
 });
 
 /** 🗓️ What to eat through the week: one box per day and meal, saved as you leave it. */
-/** 🍽️ Today's diet: what the meal plan says for today, meal by meal, with each dish's photo (Diet › Today). */
-export function TodaysDiet() {
+/** The day name of tomorrow (Mon…Sun). */
+const tomorrowName = () => DAYS[new Date().getDay()];
+/** Tomorrow's date (YYYY-MM-DD). */
+const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); return ld(d); };
+
+/** 🌅 Diet › Tomorrow: what the meal plan says for tomorrow, the same as Today's diet. */
+function DietTomorrow() {
+  return <TodaysDiet dayName={tomorrowName()} />;
+}
+
+/** 🍽️ Today's (or tomorrow's) diet: what the meal plan says for that day, meal by meal, with each dish's photo (Diet › Today). */
+export function TodaysDiet({ dayName = todayName() }: { dayName?: string } = {}) {
   const { S, list, add, del, readOnly } = useStore();
-  const eatToday = (S.mealPlan || {})[todayName()] || {};
+  const isToday = dayName === todayName();
+  const eatToday = (S.mealPlan || {})[dayName] || {};
   const dishPic = (n: string) => list('dish').find((x: any) => same(x.name, n))?.photo;
-  const day = today();
+  const day = isToday ? today() : tomorrow();
   const logged = (meal: string, name: string) => list('meal').filter((m: any) => m.date === day && m.meal === meal && foodsOf(m).some((food) => same(food, name)));
   const complete = (slot: string, meal: string, name: string, checked: boolean) => {
     if (readOnly) return;
@@ -630,8 +642,9 @@ export function TodaysDiet() {
   const all = planned.flatMap(([k, l]) => units(k, l));
   const eaten = all.filter(Boolean).length;
   const skipped = MEAL_SLOTS.filter(([k]) => !planLines(eatToday[k]).length).map(([, l]) => l);
+  const dayLabel = isToday ? 'Today' : 'Tomorrow';
   return (
-    <Card title={`🍽️ Today’s diet · ${DAY_NAMES[todayName()]}`}>
+    <Card title={`${isToday ? '🍽️' : '🌅'} ${dayLabel}’s diet · ${DAY_NAMES[dayName]}`}>
       {planned.length ? (
         <>
           <div className="td-prog" role="status" aria-label={`${eaten} of ${all.length} eaten`}>
@@ -663,9 +676,9 @@ export function TodaysDiet() {
               );
             })}
           </div>
-          {skipped.length ? <p className="mu td-skip">Not planned today: {skipped.join(', ')}</p> : null}
+          {skipped.length ? <p className="mu td-skip">Not planned {isToday ? 'today' : 'tomorrow'}: {skipped.join(', ')}</p> : null}
         </>
-      ) : <p className="mu" style={{ margin: 0 }}>Nothing planned for today yet. Add it in the Meal planner’s {DAY_NAMES[todayName()]} row.</p>}
+      ) : <p className="mu" style={{ margin: 0 }}>Nothing planned for {isToday ? 'today' : 'tomorrow'} yet. Add it in the Meal planner’s {DAY_NAMES[dayName]} row.</p>}
     </Card>
   );
 }
@@ -678,6 +691,10 @@ export function MealPlanner() {
   const [showInfo, setShowInfo] = useState(true);
   const [cellClipboard, setCellClipboard] = useState<string | null>(null);
   const [dragSource, setDragSource] = useState<{ day: string; slot: string; index: number } | null>(null);
+  // ☰ Table or ▦ Cards (one card per day), remembered in this browser
+  const [view, setViewState] = useState<'table' | 'cards'>('table');
+  useEffect(() => { try { if (localStorage.getItem('lifemgr-mealplan-view') === 'cards') setViewState('cards'); } catch {} }, []);
+  const setView = (v: 'table' | 'cards') => { setViewState(v); try { localStorage.setItem('lifemgr-mealplan-view', v); } catch {} };
   const plan = S.mealPlan || {};
   const set = (day: string, slot: string, v: string) => {
     if ((plan[day]?.[slot] || '') !== v) setKey('mealPlan', { ...plan, [day]: { ...plan[day], [slot]: v } });
@@ -685,11 +702,86 @@ export function MealPlanner() {
   const dishes = list('dish').filter((d: any) => String(d.name || '').trim()).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
   const budgetItems = list('bud');
   const dishFor = (n: string) => dishes.find((x: any) => same(x.name, n));
+  // 🍽️ one meal slot: its dish cards, macros, copy-from button and add picker (the same in Table and Cards)
+  const slotEditor = (d: string, k: string, l: string) => {
+    const current = plan[d]?.[k] || '', planned = planLines(current), joins = planJoins(current);
+    const profile = showInfo && planned.length ? planSlotMacros(planned.map(dishFor), joins, budgetItems) : [];
+    const other = k === 'dinner' ? 'lunch' : k === 'lunch' ? 'dinner' : '';
+    const from = other ? String(plan[d]?.[other] || '').trim() : '';
+    return (
+      <>
+        <div className="mp-picked" aria-label={`${DAY_NAMES[d]} ${l} planned dishes`}>
+          {planned.map((n: string, i: number) => {
+            const dish = dishFor(n);
+            return <Fragment key={`${n}-${i}`}>
+              {i ? <select className="mp-join" aria-label={`Join ${DAY_NAMES[d]} ${l} dishes with`} value={joins[i - 1] || 'AND'} onChange={(e) => { const next = [...joins]; next[i - 1] = e.target.value as 'AND' | 'OR'; set(d, k, planText(planned, next)); }}><option value="AND">AND</option><option value="OR">OR</option></select> : null}
+              <span className={'mp-picked-dish' + (dragSource?.day === d && dragSource?.slot === k && dragSource?.index === i ? ' dragging' : '')} draggable onDragStart={(e) => {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', `${d}\t${k}\t${i}`);
+                setDragSource({ day: d, slot: k, index: i });
+              }} onDragOver={(e) => {
+                if (dragSource?.day === d && dragSource?.slot === k) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }
+              }} onDrop={(e) => {
+                e.preventDefault();
+                if (dragSource?.day === d && dragSource?.slot === k && dragSource.index !== i) {
+                  const reordered = [...planned];
+                  const [moved] = reordered.splice(dragSource.index, 1);
+                  reordered.splice(i, 0, moved);
+                  set(d, k, planText(reordered, joins));
+                }
+                setDragSource(null);
+              }} onDragEnd={() => setDragSource(null)} title="Drag to reorder">
+                {dish?.photo ? <AttImg att={dish.photo} alt={dish.name} className="mp-picked-photo" /> : <span className="mp-picked-photo mp-no-photo" aria-hidden="true">🍲</span>}
+                <span className="mp-picked-name">{dish?.name || n}</span>
+                <button type="button" aria-label={`Remove ${dish?.name || n} from ${DAY_NAMES[d]} ${l}`} onClick={() => {
+                  const nextDishes = planned.filter((_, index) => index !== i);
+                  const nextJoins = i === 0 ? joins.slice(1) : i === planned.length - 1 ? joins.slice(0, -1) : [...joins.slice(0, i - 1), joins[i - 1] || 'AND', ...joins.slice(i + 1)];
+                  set(d, k, planText(nextDishes, nextJoins));
+                }}>×</button>
+              </span>
+            </Fragment>;
+          })}
+        </div>
+        {profile.length > 0 && <dl className="mp-slot-macros" aria-label={`${DAY_NAMES[d]} ${l} macros`}>
+          {profile.map(({ key, label, unit, min, max }) => <div key={key}>
+            <dt>{label}</dt>
+            <dd>{min == null || max == null ? '—' : `${plannerMacroFigure.format(min)}${min === max ? '' : `–${plannerMacroFigure.format(max)}`} ${unit}`}</dd>
+          </div>)}
+        </dl>}
+        {/* ⧉ lunch and dinner: copy one from the other, that day */}
+        {from && from !== current.trim() ? <button type="button" className="fclear mp-same" title={`Plan the same dishes as ${DAY_NAMES[d]}’s ${other}`} onClick={() => set(d, k, from)}>⧉ Same as {other}</button> : null}
+        {/* 🔎 each pick adds one saved dish; repeat to choose several */}
+        {dishes.length ? <SearchPick className="mp-add" value="" none="＋ Dish" label={`Add a dish to ${DAY_NAMES[d]} ${l}`}
+          opts={dishes.filter((x: any) => !planned.some((n: string) => same(n, x.name))).map((x: any) => ({ v: String(x.name), l: String(x.name), img: x.photo, hint: x.cuisine || x.dkind }))}
+          onPick={(n) => { if (n) set(d, k, planText([...planned, n], planned.length ? [...joins, 'AND'] : [])); }} /> : null}
+      </>
+    );
+  };
   return (
     <>
-    <button type="button" className="fclear" aria-label="Meal Planner macro info" aria-pressed={showInfo} onClick={() => setShowInfo((visible) => !visible)}>
-      Info {showInfo ? 'on' : 'off'}
-    </button>
+    <div className="lbar" style={{ gap: 8, margin: '0 0 10px', flexWrap: 'wrap' }}>
+      <button type="button" className="fclear" aria-label="Meal Planner macro info" aria-pressed={showInfo} onClick={() => setShowInfo((visible) => !visible)}>
+        Info {showInfo ? 'on' : 'off'}
+      </button>
+      <div className="vtog" role="group" aria-label="Meal planner view">
+        {([['table', '☰', 'Table'], ['cards', '▦', 'Cards']] as const).map(([v, i, l]) => <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{i} {l}</button>)}
+      </div>
+    </div>
+    {view === 'cards' ? (
+      <div className="mp-cards">
+        {Object.keys(DAY_NAMES).map((d) => (
+          <section key={d} className={'mp-card' + (d === todayName() ? ' on' : '')} aria-label={`${DAY_NAMES[d]} meal plan`}>
+            <h3 className="mp-card-h">{DAY_NAMES[d]}{d === todayName() ? <span className="tag" style={{ marginLeft: 8 }}>Today</span> : null}</h3>
+            {MEAL_SLOTS.map(([k, l]) => (
+              <div key={k} className={'mp-cslot' + (planLines(plan[d]?.[k] || '').length ? ' has' : '')}>
+                <div className="mp-cslot-h">{l}</div>
+                {slotEditor(d, k, l)}
+              </div>
+            ))}
+          </section>
+        ))}
+      </div>
+    ) : (
     <div className="tw mealplan">
       <table>
         <thead><tr><th aria-label="Day" />{MEAL_SLOTS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
@@ -697,10 +789,8 @@ export function MealPlanner() {
           {Object.keys(DAY_NAMES).map((d) => (
             <tr key={d} className={d === todayName() ? 'on' : ''}>
               <th scope="row">{d}</th>
-              {MEAL_SLOTS.map(([k, l]) => {
-                const current = plan[d]?.[k] || '', planned = planLines(current), joins = planJoins(current);
-                const profile = showInfo && planned.length ? planSlotMacros(planned.map(dishFor), joins, budgetItems) : [];
-                return <td key={k} tabIndex={0} onClick={(e) => { if (!(e.target instanceof HTMLElement && e.target.closest('button,input,select'))) e.currentTarget.focus(); }} onKeyDown={(e) => {
+              {MEAL_SLOTS.map(([k, l]) => (
+                <td key={k} tabIndex={0} onClick={(e) => { if (!(e.target instanceof HTMLElement && e.target.closest('button,input,select'))) e.currentTarget.focus(); }} onKeyDown={(e) => {
                   const mod = e.ctrlKey || e.metaKey;
                   if (!mod || e.altKey) return;
                   const target = e.target;
@@ -715,62 +805,15 @@ export function MealPlanner() {
                     set(d, k, cellClipboard.trim());
                   }
                 }}>
-                  <div className="mp-picked" aria-label={`${DAY_NAMES[d]} ${l} planned dishes`}>
-                    {planned.map((n: string, i: number) => {
-                      const dish = dishFor(n);
-                      return <Fragment key={`${n}-${i}`}>
-                        {i ? <select className="mp-join" aria-label={`Join ${DAY_NAMES[d]} ${l} dishes with`} value={joins[i - 1] || 'AND'} onChange={(e) => { const next = [...joins]; next[i - 1] = e.target.value as 'AND' | 'OR'; set(d, k, planText(planned, next)); }}><option value="AND">AND</option><option value="OR">OR</option></select> : null}
-                        <span className={'mp-picked-dish' + (dragSource?.day === d && dragSource?.slot === k && dragSource?.index === i ? ' dragging' : '')} draggable onDragStart={(e) => {
-                          e.dataTransfer.effectAllowed = 'move';
-                          e.dataTransfer.setData('text/plain', `${d}\t${k}\t${i}`);
-                          setDragSource({ day: d, slot: k, index: i });
-                        }} onDragOver={(e) => {
-                          if (dragSource?.day === d && dragSource?.slot === k) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }
-                        }} onDrop={(e) => {
-                          e.preventDefault();
-                          if (dragSource?.day === d && dragSource?.slot === k && dragSource.index !== i) {
-                            const reordered = [...planned];
-                            const [moved] = reordered.splice(dragSource.index, 1);
-                            reordered.splice(i, 0, moved);
-                            set(d, k, planText(reordered, joins));
-                          }
-                          setDragSource(null);
-                        }} onDragEnd={() => setDragSource(null)} title="Drag to reorder">
-                          {dish?.photo ? <AttImg att={dish.photo} alt={dish.name} className="mp-picked-photo" /> : <span className="mp-picked-photo mp-no-photo" aria-hidden="true">🍲</span>}
-                          <span className="mp-picked-name">{dish?.name || n}</span>
-                          <button type="button" aria-label={`Remove ${dish?.name || n} from ${DAY_NAMES[d]} ${l}`} onClick={() => {
-                            const nextDishes = planned.filter((_, index) => index !== i);
-                            const nextJoins = i === 0 ? joins.slice(1) : i === planned.length - 1 ? joins.slice(0, -1) : [...joins.slice(0, i - 1), joins[i - 1] || 'AND', ...joins.slice(i + 1)];
-                            set(d, k, planText(nextDishes, nextJoins));
-                          }}>×</button>
-                        </span>
-                      </Fragment>;
-                    })}
-                  </div>
-                  {profile.length > 0 && <dl className="mp-slot-macros" aria-label={`${DAY_NAMES[d]} ${l} macros`}>
-                    {profile.map(({ key, label, unit, min, max }) => <div key={key}>
-                      <dt>{label}</dt>
-                      <dd>{min == null || max == null ? '—' : `${plannerMacroFigure.format(min)}${min === max ? '' : `–${plannerMacroFigure.format(max)}`} ${unit}`}</dd>
-                    </div>)}
-                  </dl>}
-                  {/* ⧉ lunch and dinner: copy one from the other, that day */}
-                  {(() => {
-                    const other = k === 'dinner' ? 'lunch' : k === 'lunch' ? 'dinner' : '';
-                    const from = other ? String(plan[d]?.[other] || '').trim() : '';
-                    if (!from || from === current.trim()) return null;
-                    const otherName = other === 'lunch' ? 'lunch' : 'dinner';
-                    return <button type="button" className="fclear mp-same" title={`Plan the same dishes as ${DAY_NAMES[d]}’s ${otherName}`} onClick={() => set(d, k, from)}>⧉ Same as {otherName}</button>;
-                  })()}
-                  {/* 🔎 each pick adds one saved dish; repeat to choose several */}
-                  {dishes.length ? <SearchPick className="mp-add" value="" none="＋ Dish" label={`Add a dish to ${DAY_NAMES[d]} ${l}`}
-                    opts={dishes.filter((x: any) => !planned.some((n: string) => same(n, x.name))).map((x: any) => ({ v: String(x.name), l: String(x.name), img: x.photo, hint: x.cuisine || x.dkind }))}
-                    onPick={(n) => { if (n) set(d, k, planText([...planned, n], planned.length ? [...joins, 'AND'] : [])); }} /> : null}</td>;
-              })}
+                  {slotEditor(d, k, l)}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+    )}
     </>
   );
 }
@@ -944,6 +987,41 @@ function workoutTargets(day: string, saved: Record<string, string[]>, rows: { da
 function WorkoutDayMuscles({ names }: { names: string[] }) {
   if (!names.length) return null;
   return <span className="day-divider-muscles">💪 {names.join(', ')}</span>;
+}
+
+/** 💪 Muscle plan tab: each day's muscle targets, editable here (add / remove a muscle). */
+function MusclePlan() {
+  const { S, list, setKey, readOnly } = useStore();
+  const all = list('wp');
+  const [adding, setAdding] = useState<string | null>(null);
+  const saved = S[WP_DAYS] || {};
+  const targetsOf = (d: string) => workoutTargets(d, saved, all);
+  const setTargets = (d: string, t: string[]) => setKey(WP_DAYS, { ...Object.fromEntries(weekDays().map((x) => [x, targetsOf(x)])), [d]: t });
+  return (
+    <Card title="💪 Muscle plan">
+      <datalist id="wp-muscles">{MUSCLES.map((m) => <option key={m} value={m} />)}</datalist>
+      <ul className="ov-list">
+        {weekDays().map((d) => {
+          const targets = targetsOf(d);
+          const addTarget = (v: string) => { v = v.trim(); if (v && !targets.some((t) => same(t, v))) setTargets(d, [...targets, v]); setAdding(null); };
+          return (
+            <li key={d} className="ov-row">
+              <span className="ov-sched-t">
+                <b>{DAY_NAMES[d]}</b> :- {targets.length ? targets.map((t) => (
+                  <span key={t} className="tag withpic"><MusIcon name={t} />{t}{readOnly ? null : <button type="button" aria-label={`Remove ${t} from ${DAY_NAMES[d]}`} onClick={() => setTargets(d, targets.filter((x) => x !== t))}>×</button>}</span>
+                )) : 'Rest'}
+              </span>
+              {!readOnly && (adding === d ? (
+                <input autoFocus list="wp-muscles" placeholder="Muscle, e.g. Chest" style={{ width: 170 }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTarget(e.currentTarget.value); } else if (e.key === 'Escape') setAdding(null); }}
+                  onBlur={(e) => addTarget(e.currentTarget.value)} />
+              ) : <button type="button" className="fclear" onClick={() => setAdding(d)}>＋ Add target</button>)}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
 }
 const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
@@ -1180,9 +1258,12 @@ function WeekPlan({ onAdd, onEdit, onDelete, onMove, only, date, via }: { onAdd:
   // ☀️ Today can follow the gym (equipment) or the bodyweight version of the day; exercises with no Via are in both
   const rows = list('wp').filter((r: any) => !via || !r.via || r.via === via || r.etype === 'Yoga' || r.etype === 'Other');
   const td = todayName();
+  const [q, setQ] = useState('');
   const saved = S[WP_DAYS] || {};
   // a day's targets: the ones set for it, else the muscles its exercises name (plans made before targets were per day)
   const targetsOf = (d: string) => workoutTargets(d, saved, rows);
+  const needle = q.trim().toLowerCase();
+  const matchRow = (r: any) => !needle || [r.ex, r.mus, r.phase, r.etype, r.notes].some((v) => String(v || '').toLowerCase().includes(needle));
   const setTargets = (d: string, t: string[]) => setKey(WP_DAYS, { ...Object.fromEntries(weekDays().map((x) => [x, targetsOf(x)])), [d]: t });
   const [adding, setAdding] = useState<string | null>(null);
   const drag = useGroupedRowDrag(onMove);
@@ -1203,7 +1284,7 @@ function WeekPlan({ onAdd, onEdit, onDelete, onMove, only, date, via }: { onAdd:
     const canReorder = !readOnly && o.length > 1;
     return (
       <ul>
-        {o.map((r: any, i: number) => { const pic = workoutPhoto(r, list); return (
+        {o.flatMap((r: any, i: number) => { const pic = workoutPhoto(r, list); const prev = i > 0 ? o[i - 1] : null; const items: any[] = []; if (only && prev && String(prev.mus || '').trim().toLowerCase() !== String(r.mus || '').trim().toLowerCase()) items.push(<li key={'div-' + r.id} className="hdiv wplan-muscle-divider" role="separator"><span>{String(r.mus || '').trim() || 'Other'}</span></li>); items.push(
           <li key={r.id} className={'wplan-ex' + (pic ? ' withpic' : '') + (tracking ? ' ticks' + (markOf(r) === 'd' ? ' done' : markOf(r) === 'x' ? ' missed' : '') : '') + (canReorder ? drag.className(r.id) : '')} {...(canReorder ? drag.row(r.id, r.day) : {})}>
             {canReorder ? drag.handle(r.id, r.day, r.ex, ids) : null}
             {tracking ? <ThreeTick t={tick} r={r} name={r.ex} /> : null}
@@ -1226,8 +1307,7 @@ function WeekPlan({ onAdd, onEdit, onDelete, onMove, only, date, via }: { onAdd:
               <button type="button" className="x" title={`Delete “${r.ex}”`} aria-label={`Delete ${r.ex}`} onClick={() => onDelete(r)}>✕</button>
               </>}
             </span>
-          </li>
-        ); })}
+          </li>); return items; })}
       </ul>
     );
   };
@@ -1250,7 +1330,8 @@ function WeekPlan({ onAdd, onEdit, onDelete, onMove, only, date, via }: { onAdd:
     setMerging('');
   };
   return (
-    <Card title={only ? `${tracking ? '☀️ Today' : '🌅 Tomorrow'} · ${DAY_NAMES[only] || only}` : '📅 Week at a glance'}>
+          <Card title={only ? `${tracking ? '☀️ Today' : '🌅 Tomorrow'} · ${DAY_NAMES[only] || only}` : '📅 Week at a glance'}>
+      {!only ? <div className="lbar"><input type="search" className="lsearch" placeholder="🔎 Search exercises…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search exercises" /></div> : null}
       <datalist id="wp-muscles">{MUSCLES.map((m) => <option key={m} value={m} />)}</datalist>
       {(only ? [] : repeats).map((g) => (
         <p key={g.name} className="wplan-repeat" role="status">
@@ -1265,17 +1346,19 @@ function WeekPlan({ onAdd, onEdit, onDelete, onMove, only, date, via }: { onAdd:
       </div>
       <div className="wplan">
         {(only ? [only] : weekDays()).map((d) => {
-          const ex = rows.filter((r: any) => r.day === d);
+          const ex = rows.filter((r: any) => r.day === d && matchRow(r));
           const targets = targetsOf(d);
+          const shownTargets = needle ? targets.filter((t) => String(t).toLowerCase().includes(needle)) : targets;
           const addTarget = (v: string) => { v = v.trim(); if (v && !targets.some((t) => same(t, v))) setTargets(d, [...targets, v]); setAdding(null); };
           return (
             <div key={d} className={'wplan-day' + (d === td ? ' wp-today' : '')}>
               <div className="wplan-h">
                 <b>{DAY_NAMES[d]}</b>
-                {targets.map((t) => (
+                {shownTargets.map((t) => (
                   <span key={t} className="tag withpic"><MusIcon name={t} />{t}{only ? null : <button type="button" aria-label={`Remove ${t} from ${DAY_NAMES[d]}`} onClick={() => setTargets(d, targets.filter((x) => x !== t))}>×</button>}</span>
                 ))}
-                {!targets.length && !ex.length ? <span className="mu">Rest day</span> : null}
+                {!shownTargets.length && !ex.length && !needle ? <span className="mu">Rest day</span> : null}
+                {needle && !shownTargets.length && !ex.length ? <span className="mu">No matches</span> : null}
                 {only ? null : adding === d ? (
                   <input autoFocus list="wp-muscles" placeholder="Muscle, e.g. Chest" style={{ width: 170 }}
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTarget(e.currentTarget.value); } else if (e.key === 'Escape') setAdding(null); }}
@@ -1458,17 +1541,7 @@ export function Workout() {
           </Stats> : null}
           {ptab === 'today' ? <PlanVia date={today()} dayLabel="Today" /> : ptab === 'tomorrow' ? <PlanVia date={tomorrowKey} dayLabel="Tomorrow" /> : null}
           {ptab === 'today' || ptab === 'tomorrow' ? <WeekPlan key={ptab} only={ptab === 'today' ? td : tomorrow} date={ptab === 'tomorrow' ? tomorrowKey : undefined} via={ptab === 'today' ? viaOn(S, today()) : viaOn(S, tomorrowKey)} onMove={moveExercise} onAdd={(day, mus) => planApi.current?.add({ day, phase: day === EVERY_DAY ? 'Warm-up' : day === COOL_DOWN ? 'Stretching' : 'Workout', ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} /> : null}
-          {ptab === 'muscle' ? (
-            <Card title="💪 Muscle plan">
-              <ul className="ov-list">
-                {weekDays().map((d) => {
-                  const targets = workoutTargets(d, S[WP_DAYS] || {}, all);
-                  const day = DAY_NAMES[d] || d;
-                  return <li key={d} className="ov-row"><span className="ov-sched-t"><b>{day}</b> :- {targets.length ? targets.join(', ') : 'Rest'}</span></li>;
-                })}
-              </ul>
-            </Card>
-          ) : null}
+          {ptab === 'muscle' ? <MusclePlan /> : null}
           {ptab === 'week' ? <button type="button" className="fclear" aria-pressed={!weekOverview} onClick={() => setWeekOverview(!weekOverview)}>{weekOverview ? 'Full plan' : 'Week at a glance'}</button> : null}
           {ptab === 'week' && weekOverview ? <WeekPlan
             onMove={moveExercise}
