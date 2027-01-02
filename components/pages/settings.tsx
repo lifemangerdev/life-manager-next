@@ -458,11 +458,17 @@ function Backups({ onNote }: { onNote: (s: string) => void }) {
 function RestorePoints({ onNote }: { onNote: (s: string) => void }) {
   const { S, replaceAll } = useStore();
   const [snaps, setSnaps] = useState<Snapshot[] | null>(null);
+  const [snapData, setSnapData] = useState<Record<string, any>>({});
   const [busy, setBusy] = useState('');
   const [sel, setSel] = useState(0); // index into `slots`, 0 = now
   const [showAll, setShowAll] = useState(false);
   const [ask, setAsk] = useState<{ ms: number; snap: Snapshot } | null>(null);
-  const load = () => snapshotList().then((x) => { setSnaps(x); setSel(0); }).catch(() => setSnaps([]));
+  const load = () => snapshotList().then(async (x) => {
+    setSnaps(x); setSel(0);
+    const data: Record<string, any> = {};
+    await Promise.all(x.map(async (s) => { try { const r = await readSnapshot(s.id); data[s.id] = r?.data; } catch { /* keep going */ } }));
+    setSnapData(data);
+  }).catch(() => setSnaps([]));
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const on = () => { if (document.visibilityState === 'visible') load(); };
@@ -504,8 +510,8 @@ function RestorePoints({ onNote }: { onNote: (s: string) => void }) {
     setAsk(null); setBusy('Restoring…');
     try {
       // keep this moment in the timeline too, so a restore can itself be undone
-      await takeSnapshot(S).catch((e) => console.error('Could not save a restore point before restoring.', e));
-      const x = await readSnapshot(snap.id);
+      takeSnapshot(S).catch((e) => console.error('Could not save a restore point before restoring.', e));
+      const x = snapData[snap.id] !== undefined ? { data: snapData[snap.id] } : await readSnapshot(snap.id);
       await applyBackup(x?.data, replaceAll, S[BAK_KEY], S, setBusy);
       onNote(`Restored to ${when(new Date(ms))} ✓ (a recovery backup was saved first)`);
       load();

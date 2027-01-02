@@ -82,7 +82,7 @@ export type Field = {
   oHint?: string; // 'combo' / 'chips': the label shown beside its fixed choices (`o`) in the suggestions
   any?: string; // a choice that counts as every other one when filtering (e.g. a budget's "All seasons")
   showWhen?: [string, string[]] | [string, string[]][]; // the other way round: only shown while another field has one of these values (several: while any of them does)
-  linkIf?: (r: any) => boolean; // 'links': only these rows are offered
+  linkIf?: (r: any, ...args: any[]) => boolean; // 'links': only these rows are offered
   links?: [string, string | ((r: any) => string), string, string?][]; // 'links': [collection, name field (or how to name a row), label, photo field] it picks from (stored as "collection:id")
   positive?: boolean; // a number that must be more than 0 to save (an expense's amount)
   quiet?: boolean; // left blank it shows blank, not "Unassigned" (an extra detail most rows won't have)
