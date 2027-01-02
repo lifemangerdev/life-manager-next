@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { bizIds, inBiz, naturesOf, isCustOrg, isLeadOrg, jobLabel, leadIc, leadStatus } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
-import { Crud } from './Crud';
+import { AttImg, Crud } from './Crud';
 import { hasWorkRole, isBizRel, useContactPage } from './pages/people';
 import { Card, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed } from './ui';
 
@@ -68,6 +68,37 @@ export function BizPlan({ bizKey }: { bizKey: string }) {
 }
 const HEAT: [string, string][] = [['', '🗂️ All'], ['Hot lead', '🔥 Hot'], ['Warm lead', '🌤️ Warm'], ['Cold lead', '🧊 Cold']];
 
+/** 📆 A week view of selling dishes: each day of the week, the dishes sold on that day (from their 📆 Selling days). */
+export function DishWeekView({ rows, onOpen }: { rows: any[]; onOpen: (r: any) => void }) {
+  const shortDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const fullDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  return (
+    <div className="dish-week-view">
+      {fullDays.map((day, i) => {
+        const sd = shortDays[i];
+        const list = (rows || []).filter((r: any) => ([] as any[]).concat(r.sellDays || []).includes(sd));
+        return (
+          <section key={day} className="dish-week-day" style={{ marginBottom: 12 }}>
+            <h4 style={{ margin: '8px 0 4px' }}>{day} :</h4>
+            {list.length ? (
+              <ul style={{ margin: 0, paddingLeft: 20 }}>
+                {list.map((r: any) => (
+                  <li key={r.id} style={{ marginBottom: 4 }}>
+                    <button type="button" className="fclear" onClick={() => onOpen(r)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      {r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : null}
+                      <span>{r.name || '—'}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mu" style={{ margin: 0 }}>—</p>}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 /** 🛍️ Goods & services this business sells: budget items and dishes marked as "Selling?". */
 export function GoodsServicesView({ bizKey }: { bizKey?: string }) {
   const { list } = useStore();
@@ -90,7 +121,8 @@ export function GoodsServicesView({ bizKey }: { bizKey?: string }) {
         <Crud key={`dish-selling-${bizKey || 'all'}`} k="dish" editable confirmDelete="dish"
           filter={(r) => !r.arch && !!r.selling}
           defaults={{ selling: 'on' }}
-          addLabel="Add selling dish" empty="No selling dishes yet. Mark a dish as “Selling?” to show it here." />
+          addLabel="Add selling dish" empty="No selling dishes yet. Mark a dish as “Selling?” to show it here."
+          ownView={{ label: 'Week view', ic: '📆', render: (rows, act) => <DishWeekView rows={rows} onOpen={act.edit} /> }} />
       )}
     </>
   );
