@@ -1,6 +1,6 @@
 'use client';
 import { createPortal } from 'react-dom';
-import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
 import { splitLinks } from '@/lib/links';
 import { MEAL_SLOTS } from '@/lib/meals';
@@ -17,9 +17,20 @@ import { Cropper } from '../Cropper';
 import { appLang, t } from '@/lib/i18n';
 import { registerSheet, Sheet } from '@/lib/export';
 import { CopyBtn, Empty, LinkOut, MaskCell, SelAll, SelBar, useSelection, YNToggle } from '../ui';
-import { AttImg, FoldAllBar, FoldBtn, fieldVal, refOpts, useFolded } from '../Crud';
+import { AttImg, FoldAllBar, FoldBtn, fieldVal, refOpts, textOrder, useFolded } from '../Crud';
 
 // 🗂️ Rows as cards by group, and Group by (any list's rows by any of its fields) — split out of Crud.tsx
+const GROUP_SEP = ' › ';
+const YES_NO = ['Yes', 'No'];
+// Long lists can have tens of thousands of groups (tags) or tens of thousands of rows in one group:
+// draw each card / group in pages so opening 🗂️ Group by never freezes the browser.
+const GROUP_ITEMS_FIRST = 50;
+const GROUP_ITEMS_STEP = 200;
+const GROUP_CARDS_FIRST = 40;
+const GROUP_CARDS_STEP = 80;
+const GROUP_SUBS_FIRST = 15;
+const GROUP_SUBS_STEP = 50;
+
 /** 🗂️ A field rows can be grouped by: a dropdown, chips, tags, a link to another list or a tick box (not hidden ones). */
 export const groupsBy = (f: Field) => ['select', 'multi', 'chips', 'tags', 'ref', 'combo', 'checkbox'].includes(f.t || 'text') && !f.hide && !f.noShow && f.n !== 'arch';
 export const GB_KEY = (k: string) => `lifemgr-groupby-${k}`;
@@ -30,28 +41,57 @@ export const GB_KEY = (k: string) => `lifemgr-groupby-${k}`;
  */
 export function GroupByView({ k, fields, rows, onOpen, nameOf, photoF, readOnly }: { k: string; fields: Field[]; rows: any[]; onOpen: (r: any) => void; nameOf: (r: any) => string; photoF?: Field; readOnly?: boolean }) {
   const { list, patch } = useStore();
+  const listRef = useRef(list);
+  listRef.current = list;
   const [by, setByState] = useState(() => { try { const v = localStorage.getItem(GB_KEY(k)); if (v && fields.some((f) => f.n === v)) return v; } catch {} return fields[0].n; });
   const setBy = (v: string) => { setByState(v); try { localStorage.setItem(GB_KEY(k), v); } catch {} };
   const f = fields.find((x) => x.n === by) || fields[0];
   const none = `No ${f.l.replace(/\?$/, '').toLowerCase()}`;
-  const yn = f.yn || ['Yes', 'No'];
-  const refs = f.t === 'ref' ? refOpts(f, list) : [];
+  const yn = f.yn || YES_NO;
   const many = ['multi', 'chips', 'tags'].includes(f.t || '');
-  const values = (r: any): string[] => {
-    const v = fieldVal(f, r, list);
+  const refListRows = f.t === 'ref' && f.ref ? list(f.ref) : null;
+  const refs = useMemo(() => (f.t === 'ref' ? refOpts(f, listRef.current) : []), [f, refListRows]);
+  const refLabelByVal = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const o of refs) if (!m.has(o.v)) m.set(o.v, String(o.l ?? ''));
+    return m;
+  }, [refs]);
+  const refValByLabel = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const o of refs) if (!m.has(String(o.l))) m.set(String(o.l), o.v);
+    return m;
+  }, [refs]);
+  const values = useCallback((r: any): string[] => {
+    const v = fieldVal(f, r, listRef.current);
     if (f.t === 'checkbox') return [v ? yn[0] : yn[1]];
-    if (f.t === 'ref') { const o = refs.find((x) => x.v === String(v ?? '')); return o ? [o.l] : []; }
+    if (f.t === 'ref') { const l = refLabelByVal.get(String(v ?? '')); return l !== undefined ? [l] : []; }
     return ([] as any[]).concat(v ?? []).map((x) => String(x ?? '').trim()).filter(Boolean);
-  };
-  const SEP = ' › ';
-  const subbed = !many && rows.some((r) => values(r).some((v) => v.includes(SEP)));
-  const top = (v: string) => (subbed ? v.split(SEP)[0] : v);
-  const opts = f.t === 'checkbox' ? yn : Array.isArray(f.o) ? f.o.flatMap((x: any) => (typeof x === 'string' ? [x] : [...(x.self ? [x.g] : []), ...(x.o || []).map((y: string) => `${x.g} › ${y}`)])) : [];
+  }, [f, yn, refLabelByVal]);
+  // each row's values computed once, not re-computed for every group and sub-group it belongs to
+  const derived = useMemo(() => {
+    const allVals = new Map<any, string[]>();
+    let subbed = false;
+    for (const r of rows) {
+      const vs = values(r);
+      allVals.set(r, vs);
+      if (!many && !subbed && vs.some((v) => v.includes(GROUP_SEP))) subbed = true;
+    }
+    return { allVals, subbed };
+  }, [rows, values, many]);
+  const subbed = derived.subbed;
+  const groupOf = useCallback((r: any) => {
+    const vs = derived.allVals.get(r) || [];
+    return [...new Set(vs.map((v) => (subbed ? v.split(GROUP_SEP)[0] : v)))];
+  }, [derived, subbed]);
+  const subOf = useMemo(() => subbed ? (r: any) => derived.allVals.get(r)?.[0]?.split(GROUP_SEP)[1] || '' : undefined, [subbed, derived]);
+  const groupLabel = useCallback((g: string) => { const ic = f.vic?.(list, g); return `${ic ? ic + ' ' : ''}${g}`; }, [f, list]);
+  const img = useCallback((r: any) => (photoF && r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">{f.ic}</span>), [photoF, f.ic]);
+  const opts = useMemo(() => f.t === 'checkbox' ? yn : Array.isArray(f.o) ? f.o.flatMap((x: any) => (typeof x === 'string' ? [x] : [...(x.self ? [x.g] : []), ...(x.o || []).map((y: string) => `${x.g} › ${y}`)])) : [], [f, yn]);
   const move = (r: any, g: string) => {
     if (g === none) return patch(k, r.id, { [f.n]: f.t === 'checkbox' ? false : many ? [] : '', edited: new Date().toISOString() });
     let v: any = g;
     if (f.t === 'checkbox') v = g === yn[0];
-    else if (f.t === 'ref') v = refs.find((x) => x.l === g)?.v ?? '';
+    else if (f.t === 'ref') v = refValByLabel.get(g) ?? '';
     else if (many) { const now: string[] = ([] as string[]).concat(r[f.n] || []); v = now.length > 1 ? [...new Set([...now, g])] : [g]; }
     patch(k, r.id, { [f.n]: v, edited: new Date().toISOString() });
   };
@@ -63,13 +103,13 @@ export function GroupByView({ k, fields, rows, onOpen, nameOf, photoF, readOnly 
         </select>
       </label>
       <GroupedCards k={k} rows={rows} none={none} nameOf={nameOf}
-        groupOf={(r) => [...new Set(values(r).map(top))]}
-        subOf={subbed ? (r) => values(r)[0]?.split(SEP)[1] || '' : undefined}
-        groupLabel={(g) => { const ic = f.vic?.(list, g); return `${ic ? ic + ' ' : ''}${g}`; }}
+        groupOf={groupOf}
+        subOf={subOf}
+        groupLabel={groupLabel}
         extraGroups={opts} groupOrder={opts.length ? opts : undefined}
         onOpen={onOpen}
         onMove={readOnly || f.derive ? undefined : move}
-        img={(r) => (photoF && r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">{f.ic}</span>)} />
+        img={img} />
     </>
   );
 }
@@ -78,7 +118,8 @@ export function GroupByView({ k, fields, rows, onOpen, nameOf, photoF, readOnly 
  * Rows as a card per group (a team's designations, vendors' categories): each row can be marked (⭐ starred, 📌 pinned) to
  * come first in its group, right there; a row can be in several groups (`groupOf` gives a list), and one in none goes in `none`, last.
  */
-export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, groupExtra, none, mark, onOpen, img, onMove, badge, onReorder, subOf, subsOf, subLabel, groupOrder, nameOf }: {
+const NO_EXTRA: string[] = [];
+export function GroupedCards({ k, rows, extraGroups = NO_EXTRA, groupOf, groupLabel, groupExtra, none, mark, onOpen, img, onMove, badge, onReorder, subOf, subsOf, subLabel, groupOrder, nameOf }: {
   k: string; rows: any[]; groupOf: (r: any) => string | string[]; groupLabel?: (g: string, rows: any[]) => ReactNode; none: string;
   /** a 📌 / ⭐ to mark a row (marked ones first); without it, none */
   mark?: { field: string; on: string; off: string; word: string; done?: string; single?: boolean }; onOpen: (r: any) => void; img: (r: any) => ReactNode;
@@ -100,71 +141,160 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
 }) {
   const { patch } = useStore();
   const folds = useFolded(true);
-  const SEP = ' › ';
-  const g = (r: any): string[] => { const v = ([] as string[]).concat(groupOf(r) || []).filter(Boolean); return v.length ? v : [none]; };
+  const foldedSet = useMemo(() => new Set(folds.folded), [folds.folded]);
+  const isFolded = (key: string) => foldedSet.has(key);
+  const [itemLimits, setItemLimits] = useState<Record<string, number>>({});
+  const [subLimits, setSubLimits] = useState<Record<string, number>>({});
+  const [cardLimit, setCardLimit] = useState(GROUP_CARDS_FIRST);
   const nameOfRow = (r: any) => (nameOf ? nameOf(r) : String(r.name ?? r.title ?? ''));
-  // a row's sub-group in a card: only one that still exists there (one since removed, e.g. a deleted sub-category, puts it in the card itself)
-  const subIn = (r: any, grp?: string) => { const v = subOf ? String(subOf(r) || '').trim() : ''; return v && (!subsOf || grp === undefined || subsOf(grp).includes(v)) ? v : ''; };
-  // a drop place: a card ("Food") or one of its sub-cards ("Food › Dairy")
-  const split = (key: string) => { const i = subOf ? key.indexOf(SEP) : -1; return i < 0 ? { top: key, sub: '' } : { top: key.slice(0, i), sub: key.slice(i + SEP.length) }; };
-  const byOrder = (a: any, b: any) => (onReorder ? (a.ord ?? 1e9) - (b.ord ?? 1e9) : 0);
-  const itemsOf = (key: string) => {
-    const { top, sub } = split(key);
-    return rows.filter((r) => g(r).includes(top) && (!subOf || subIn(r, top) === sub)).sort((a, b) => (mark ? Number(!!b[mark.field]) - Number(!!a[mark.field]) : 0) || byOrder(a, b) || nameOfRow(a).localeCompare(nameOfRow(b)));
+  const nameNow = useRef(nameOf);
+  nameNow.current = nameOf;
+  const subInRow = (r: any, grp?: string) => {
+    const v = subOf ? String(subOf(r) || '').trim() : '';
+    return v && (!subsOf || grp === undefined || subsOf(grp).includes(v)) ? v : '';
   };
+
+  // One pass over `rows` builds every card's and sub-card's rows: never scan the whole list once per group.
+  const data = useMemo(() => {
+    const subsCache = new Map<string, { list: string[]; set: Set<string> }>();
+    const subsOfEntry = (grp: string) => {
+      let e = subsCache.get(grp);
+      if (!e) { const list = subsOf ? subsOf(grp) || [] : []; e = { list, set: new Set(list) }; subsCache.set(grp, e); }
+      return e;
+    };
+    const subInCached = (r: any, grp: string) => {
+      const v = subOf ? String(subOf(r) || '').trim() : '';
+      return v && (!subsOf || subsOfEntry(grp).set.has(v)) ? v : '';
+    };
+    const gOf = (r: any): string[] => { const v = ([] as string[]).concat(groupOf(r) || []).filter(Boolean); return v.length ? v : [none]; };
+    const meta = new Map<any, { name: string; m: number; ord: number }>();
+    const groupRows = new Map<string, any[]>();
+    // grp -> sub ('' = directly in the card, outside any sub-card) -> rows
+    const buckets = new Map<string, Map<string, any[]>>();
+    const push = (map: Map<string, any>, key: string, r: any) => { const l = map.get(key); if (l) l.push(r); else map.set(key, [r]); };
+    const nameOfR = (r: any) => (nameNow.current ? nameNow.current(r) : String(r.name ?? r.title ?? ''));
+    for (const r of rows) {
+      const groups = [...new Set(gOf(r))];
+      meta.set(r, { name: nameOfR(r), m: mark ? (r[mark.field] ? 1 : 0) : 0, ord: onReorder ? (r.ord ?? 1e9) : 0 });
+      for (const grp of groups) {
+        push(groupRows, grp, r);
+        let subs = buckets.get(grp);
+        if (!subs) { subs = new Map(); buckets.set(grp, subs); }
+        push(subs as Map<string, any>, subInCached(r, grp), r);
+      }
+    }
+    const rankMap = new Map((groupOrder || []).map((x, i) => [x, i] as const));
+    const rank = (x: string) => { const i = rankMap.get(x); return i === undefined ? 1e6 : i; };
+    const groups = [...new Set([...groupRows.keys(), ...extraGroups])].sort((a, b) => Number(a === none) - Number(b === none) || rank(a) - rank(b) || textOrder.compare(a, b));
+    const sortItems = (items: any[]) => items.sort((a, b) => {
+      const ma = meta.get(a)!, mb = meta.get(b)!;
+      return (mb.m - ma.m) || (ma.ord - mb.ord) || textOrder.compare(ma.name, mb.name);
+    });
+    const itemsIn = (grp: string, sub: string) => buckets.get(grp)?.get(sub) || [];
+    const subNames = new Map<string, string[]>();
+    for (const [grp, subs] of buckets) {
+      if (!subOf || grp === none) { subNames.set(grp, []); continue; }
+      const names = [...new Set([...subsOfEntry(grp).list, ...subs.keys()])].filter(Boolean).sort((a, b) => textOrder.compare(a, b));
+      subNames.set(grp, names);
+    }
+    // pre-sort every bucket once, so folding / expanding / paging never re-sorts the whole list
+    for (const subs of buckets.values()) for (const items of subs.values()) sortItems(items);
+    return { groupRows, buckets, groups, subNames, itemsIn };
+  }, [rows, groupOf, subOf, subsOf, none, mark, onReorder, extraGroups, groupOrder]);
+
+  const rowById = useMemo(() => new Map(rows.map((r) => [String(r.id), r])), [rows]);
+  const itemsForKey = (key: string) => {
+    const { top, sub } = split(key);
+    return data.itemsIn(top, subOf ? sub : '');
+  };
+  // a drop place: a card ("Food") or one of its sub-cards ("Food › Dairy")
+  const split = (key: string) => { const i = subOf ? key.indexOf(GROUP_SEP) : -1; return i < 0 ? { top: key, sub: '' } : { top: key.slice(0, i), sub: key.slice(i + GROUP_SEP.length) }; };
   // every picked one goes (or just the one dragged); within its own group, it's put where it was dropped
   const sort = usePointerSort((_id, key, index, ids) => {
-    const moved = ids.map((id) => rows.find((x) => String(x.id) === id)).filter(Boolean) as any[];
+    const moved = ids.map((id) => rowById.get(id)).filter(Boolean) as any[];
     const { top, sub } = split(key);
-    moved.forEach((r) => { if (onMove && (!g(r).includes(top) || (subOf && subIn(r, top) !== sub))) onMove(r, top === none ? none : key); });
-    if (onReorder) onReorder(placeManyIn(itemsOf(key), moved, index));
+    moved.forEach((r) => {
+      if (!onMove) return;
+      const v = ([] as string[]).concat(groupOf(r) || []).filter(Boolean);
+      const inGrp = v.length ? v.includes(top) : top === none;
+      if (!inGrp || (subOf && subInRow(r, top) !== sub)) onMove(r, top === none ? none : key);
+    });
+    if (onReorder) onReorder(placeManyIn(itemsForKey(key), moved, index));
   });
+  const shownIdsOf = (visible: any[]) => visible.map((x) => String(x.id));
   const ph = (key: string, ids: string[], i: number) => (onMove && sort.showsAt(key, i, ids) ? <div key={'ph' + i} data-sort-ph className="goal-drop-ph in-list" aria-hidden="true">Drop here</div> : null);
-  const rank = (x: string) => { const i = groupOrder ? groupOrder.indexOf(x) : -1; return i < 0 ? 1e6 : i; };
-  const groups = [...new Set([...rows.flatMap(g), ...extraGroups])].sort((a, b) => Number(a === none) - Number(b === none) || rank(a) - rank(b) || a.localeCompare(b));
-  // a card's (or sub-card's) rows, with the placeholder where a dragged one would land
-  const list = (key: string, items: any[]) => <>
-    {items.map((r, i) => [ph(key, items.map((x) => String(x.id)), i), (
-      <div key={r.id} className={'role-p' + (mark && r[mark.field] ? ' starred' : '') + (onMove ? ' sortable' : '') + (sort.dragging === String(r.id) ? ' dragging' : '')} {...(onMove ? sort.item(String(r.id), key, i) : {})}>
-        {mark ? <button type="button" className="x role-star" aria-pressed={!!r[mark.field]} aria-label={`${r[mark.field] ? 'Un' + mark.word.toLowerCase() : mark.word} ${nameOfRow(r)}`} title={r[mark.field] ? mark.done || `${mark.word}ned` : mark.word} onClick={() => { const now = new Date().toISOString(); const turningOn = !r[mark.field]; if (turningOn && mark.single) for (const s of rows) if (s.id !== r.id && s[mark.field]) patch(k, s.id, { [mark.field]: false, edited: now }); patch(k, r.id, { [mark.field]: turningOn, edited: now }); }}>{r[mark.field] ? mark.on : mark.off}</button> : null}
-        <button type="button" className="role-n withpic" onClick={() => onOpen(r)} title="Open">{img(r)}<span>{nameOfRow(r)}</span></button>{badge?.(r)}{onMove ? sort.pickBtn(String(r.id), nameOfRow(r)) : null}
-      </div>
-    )])}
-    {ph(key, items.map((x) => String(x.id)), items.length)}
-  </>;
-  const foldKeys = groups.flatMap((grp) => [`grp:${k}:${grp}`, ...(subOf && grp !== none ? [...new Set([...(subsOf?.(grp) || []), ...rows.filter((r) => g(r).includes(grp)).map((r) => subIn(r, grp))])].filter(Boolean).map((sub) => `grp:${k}:${grp}${SEP}${sub}`) : [])]);
+  // a card's (or sub-card's) rows, with the placeholder where a dragged one would land; only a page drawn at a time
+  const list = (key: string, items: any[]) => {
+    const limit = itemLimits[key] ?? GROUP_ITEMS_FIRST;
+    const visible = limit < items.length ? items.slice(0, limit) : items;
+    const ids = onMove ? shownIdsOf(visible) : [];
+    return (
+      <>
+        {visible.map((r, i) => (
+          <Fragment key={r.id}>
+            {ph(key, ids, i)}
+            <div className={'role-p' + (mark && r[mark.field] ? ' starred' : '') + (onMove ? ' sortable' : '') + (sort.dragging === String(r.id) ? ' dragging' : '')} {...(onMove ? sort.item(String(r.id), key, i) : {})}>
+              {mark ? <button type="button" className="x role-star" aria-pressed={!!r[mark.field]} aria-label={`${r[mark.field] ? 'Un' + mark.word.toLowerCase() : mark.word} ${nameOfRow(r)}`} title={r[mark.field] ? mark.done || `${mark.word}ned` : mark.word} onClick={() => { const now = new Date().toISOString(); const turningOn = !r[mark.field]; if (turningOn && mark.single) for (const s of rows) if (s.id !== r.id && s[mark.field]) patch(k, s.id, { [mark.field]: false, edited: now }); patch(k, r.id, { [mark.field]: turningOn, edited: now }); }}>{r[mark.field] ? mark.on : mark.off}</button> : null}
+              <button type="button" className="role-n withpic" onClick={() => onOpen(r)} title="Open">{img(r)}<span>{nameOfRow(r)}</span></button>{badge?.(r)}{onMove ? sort.pickBtn(String(r.id), nameOfRow(r)) : null}
+            </div>
+          </Fragment>
+        ))}
+        {ph(key, ids, visible.length)}
+        {items.length > visible.length ? (
+          <p className="mu role-more" style={{ margin: '6px 0', textAlign: 'center' }}>
+            Showing {visible.length.toLocaleString('en-IN')} of {items.length.toLocaleString('en-IN')}{' '}
+            <button type="button" className="fclear" onClick={() => setItemLimits((cur) => ({ ...cur, [key]: (cur[key] ?? GROUP_ITEMS_FIRST) + GROUP_ITEMS_STEP }))}>Show more</button>
+          </p>
+        ) : null}
+      </>
+    );
+  };
+  const foldKeys = useMemo(() => data.groups.flatMap((grp) => [`grp:${k}:${grp}`, ...(subOf && grp !== none ? (data.subNames.get(grp) || []).map((sub) => `grp:${k}:${grp}${GROUP_SEP}${sub}`) : [])]), [data, subOf, k]);
+  const shownGroups = cardLimit < data.groups.length ? data.groups.slice(0, cardLimit) : data.groups;
   return (
     <>
     <FoldAllBar keys={foldKeys} />
     {onMove ? sort.pickBar : null}
     {/* a budget item's whole name shows, wrapping, not cut off with … */}
     <div className={'roles' + (k === 'bud' ? ' roles-wrap' : '')}>
-      {groups.map((grp) => {
-        const all = rows.filter((r) => g(r).includes(grp));
-        const items = itemsOf(grp);
+      {shownGroups.map((grp) => {
+        const all = data.groupRows.get(grp) || [];
+        const items = data.itemsIn(grp, '');
         const marked = mark ? all.filter((r) => r[mark.field]).length : 0;
-        const subs = subOf && grp !== none ? [...new Set([...(subsOf?.(grp) || []), ...all.map((r) => subIn(r, grp))])].filter(Boolean).sort((a, b) => a.localeCompare(b)) : [];
+        const subs = subOf && grp !== none ? (data.subNames.get(grp) || []) : [];
+        const subLimit = subLimits[grp] ?? GROUP_SUBS_FIRST;
+        const shownSubs = subLimit < subs.length ? subs.slice(0, subLimit) : subs;
         return (
           <section key={grp} className={'card role-c' + (onMove && sort.dragging && sort.at?.group === grp ? ' drop-into' : '')} {...(onMove ? sort.zone(grp, items.length) : {})}>
-            <h4><FoldBtn folded={folds.is(`grp:${k}:${grp}`)} onFlip={() => folds.flip(`grp:${k}:${grp}`)} label={grp} />{grp === none ? <span className="mu">{grp}</span> : groupLabel ? groupLabel(grp, all) : grp} <small className="mu">{all.length}{marked && mark ? ` · ${mark.on} ${marked}` : ''}</small></h4>
-            {folds.is(`grp:${k}:${grp}`) ? null : <>
+            <h4><FoldBtn folded={isFolded(`grp:${k}:${grp}`)} onFlip={() => folds.flip(`grp:${k}:${grp}`)} label={grp} />{grp === none ? <span className="mu">{grp}</span> : groupLabel ? groupLabel(grp, all) : grp} <small className="mu">{all.length}{marked && mark ? ` · ${mark.on} ${marked}` : ''}</small></h4>
+            {isFolded(`grp:${k}:${grp}`) ? null : <>
             {groupExtra?.(grp)}
             {list(grp, items)}
-            {subs.map((sub) => {
-              const key = `${grp}${SEP}${sub}`, its = itemsOf(key);
+            {shownSubs.map((sub) => {
+              const key = `${grp}${GROUP_SEP}${sub}`, its = data.itemsIn(grp, sub);
               return (
                 <div key={sub} className={'role-sub' + (onMove && sort.dragging && sort.at?.group === key ? ' drop-into' : '')} {...(onMove ? sort.zone(key, its.length) : {})}>
-                  <h5><FoldBtn folded={folds.is(`grp:${k}:${key}`)} onFlip={() => folds.flip(`grp:${k}:${key}`)} label={sub} />{subLabel ? subLabel(sub, grp) : sub} <small className="mu">{its.length}</small></h5>
-                  {folds.is(`grp:${k}:${key}`) ? null : its.length || (onMove && sort.dragging && sort.at?.group === key) ? list(key, its) : <small className="mu role-sub-empty">Nothing here</small>}
+                  <h5><FoldBtn folded={isFolded(`grp:${k}:${key}`)} onFlip={() => folds.flip(`grp:${k}:${key}`)} label={sub} />{subLabel ? subLabel(sub, grp) : sub} <small className="mu">{its.length}</small></h5>
+                  {isFolded(`grp:${k}:${key}`) ? null : its.length || (onMove && sort.dragging && sort.at?.group === key) ? list(key, its) : <small className="mu role-sub-empty">Nothing here</small>}
                 </div>
               );
             })}
+            {subs.length > shownSubs.length ? (
+              <p className="mu" style={{ margin: '6px 0', textAlign: 'center' }}>
+                <button type="button" className="fclear" onClick={() => setSubLimits((cur) => ({ ...cur, [grp]: (cur[grp] ?? GROUP_SUBS_FIRST) + GROUP_SUBS_STEP }))}>Show more sub-groups ({subs.length - shownSubs.length})</button>
+              </p>
+            ) : null}
             </>}
           </section>
         );
       })}
     </div>
+    {data.groups.length > shownGroups.length ? (
+      <p className="mu" style={{ textAlign: 'center' }}>
+        Showing {shownGroups.length} of {data.groups.length.toLocaleString('en-IN')} groups{' '}
+        <button type="button" className="fclear" onClick={() => setCardLimit((n) => n + GROUP_CARDS_STEP)}>Show more groups</button>
+      </p>
+    ) : null}
     </>
   );
 }
-

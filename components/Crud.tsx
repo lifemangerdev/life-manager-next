@@ -3327,7 +3327,9 @@ export function Crud({
   // `filter` is usually a fresh arrow from the page: keep the wrapper stable while this list's own state changes,
   // but derive the list again when the page hands us a new filter (e.g. another tab or distance setting).
   const filterNow = useCallback((r: any) => !filter || filter(r), [filter]);
-  const bothSides = useMemo(() => [...list(k), ...additionalRows].filter(filterNow), [list, k, additionalRows, filterNow]);
+  // depend on this section's own array, not on the `list` reader (which changes identity on every store section update)
+  const sectionRows = list(k);
+  const bothSides = useMemo(() => [...sectionRows, ...additionalRows].filter(filterNow), [sectionRows, additionalRows, filterNow, k]);
   // anySide: every row its filter keeps, whatever the Personal / Work switch (e.g. Marketing's words)
   const base = useMemo(() => bothSides.filter((r: any) => anySide || inScope(c, r, scope)).map((r: any) => (asOf ? asOf.view(r) : r)), [bothSides, anySide, c, scope, asOf]);
   // A 60k-row sort is a long task: show the first screen in stored order, then sort in a
@@ -3770,6 +3772,16 @@ export function Crud({
     window.addEventListener('lm-find', take);
     return () => window.removeEventListener('lm-find', take);
   }, [k]);
+  // id → label for a linked field being sorted by: built once, never one list scan per comparison
+  const sortRefMap = useMemo(() => {
+    if (!sortBy.startsWith('f:')) return null;
+    const f = c.f.find((z) => z.n === sortBy.slice(2));
+    if (!f || f.t !== 'ref' || !f.ref) return null;
+    const m = new Map<string, string>();
+    for (const x of list(f.ref)) { const id = String(x.id); if (!m.has(id)) m.set(id, f.rl ? String(f.rl(x)) : id); }
+    for (const [eid, el] of refExtras(f, list)) m.set(eid, String(el));
+    return m;
+  }, [sortBy, c, list]);
   const cmpRows = (a: any, b: any) => {
     if (dayReorder && dayBreak) {
       const { days } = dayReorder;
@@ -3788,10 +3800,7 @@ export function Crud({
       const val = (r: any) => {
         if (f?.ranked) { const i = (f.o || []).indexOf(r[n]); return i < 0 ? '' : String(i).padStart(3, '0'); }
         if (f?.t !== 'ref' || !r[n]) return String(r[n] ?? '');
-        const e = refExtras(f, list).find(([v]) => v === String(r[n]));
-        if (e) return e[1];
-        const x = list(f.ref!).find((y: any) => String(y.id) === String(r[n]));
-        return x ? (f.rl ? f.rl(x) : String(x.id)) : '';
+        return sortRefMap?.get(String(r[n])) ?? '';
       };
       const x = val(a), y = val(b);
       return (!x ? 1 : 0) - (!y ? 1 : 0) || baseOrder.compare(x, y) || b.id - a.id;
@@ -3822,9 +3831,17 @@ export function Crud({
   // The comparator reads current values through a ref; this signature says when the sort itself actually changed.
   const sortSig = JSON.stringify([k, sortBy, c.sort, c.asc, !!pinnable, !!dayReorder, dayBreak, timeOrder?.field, timeOrder?.start, !!reorderable, orderField, moneyF?.n, customSorts?.map(([key]) => key)]);
   const sortedRows = useMemo(() => {
-    const filtered = applyFilters(c.f, base, flt, list, !!c.done, nameF);
-    return sortReady || !largeList ? filtered.sort((a, b) => (pinnable ? (isPinned(b) ? 1 : 0) - (isPinned(a) ? 1 : 0) : 0) || cmp(a, b)) : filtered;
-  }, [base, c, flt, list, nameF, sortSig, cmp, pinnable, sortReady, largeList]);
+    const filtered = applyFilters(c.f, base, flt, listNow.current, !!c.done, nameF);
+    if (!sortReady && largeList) return filtered;
+    // A–Z / Z→A on a huge list: look up each name once, not 4 times per comparison (~2M calls for 60k rows)
+    if (largeList && !pinnable && !dayReorder && !timeOrder && (sortBy === 'az' || sortBy === 'za')) {
+      const decorated = filtered.map((r: any) => ({ r, n: String(nameOf(r) ?? '') }));
+      const sign = sortBy === 'az' ? 1 : -1;
+      decorated.sort((a, b) => sign * nameOrder.compare(a.n, b.n) || (b.r.id - a.r.id));
+      return decorated.map((d) => d.r);
+    }
+    return filtered.sort((a, b) => (pinnable ? (isPinned(b) ? 1 : 0) - (isPinned(a) ? 1 : 0) : 0) || cmp(a, b));
+  }, [base, c, flt, nameF, sortSig, cmp, pinnable, sortReady, largeList]);
   // parent → children tree (each level in the current sort order); a child whose parent is filtered out shows at the top level
   const { rows, depth } = useMemo(() => {
     const depth = new Map<any, number>();
@@ -3942,7 +3959,7 @@ export function Crud({
   // a new day (or whatever dayBreak names) starts here: a line above it
   // 📌 pinned rows in their own section, like the habit tracker's: a "📌 Pinned (n)" divider above them and an
   // "Everything else (n)" one above the rest (a sub-row goes with its top row)
-  const byIdAll = new Map(rows.map((r: any) => [String(r.id), r]));
+  const byIdAll = useMemo(() => new Map(rows.map((r: any) => [String(r.id), r])), [rows]);
   const pinGroup = (r: any) => { let cur = r; for (let n = 0; parentField && cur?.[parentField] && n < 20; n++) { const up = byIdAll.get(String(cur[parentField])); if (!up) break; cur = up; } return isPinned(cur); };
   const pinnedN = pinnable ? rows.filter(pinGroup).length : 0;
   const pinHead = (i: number): string => {

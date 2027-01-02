@@ -1,6 +1,6 @@
 'use client';
 import { createPortal } from 'react-dom';
-import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
 import { splitLinks } from '@/lib/links';
 
@@ -20,7 +20,7 @@ import { Cropper } from '../Cropper';
 import { appLang, t } from '@/lib/i18n';
 import { registerSheet, Sheet } from '@/lib/export';
 import { CopyBtn, Empty, LinkOut, MaskCell, SelAll, SelBar, useSelection, YNToggle } from '../ui';
-import { SearchPick, budIdsOf, checkItems, createdAt, createdIso, editedAt, fieldVal, fmtMinsShort, fromBudget, linkables, linkedItems, nameOrder, refExtras, safeText } from '../Crud';
+import { SearchPick, budIdsOf, checkItems, createdAt, createdIso, editedAt, fieldVal, fmtMinsShort, fromBudget, linkables, linkedItems, nameOrder, refExtras, safeText, textOrder } from '../Crud';
 
 // ↕ Sorting, column order, filters (the filter bar) and the Kanban board — split out of Crud.tsx
 export function sortRows(by: string, a: any, b: any, nameOf: (r: any) => any, amt: (r: any) => number) {
@@ -142,6 +142,8 @@ export const exportCell = (f: Field, r: any, list: (k: string) => any[]): string
 /** Whether a row's values pass one dropdown: "is" the picked value, or with `not`, anything else. */
 export const passesPick = (vals: string[], picked: string, not: boolean, any?: string) => (not ? !vals.includes(picked) : vals.includes(picked) || (!!any && vals.includes(any)));
 export const NOT = '__not_';
+// a filter with more choices than this is a type-to-search box rather than a giant <select> (tens of thousands of options freeze the page)
+const FILTER_SEARCH_FROM = 200;
 // a category with sub-categories (`split`) filters by each in turn: its sub-category's filter is kept under this key
 export const SUBK = '__sub';
 export const filterCount = (flt: Record<string, string>) => Object.entries(flt).filter(([k, v]) => v && !k.startsWith(NOT)).length;
@@ -211,16 +213,19 @@ export function applyFilters(fields: Field[], rows: any[], flt: Record<string, s
     if (done && flt.__done) if (((flt.__done === 'done') === !!r.done) === !!flt[NOT + '__done']) return false;
     if (nameText && !nameMatches(String(fieldVal(nameF!, r) ?? ''), nameText, flt[NAME_HOW])) return false;
     if (q) {
-      const hay = searchFields
-        .map((f) => {
-          if (f.t === 'ref') return ([] as any[]).concat(r[f.n] ?? []).map((v) => searchRefLabel(f, v)).join(' ');
-          if (f.t === 'checklist') return checkItems(r[f.n]).map((x) => x.t).join(' ');
-          if (f.t === 'links') return linkedItems(f, r[f.n], list).map((x) => x.name).join(' ');
-          return [].concat(fieldVal(f, r) ?? '').join(' ');
-        })
-        .join(' ')
-        .toLowerCase();
-      if (hay.includes(q) === !!flt[NOT + '__q']) return false;
+      // build one string per row (not an array per field per row): 60k+ rows are searched on each search box keystroke
+      let hay = '';
+      for (const f of searchFields) {
+        let piece: string;
+        if (f.t === 'ref') {
+          const rv = r[f.n];
+          piece = rv == null || rv === '' ? '' : (Array.isArray(rv) ? rv : [rv]).map((v) => searchRefLabel(f, v)).join(' ');
+        } else if (f.t === 'checklist') piece = checkItems(r[f.n]).map((x) => x.t).join(' ');
+        else if (f.t === 'links') piece = linkedItems(f, r[f.n], list).map((x) => x.name).join(' ');
+        else { const v = fieldVal(f, r); piece = v == null || v === '' ? '' : Array.isArray(v) ? v.join(' ') : String(v); }
+        if (piece) hay += (hay ? ' ' : '') + piece;
+      }
+      if (hay.toLowerCase().includes(q) === !!flt[NOT + '__q']) return false;
     }
     return true;
   });
@@ -242,36 +247,55 @@ export function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF
       <option value="1">{no}</option>
     </select>
   );
-  const picks = pickFields(fields)
-    .map((f) => {
-      // a checkbox always offers both choices, even while every row is ticked (or none is)
-      const vals = f.t === 'checkbox' ? ['Yes', 'No']
-        : f.ranges ? f.ranges.map(([l]) => l)
-        // a dropdown that's always shown also lists a select's own choices, in their order
-        : [...new Set([...(f.filter && (f.t === 'select' || f.t === 'multi' || f.t === 'combo') && f.o ? optValues(f.o) : []), ...rows.flatMap((r) => valuesOf(f, r, list))])];
-      const label = (v: string) => {
-        if (f.t === 'checkbox') return f.yn ? f.yn[v === 'Yes' ? 0 : 1] : v;
-        if (f.vic) { const i = f.vic(list, v); return i ? `${i} ${v}` : v; }
-        if (f.t === 'links') return linkedItems(f, v, list)[0]?.name || v;
-        if (f.t !== 'ref') return v;
-        const extra = refExtras(f, list).find(([e]) => e === v);
-        if (extra) return extra[1];
-        const x = list(f.ref!).find((y: any) => String(y.id) === v);
-        return x ? (f.rl ? f.rl(x) : v) : v;
-      };
-      let opts = vals.map((v) => [v, label(v)]);
+  // Option lists and their labels depend on the rows and fields, NOT on what is being typed in a filter box.
+  // Build them once per rows change (and look linked rows up in a Map, never one full scan per option) so opening
+  // Filter or typing in its boxes stays instant on a 60k-word list.
+  const listNow = useRef(list);
+  listNow.current = list;
+  const pickBase = useMemo(() => { const list = listNow.current; return pickFields(fields).map((f) => {
+    const valsSet = new Set<string>();
+    if (f.t === 'checkbox') { valsSet.add('Yes'); valsSet.add('No'); }
+    else if (f.ranges) { for (const [l] of f.ranges) valsSet.add(l); }
+    else {
+      // a dropdown that's always shown also lists a select's own choices, in their order
+      if (f.filter && (f.t === 'select' || f.t === 'multi' || f.t === 'combo') && f.o) for (const v of optValues(f.o)) valsSet.add(v);
+      for (const r of rows) for (const v of valuesOf(f, r, list)) valsSet.add(v);
+    }
+    const vals = f.t === 'checkbox' ? ['Yes', 'No'] : [...valsSet];
+    let refLabels: Map<string, string> | null = null;
+    if (f.t === 'ref') {
+      refLabels = new Map();
+      for (const [eid, el] of refExtras(f, list)) refLabels.set(eid, String(el));
+      for (const x of list(f.ref!)) {
+        const id = String(x.id);
+        if (!refLabels.has(id)) refLabels.set(id, f.rl ? String(f.rl(x)) : id);
+      }
+    }
+    const label = (v: string): string => {
+      if (f.t === 'checkbox') return f.yn ? f.yn[v === 'Yes' ? 0 : 1] : v;
+      if (f.vic) { const i = f.vic(list, v); return i ? `${i} ${v}` : v; }
+      if (f.t === 'links') return linkedItems(f, v, list)[0]?.name || v;
+      if (f.t !== 'ref') return v;
+      return refLabels!.get(v) ?? v;
+    };
+    const unassignedLast = (a: [string, string], b: [string, string]) => Number(a[0] === UNASSIGNED) - Number(b[0] === UNASSIGNED);
+    const baseOpts = vals.map((v): [string, string] => [v, label(v)]);
+    if (f.t !== 'checkbox' && !f.ranges && !(f.filter && (f.t === 'select' || (f.t === 'multi' && f.o)))) baseOpts.sort((a, b) => unassignedLast(a, b) || textOrder.compare(a[1], b[1]));
+    else baseOpts.sort(unassignedLast);
+    const searchOpts = baseOpts.length > FILTER_SEARCH_FROM || f.n === 'merch' ? baseOpts.map(([v, l]) => ({ v, l })) : [];
+    return { f, baseOpts, searchOpts };
+  }); }, [fields, rows]);
+  const picks = pickBase
+    .map(({ f, baseOpts, searchOpts }) => {
       // a category with sub-categories: its own dropdown lists the main ones, and a second one their subs
-      let subs: string[][] | null = null;
+      let opts = baseOpts, subs: string[][] | null = null;
       if (f.split) {
         const main = flt[f.n] && !flt[NOT + f.n] ? flt[f.n] : '';
-        subs = opts.filter(([v]) => v.includes(' › ') && (!main || v.startsWith(main + ' › '))).map(([v, l]) => [v, main ? (f.vic?.(list, v) ? `${f.vic(list, v)} ` : '') + v.split(' › ').slice(1).join(' › ') : l]);
-        opts = opts.filter(([v]) => !v.includes(' › ') || v === flt[f.n]);
+        subs = baseOpts.filter(([v]) => v.includes(' › ') && (!main || v.startsWith(main + ' › '))).map(([v, l]) => [v, main ? (f.vic?.(list, v) ? `${f.vic(list, v)} ` : '') + v.split(' › ').slice(1).join(' › ') : l]);
+        opts = baseOpts.filter(([v]) => !v.includes(' › ') || v === flt[f.n]);
+        subs.sort((a, b) => textOrder.compare(a[1], b[1]));
       }
-      if (f.t !== 'checkbox' && !f.ranges && !(f.filter && (f.t === 'select' || (f.t === 'multi' && f.o)))) opts.sort((a, b) => a[1].localeCompare(b[1]));
-      // "Unassigned" always comes last
-      opts.sort((a, b) => Number(a[0] === UNASSIGNED) - Number(b[0] === UNASSIGNED));
-      subs?.sort((a, b) => a[1].localeCompare(b[1]));
-      return { f, opts, subs };
+      return { f, opts, subs, searchOpts };
     })
     // a dropdown only helps when rows differ on that field (keep it if it's in use)
     .filter(({ f, opts, subs }) => (f.t === 'phone' && f.filter) || opts.length > 1 || flt[f.n] || f.t === 'checkbox' || (f.filter && opts.length > 0) || (subs?.length ?? 0) > 1 || !!flt[f.n + SUBK]);
@@ -285,12 +309,12 @@ export function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF
           <input type="search" value={flt.__name || ''} onChange={(e) => set('__name', e.target.value)} aria-label={`Filter by ${nameF.l}`} />
         </span></div>
       ) : null}
-      {picks.map(({ f, opts, subs }) => (
+      {picks.map(({ f, opts, subs, searchOpts }) => (
         <Fragment key={f.n}>
         <div className="fone"><small>{f.ic ? f.ic + ' ' : ''}{f.l}</small><span className={'fpick' + (flt[f.n] ? ' on' : '') + (flt[f.n] && flt[NOT + f.n] ? ' not' : '')}>
           {isNot(f.n, f.l, f.t === 'phone' ? 'contains' : 'is', f.t === 'phone' ? 'does not contain' : 'is not')}
-          {f.t === 'phone' ? <input type="search" inputMode="tel" value={flt[f.n] || ''} onChange={(e) => pick(f.n, e.target.value)} aria-label={`Filter by ${f.l}`} placeholder="Search number…" /> : f.n === 'merch' ? <SearchPick
-            opts={opts.map(([v, l]) => ({ v, l }))}
+          {f.t === 'phone' ? <input type="search" inputMode="tel" value={flt[f.n] || ''} onChange={(e) => pick(f.n, e.target.value)} aria-label={`Filter by ${f.l}`} placeholder="Search number…" /> : f.n === 'merch' || (opts.length > FILTER_SEARCH_FROM && !f.split) ? <SearchPick
+            opts={f.split || !searchOpts.length ? opts.map(([v, l]) => ({ v, l })) : searchOpts}
             value={flt[f.n] || ''} onPick={(v) => pick(f.n, v)}
             none="All" label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : undefined}
           /> : (

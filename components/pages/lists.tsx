@@ -95,7 +95,6 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
   const [group, setGroup] = useState<ListTabGroup['field'] | ''>('');
   const selectedGroup = tabGroups?.find((entry) => entry.field === group);
   const inGroup = (row: any, value: string) => selectedGroup?.match ? !!selectedGroup.match(row, value) : (selectedGroup ? (row[selectedGroup.field] || selectedGroup.missing) === value : false);
-  const groupValue = (row: any) => selectedGroup ? (selectedGroup.match ? selectedGroup.missing : (row[selectedGroup.field] || selectedGroup.missing)) : undefined;
   const selectGroup = (entry?: ListTabGroup) => {
     const field = entry?.field || '';
     if (field === group) return;
@@ -115,6 +114,11 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
   }, [counted]);
   const count = (s: string) => statusCounts[s] || 0;
   const flaggedCount = useMemo(() => counted.filter(flagged).length, [counted, flagTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groupCounts = useMemo(() => {
+    const m: Record<string, number> = {};
+    if (selectedGroup) for (const [value] of selectedGroup.options) m[value] = counted.filter((row) => selectedGroup.match ? selectedGroup.match(row, value) : (row[selectedGroup.field] || selectedGroup.missing) === value).length;
+    return m;
+  }, [counted, selectedGroup]);
   // a stable filter keeps Crud's 60k-row sort cached between unrelated re-renders (typing, pop-ups, tab clicks)
   const mainFilter = useCallback((r: any) => (!only || only(r)) && (!archivable || !r.arch) && (!tab || (selectedGroup ? inGroup(r, tab) : tab === FLAG ? flagged(r) : r.status === tab)),
     [only, archivable, tab, selectedGroup, flagTab]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -134,7 +138,7 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, ta
           {selectedGroup ? (
             <div className="sub" role="group" aria-label={`${label} by ${selectedGroup.label.toLowerCase()}`}>
               {selectedGroup.options.map(([value, name]) => (
-                <button key={value} type="button" className={tab === value ? 'on' : ''} aria-pressed={tab === value} onClick={() => setTab(value)}>{name} ({counted.filter((row) => inGroup(row, value)).length.toLocaleString('en-IN')})</button>
+                <button key={value} type="button" className={tab === value ? 'on' : ''} aria-pressed={tab === value} onClick={() => setTab(value)}>{name} ({(groupCounts[value] || 0).toLocaleString('en-IN')})</button>
               ))}
             </div>
           ) : null}
@@ -1127,29 +1131,27 @@ function WordsCalendar({ rows, onOpen }: { rows: any[]; onOpen: (row: any) => vo
   const [showCreated, setShowCreated] = useState(true);
   const [showMastered, setShowMastered] = useState(true);
   const [showLearning, setShowLearning] = useState(true);
-  const byDate = new Map<string, { row: any; label: string }[]>();
-  const add = (date: string, row: any, label: string) => {
-    const entries = byDate.get(date) || [];
-    entries.push({ row, label });
-    byDate.set(date, entries);
-  };
-  for (const row of rows) {
-    if (showCreated && row.created) {
-      const created = new Date(row.created);
-      if (Number.isFinite(created.getTime())) {
-        const date = /^\d{4}-\d{2}-\d{2}$/.test(row.created) ? row.created : ld(created);
-        add(date, row, 'Created');
+  const byDate = useMemo(() => {
+    const map = new Map<string, { row: any; label: string }[]>();
+    const add = (date: string, row: any, label: string) => {
+      const entries = map.get(date);
+      if (entries) entries.push({ row, label }); else map.set(date, [{ row, label }]);
+    };
+    for (const row of rows) {
+      if (showCreated && row.created) {
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(row.created) ? row.created : null;
+        const d = date || (Number.isFinite(new Date(row.created).getTime()) ? ld(new Date(row.created)) : '');
+        if (d) add(d, row, 'Created');
+      }
+      if (showMastered && row.status === 'Mastered' && row.doneOn) add(row.doneOn, row, 'Mastered');
+      if (showLearning && row.date) {
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(row.date) ? row.date : null;
+        const d = date || (Number.isFinite(new Date(row.date).getTime()) ? ld(new Date(row.date)) : '');
+        if (d) add(d, row, 'Learning');
       }
     }
-    if (showMastered && row.status === 'Mastered' && row.doneOn) add(row.doneOn, row, 'Mastered');
-    if (showLearning && row.date) {
-      const learned = new Date(row.date);
-      if (Number.isFinite(learned.getTime())) {
-        const date = /^\d{4}-\d{2}-\d{2}$/.test(row.date) ? row.date : ld(learned);
-        add(date, row, 'Learning');
-      }
-    }
-  }
+    return map;
+  }, [rows, showCreated, showMastered, showLearning]);
   const month = selected.slice(0, 7);
   const first = new Date(month + '-01T12:00');
   const year = first.getFullYear(), index = first.getMonth();
@@ -1191,12 +1193,15 @@ function WordsCalendar({ rows, onOpen }: { rows: any[]; onOpen: (row: any) => vo
         </div>
       </section>
       <Card title={fmtDate(selected)}>
-        {entries.length ? entries.map(({ row, label }) => (
-          <div key={`${row.id}:${label}`} className="row">
-            <button type="button" className="lk" onClick={() => onOpen(row)}>{row.word}</button>
-            <span className="mu">{label}</span>
-          </div>
-        )) : <p className="mu">No word events shown for this date.</p>}
+        {entries.length ? <>
+          {entries.slice(0, 500).map(({ row, label }) => (
+            <div key={`${row.id}:${label}`} className="row">
+              <button type="button" className="lk" onClick={() => onOpen(row)}>{row.word}</button>
+              <span className="mu">{label}</span>
+            </div>
+          ))}
+          {entries.length > 500 ? <p className="mu">Showing 500 of {entries.length.toLocaleString('en-IN')} events on this date.</p> : null}
+        </> : <p className="mu">No word events shown for this date.</p>}
       </Card>
     </>
   );
@@ -1383,6 +1388,12 @@ function WordImport({ onClose }: { onClose: () => void }) {
   );
 }
 
+// hoisted so `StatusList` gets the same `tabGroups` array (and `selectedGroup` object) on every render
+const WORD_TAB_GROUPS: ListTabGroup[] = [
+  { field: 'status', label: 'Status', missing: 'Not started', options: [['Not started', 'Not started'], ['Learning', 'In progress'], ['Mastered', 'Completed']] },
+  { field: 'prio', label: 'Priority', options: [['Must', 'Must'], ['Should', 'Should'], ['Could', 'Could']] },
+];
+
 /** Words: the list (each word has a 📄 Details sheet), and a Template tab for the sheet new words start from. */
 export function Words() {
   const [tab, setTab] = useState<'w' | 'tpl'>('w');
@@ -1434,13 +1445,13 @@ export function Words() {
     setMoving(null);
     setMoved({ name, destination });
   };
-  const wordActions = (r: any) => readOnly || !nameKey(r.word) ? null : (
+  const wordActions = useCallback((r: any) => readOnly || !nameKey(r.word) ? null : (
     <>
       <button type="button" className="x" title="Assign word of the day" aria-label={`Assign ${r.word} as word of the day`} onClick={() => setJournalWord(r)}>📓</button>
       <button type="button" className="x" title="Move to Figures" aria-label={`Move ${r.word} to Figures`} onClick={() => setMoving({ id: r.id, destination: 'nm' })}>⭐</button>
       <button type="button" className="x" title="Move to Organizations / Vendors" aria-label={`Move ${r.word} to Organizations / Vendors`} onClick={() => setMoving({ id: r.id, destination: 'ven' })}>🏪</button>
     </>
-  );
+  ), [readOnly]);
   // ⚡ The word list can be very large: never guess parts of speech or fetch cover photos on page open.
   // Both jobs are opt-in from the buttons below, so opening Words stays instant.
   const words = St.word || list('word');
@@ -1535,6 +1546,40 @@ export function Words() {
     form.dataset.autoSubj = JSON.stringify(subjects);
     setChipValues(form, 'subj', subjects);
   };
+  // ⏱️ minutes per word from the time log, indexed once instead of scanning `tt` for every drawn row
+  const ttRows = list('tt');
+  const ttMinsByLink = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of ttRows) { const link = String(t.todoId || ''); if (link) m.set(link, (m.get(link) || 0) + minsOf(t)); }
+    return m;
+  }, [ttRows]);
+  const runState = St[RUN_KEY];
+  const wsubRows = list('wsub');
+  const wordExtra = useMemo<Extra[]>(() => [
+    // ⏱️ one click starts the timer on this word (Study), and shows how much time it has so far
+    { l: 'Timer', ic: '⏱️', cell: (r) => {
+      const link = `word:${r.id}`;
+      const task = `learning about ${String(r.word || '').trim()}`;
+      return (
+        <span className="ttime">
+          {fmtDur(ttMinsByLink.get(link) || 0)}
+          {String(runState?.todoId || '') === link
+            ? <span className="mu">⏺ Running</span>
+            : <button type="button" className="ttplay" title={`Start timer for “${task}”`} aria-label={`Start timer for ${task}`} onClick={(e) => { e.stopPropagation(); startTimerFor(task, 'Study', link, runState, addRow, setKey); }}>▶</button>}
+        </span>
+      );
+    } },
+    { l: 'Details', ic: '📄', cell: (r) => <button type="button" className="fclear" onClick={() => setOpen(r)}>{r.html ? '📄 Open' : '📄 Fill in'}</button> },
+  ], [ttMinsByLink, runState, addRow, setKey]);
+  const wordOwnViews = useMemo(() => [
+    { label: 'Hierarchy', ic: '🌳', render: (rows: any[], act: any) => <WordTree rows={rows} act={act} onOpen={setOpen} rowAct={wordActions} /> },
+    { label: 'Calendar', ic: '📅', showEmpty: true, render: (rows: any[]) => <WordsCalendar rows={rows} onOpen={setOpen} /> },
+    { id: 'spiderweb', label: 'Spiderweb', ic: '🕸️', showEmpty: true, render: (rows: any[]) => <WordSpiderweb rows={rows} subjectRows={wsubRows} onOpen={setOpen} /> },
+  ], [wordActions, wsubRows]);
+  const wordCardTop = useCallback((r: any) => <WordSubjectChips word={r} editable={!readOnly} />, [readOnly]);
+  const wordTitleSuffix = useCallback((r: any) => (trOf(r).length ? <span className="mu" style={{ fontWeight: 400 }}> ({trOf(r).join(', ')})</span> : null), []);
+  const wordBulk = useCallback((ticked: any[]) => <WordBulk rows={ticked} />, []);
+  const wordCharts = useCallback((rows: any[]) => <WordAnalytics rows={rows} />, []);
   // after saving: an empty Sanskrit / Hindi is filled in (and redone when the word changes, unless you typed it yourself)
   const fillTr = async (r: any, before?: any) => {
     const changed = !!before && before.word !== r.word;
@@ -1576,27 +1621,9 @@ export function Words() {
           k="word" label="Words" statuses={['Not started', 'Learning', 'Mastered']} empty="No words yet — add a new word you came across."
           // 🔎 a word searched that isn't there: ＋ Add it right from the search box (several, comma-separated)
           quickAdd
-          tabGroups={[
-            { field: 'status', label: 'Status', missing: 'Not started', options: [['Not started', 'Not started'], ['Learning', 'In progress'], ['Mastered', 'Completed']] },
-            { field: 'prio', label: 'Priority', options: [['Must', 'Must'], ['Should', 'Should'], ['Could', 'Could']] },
-          ]}
+          tabGroups={WORD_TAB_GROUPS}
           sortFields={['prio', 'pos']}
-          extra={[
-            // ⏱️ one click starts the timer on this word (Study), and shows how much time it has so far
-            { l: 'Timer', ic: '⏱️', cell: (r) => {
-              const link = `word:${r.id}`;
-              const task = `learning about ${String(r.word || '').trim()}`;
-              return (
-                <span className="ttime">
-                  {fmtDur(totalMins(list('tt').filter((t: any) => String(t.todoId) === link)))}
-                  {String(St[RUN_KEY]?.todoId || '') === link
-                    ? <span className="mu">⏺ Running</span>
-                    : <button type="button" className="ttplay" title={`Start timer for “${task}”`} aria-label={`Start timer for ${task}`} onClick={(e) => { e.stopPropagation(); startTimerFor(task, 'Study', link, St[RUN_KEY], addRow, setKey); }}>▶</button>}
-                </span>
-              );
-            } },
-            { l: 'Details', ic: '📄', cell: (r) => <button type="button" className="fclear" onClick={() => setOpen(r)}>{r.html ? '📄 Open' : '📄 Fill in'}</button> },
-          ]}
+          extra={wordExtra}
           onOpen={setOpen}
           afterSave={fillTr}
           freeze
@@ -1605,19 +1632,15 @@ export function Words() {
           archivable
           // 🔎 Filter: 🆕 Added on and ✏️ Edited on (from – to)
           stampFilters
-          bulkMore={(ticked) => <WordBulk rows={ticked} />}
+          bulkMore={wordBulk}
           onChange={suggestFromWord}
           copyOf={(r) => String(r.word || '')}
-          charts={(rows) => <WordAnalytics rows={rows} />}
-          cardTop={(r) => <WordSubjectChips word={r} editable={!readOnly} />}
+          charts={wordCharts}
+          cardTop={wordCardTop}
           galleryHide={['subj']}
           // 🌳 Hierarchy: each word with the narrower ones under it (Capitalism under Economics); the other views stay a flat list
-          ownView={[
-            { label: 'Hierarchy', ic: '🌳', render: (rows, act) => <WordTree rows={rows} act={act} onOpen={setOpen} rowAct={wordActions} /> },
-            { label: 'Calendar', ic: '📅', showEmpty: true, render: (rows) => <WordsCalendar rows={rows} onOpen={setOpen} /> },
-            { id: 'spiderweb', label: 'Spiderweb', ic: '🕸️', showEmpty: true, render: (rows) => <WordSpiderweb rows={rows} subjectRows={list('wsub')} onOpen={setOpen} /> },
-          ]}
-          titleSuffix={(r) => (trOf(r).length ? <span className="mu" style={{ fontWeight: 400 }}> ({trOf(r).join(', ')})</span> : null)}
+          ownView={wordOwnViews}
+          titleSuffix={wordTitleSuffix}
         />
       )}
       {journalWord ? <JournalDayAssignment kind="word" item={journalWord} onClose={() => setJournalWord(null)} /> : null}
