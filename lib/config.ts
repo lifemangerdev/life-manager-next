@@ -1023,7 +1023,7 @@ export const C: Record<string, Collection> = {
       f('cdir', 'Direct / Indirect', '🧭', 'select', { o: ['Direct cost', 'Indirect cost'], none: '—', opt: true, filter: true, showWhen: ['share', ['Work', 'Both']], hideWhen: ['payType', ['Free']] }),
       f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'], hideWhen: ['share', ['Work']] }), f('important', 'Important?', '📌', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'),
       f('selling', 'Selling?', '🛍️', 'checkbox', { opt: true, filter: true }),
-      f('sellWhen', 'When sold?', '📅', 'select', { o: ['On demand', 'Anytime', 'Week (specific days)'], none: '—', opt: true, filter: true, showWhen: ['selling', ['on']] }),
+      f('sellWhen', 'When sold?', '📅', 'select', { o: ['On demand', 'Anytime', 'Week (specific days)'], none: '—', opt: true, filter: true, showWhen: ['selling', ['on']], hideWhen: ['share', ['Personal']] }),
       f('sellDays', 'Selling days', '📆', 'multi', { o: DAYS, opt: true, filter: true, showWhen: ['sellWhen', ['Week (specific days)']] }),
       // related to both: a category for each side, personal here and work below
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]), labelWhen: ['share', ['Both'], 'Category for personal'], formOpts: (l, values) => String(values.get('share') || '') === 'Work' ? catOptions(bizCatList(l, selectedBizScopes(values))) : catOptions(l(FIN_CATS_KEY)) }),
@@ -1125,13 +1125,13 @@ export const C: Record<string, Collection> = {
     ],
     // the form in three boxes: what it is, what it costs, and the rest
     sections: [
-      ['📝 Main', ['varOf', 'varType', 'varValue', 'share', 'biz', 'photo', 'name', 'budgetType', 'activitySync', 'activityKey', 'relOf', 'important', 'urgent', 'selling', 'sellWhen', 'sellDays', 'payType', 'due', 'tags',
+      ['📝 Main', ['varOf', 'varType', 'varValue', 'share', 'biz', 'photo', 'name', 'budgetType', 'activitySync', 'activityKey', 'relOf', 'important', 'urgent', 'selling', 'sellWhen', 'sellDays', 'tags',
         '§ 🏷️ Categories', 'cat', 'catWork', 'pcatg', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
-        '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'gross', 'tare', 'wt', 'wtU', 'vol', 'netVol', 'volU',
         '§ 🛒 Purchasing', 'buyUnit', 'buyQty', 'buyQtyWork', 'buyPrice',
         '§ 📏 Base', 'baseUnit', 'baseQty', 'basePrice', 'yieldPercent', 'pricePerBaseUnit', '§ 🥗 Nutrition', 'nPer', 'nCal', 'nPro', 'nCarb', 'nFat', 'nFib']],
-      ['💰 Pricing', ['ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork',
+      ['📏 Sizing', ['dimL', 'dimW', 'dimH', 'dimU', 'gross', 'tare', 'wt', 'wtU', 'vol', 'netVol', 'volU']],
+      ['💰 Pricing', ['payType', 'due', 'ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork',
         '§ Minimum price', 'minName', 'minBrand', 'minUrl', 'min',
         '§ Current price', 'curName', 'curBrand', 'curUrl', 'cur',
         '§ Ideal version price', 'idealName', 'idealBrand', 'idealUrl', 'ideal', 'lim',
@@ -1306,7 +1306,8 @@ export const C: Record<string, Collection> = {
   mt: { f: [f('title', 'Meeting title', '🤝'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), f('who', 'Attendees', '👥', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'date', asc: true },
   // Lists › Skills: what you can do (or want to), how well, and where you learned it
   sk: { f: [
-    f('title', 'Skill name', '🛠️', 'combo', { opts: ACT_NAMES, oHint: '🧩 Activity list', from: [], ph: 'Pick from your Activity list or type a skill name' }), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }), f('isSubj', 'Is it subject also?', '🎓', 'checkbox', { opt: true, filter: true, mini: true }), f('stype', 'Skill type', '🏷️', 'select', { o: ['Technical', 'Soft skill', 'Language', 'Tool', 'Creative', 'Sport', 'Certification', 'Other'], filter: true }),
+    f('title', 'Skill name', '🛠️', 'combo', { opts: ACT_NAMES, oHint: '🧩 Activity list', from: [], ph: 'Pick from your Activity list or type a skill name' }), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }), f('isSubj', 'Is it subject also?', '🎓', 'checkbox', { opt: true, filter: true, mini: true }),     f('stype', 'Skill type', '🏷️', 'select', { o: ['Technical', 'Soft skill', 'Language', 'Tool', 'Creative', 'Sport', 'Certification', 'Other'], filter: true }),
+    f('designation', 'Designation', '🧑‍💼', 'ref', { ref: 'role', rl: (r) => r.name, none: '—', opt: true, search: true }),
     f('skillGroup', 'Skill group', '🗂️', 'combo', { from: [['sk', 'skillGroup']], opt: true, filter: true, ph: 'Choose or type a group' }),
     f('status', 'Status', '🔖', 'select', { o: ['Want to learn', 'Learning', 'Have it'] }),
     f('start', 'Started on', '🚀', 'date', { blank: true }),

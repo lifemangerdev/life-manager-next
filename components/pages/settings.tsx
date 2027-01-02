@@ -372,7 +372,8 @@ function Backups({ onNote }: { onNote: (s: string) => void }) {
   const [saved, setSaved] = useState<Awaited<ReturnType<typeof backupDB.list>> | null>(null);
   const [busy, setBusy] = useState('');
   const [ask, setAsk] = useState<{ id: string; at: string } | null>(null);
-  const load = () => backupDB.list().then(setSaved).catch(() => setSaved([]));
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const load = () => backupDB.list().then((x) => { setSaved(x); setPicked(new Set()); }).catch(() => setSaved([]));
   useEffect(() => { load(); }, [b.last]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (ch: Partial<typeof b>) => setKey(BAK_KEY, { ...b, ...ch });
   const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -395,6 +396,7 @@ function Backups({ onNote }: { onNote: (s: string) => void }) {
     setBusy('');
   };
   const remove = async (id: string) => { try { await backupDB.remove(id); } catch {} load(); };
+  const removeSelected = async () => { if (!picked.size) return; setBusy('Deleting…'); try { await Promise.all([...picked].map((id) => backupDB.remove(id))); } catch {} setBusy(''); load(); };
   const next = b.freq === 'off' ? '' : !b.last ? 'within the hour' : when(new Date(new Date(b.last).getTime() + { daily: 1, weekly: 7, monthly: 30 }[b.freq] * 864e5).toISOString());
   return (
     <Card title="🗄️ Backups">
@@ -419,11 +421,16 @@ function Backups({ onNote }: { onNote: (s: string) => void }) {
       {busy && busy !== 'Backing up…' ? <span className="mu" style={{ marginLeft: 10 }}>{busy}</span> : null}
       {saved && saved.length ? (
         <div className="tw" style={{ marginTop: 12 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="fclear" disabled={!picked.size || !!busy} onClick={removeSelected}>🗑️ Delete selected ({picked.size})</button>
+            <label className="mu" style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}><input type="checkbox" checked={saved.length > 0 && picked.size === saved.length} onChange={(e) => setPicked(e.target.checked ? new Set(saved.map((x) => x.id)) : new Set())} /> Select all</label>
+          </div>
           <table>
-            <thead><tr><th>Saved</th><th>Size</th><th>Contents</th><th /></tr></thead>
+            <thead><tr><th style={{ width: 32 }}></th><th>Saved</th><th>Size</th><th>Contents</th><th /></tr></thead>
             <tbody>
               {saved.map((x) => (
                 <tr key={x.id}>
+                  <td><input type="checkbox" aria-label={`Select backup ${x.id}`} checked={picked.has(x.id)} onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(x.id); else n.delete(x.id); setPicked(n); }} /></td>
                   <td>{when(x.at)} <span className="mu" style={{ fontSize: 12 }}>{x.auto ? '· automatic' : '· by you'}</span></td>
                   <td>{fmtSize(x.size)}</td>
                   <td>{x.photos ? '📄 Data + 🖼️ photos' : '📄 Data'}</td>
@@ -459,12 +466,13 @@ function RestorePoints({ onNote }: { onNote: (s: string) => void }) {
   const { S, replaceAll } = useStore();
   const [snaps, setSnaps] = useState<Snapshot[] | null>(null);
   const [snapData, setSnapData] = useState<Record<string, any>>({});
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState('');
   const [sel, setSel] = useState(0); // index into `slots`, 0 = now
   const [showAll, setShowAll] = useState(false);
   const [ask, setAsk] = useState<{ ms: number; snap: Snapshot } | null>(null);
   const load = () => snapshotList().then(async (x) => {
-    setSnaps(x); setSel(0);
+    setSnaps(x); setSel(0); setPicked(new Set());
     const data: Record<string, any> = {};
     await Promise.all(x.map(async (s) => { try { const r = await readSnapshot(s.id); data[s.id] = r?.data; } catch { /* keep going */ } }));
     setSnapData(data);
@@ -500,6 +508,7 @@ function RestorePoints({ onNote }: { onNote: (s: string) => void }) {
     const h = Math.floor(mins / 60), m = mins % 60;
     return m ? `${h} hr ${m} min ago` : `${h} hr ago`;
   };
+  const removeSelected = async () => { if (!picked.size) return; setBusy('Deleting…'); try { await Promise.all([...picked].map((id) => backupDB.remove(id))); } catch {} setBusy(''); load(); };
   const saveNow = async () => {
     setBusy('Saving restore point…');
     try { await takeSnapshot(S); onNote('Restore point saved ✓'); }
@@ -548,12 +557,17 @@ function RestorePoints({ onNote }: { onNote: (s: string) => void }) {
             </div>
           </div>
         ) : null}
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="fclear" disabled={!picked.size || !!busy} onClick={removeSelected}>🗑️ Delete selected ({picked.size})</button>
+          <label className="mu" style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}><input type="checkbox" checked={shown!.length > 0 && picked.size === shown!.length} onChange={(e) => setPicked(e.target.checked ? new Set(shown!.map((x) => x.id)) : new Set())} /> Select all</label>
+        </div>
         <div className="tw">
           <table>
-            <thead><tr><th>Restore point</th><th>Data saved at</th><th>Size</th><th /></tr></thead>
+            <thead><tr><th style={{ width: 32 }}></th><th>Restore point</th><th>Data saved at</th><th>Size</th><th /></tr></thead>
             <tbody>
               {shown!.map((x) => (
                 <tr key={x.id}>
+                  <td><input type="checkbox" aria-label={`Select restore point ${x.id}`} checked={picked.has(x.id)} onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(x.id); else n.delete(x.id); setPicked(n); }} /></td>
                   <td>{when(x.at)} <span className="mu" style={{ fontSize: 12 }}>· {ago(new Date(x.at).getTime())}</span></td>
                   <td className="mu">{when(x.at)}</td>
                   <td>{fmtSize(x.size)}</td>

@@ -1737,6 +1737,7 @@ export function Subjects() {
       <Crud
         key={subjectTab}
         k="wsub" editable parentField="parent" childLabel="sub-subject" collapsibleChildren noSubBox confirmDelete="subject" empty="No subjects yet: add one, or type one on a word." photoInTitle
+        reorderable={subjectTab === 'fav'}
         filter={subjectTab === 'fav' ? (subject) => !!subject.fav : undefined}
         onOpen={(r) => setOpenSub(r.name)}
         extra={[{ l: 'Words', ic: '🔤', cell: (r) => <button type="button" className="fclear" onClick={() => setOpenSub(r.name)}>🔤 {(counts.get(String(r.name).toLowerCase()) || 0).toLocaleString('en-IN')}</button> }]}
