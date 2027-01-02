@@ -50,4 +50,5 @@ export const INNER_TABS: [string, string, string, string][] = [
   ['mkt', 'x', 'Words', 'words'],
   ['mkt', 'x', 'Target audience', 'target-audience'],
   ['set', 'x', 'Updates', 'updates'],
+  ['set', 'x', 'Storage', 'storage'],
 ];

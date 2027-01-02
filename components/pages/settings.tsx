@@ -20,6 +20,7 @@ import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
 import { readBackup, applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, KEEP_DAYS, takeBackup, backupError, backupSummary, mergeBackup, SNAP_KEEP_HOURS, SNAP_MINS, snapshotList, takeSnapshot, readSnapshot, type Snapshot } from '@/lib/backup';
 import { sectionLabel } from '@/lib/askdata';
 import { WeatherLocation } from '../Weather';
+import { StorageSettings } from '../StorageSettings';
 import { NavCtx } from '@/lib/navigation';
 import { VaultSettings } from '../Vault';
 import { WorkShareSettings } from '../WorkShare';
@@ -1092,7 +1093,7 @@ export function Settings() {
           </Card>
           <ShortcutsCard />
         </Fragment>
-      )], ['🗄️ Backup', <BackupTab key="backup" note={note} onNote={setNote} />], ['🆕 Updates', <Updates key="upd" />]]}
+      )], ['🗄️ Backup', <BackupTab key="backup" note={note} onNote={setNote} />], ['💾 Storage', <StorageSettings key="storage" S={S} />], ['🆕 Updates', <Updates key="upd" />]]}
       main={
     <>
       {note ? <Card style={{ color: 'var(--ac)' }}>{note}</Card> : null}
